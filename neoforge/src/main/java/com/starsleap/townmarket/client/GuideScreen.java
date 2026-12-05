@@ -21,9 +21,9 @@ public final class GuideScreen extends AbstractContainerScreen<TownMarketMenu> {
             19, 20, 21, 22, 23, 24, 25,
             28, 29, 30, 31, 32, 33, 34
     };
-    private static final int BASE_WIDTH = 460;
-    private static final int MAX_HEIGHT = 300;
-    private static final int HEADER = 28;
+    private static final int BASE_WIDTH = 620;
+    private static final int MAX_HEIGHT = 360;
+    private static final int HEADER = 46;
     private static final int FOOTER = 32;
     private static final int MAX_ROWS = 10;
 
@@ -64,7 +64,7 @@ public final class GuideScreen extends AbstractContainerScreen<TownMarketMenu> {
         int titleRows = titleRows(title);
         int rows = titleRows > 0 ? Math.min(titleRows, MAX_ROWS)
                 : Math.min(entryCount(menu), MAX_ROWS);
-        int content = Math.max(80, rows * 22 + 8);
+        int content = Math.max(72, rows * 24 + 8);
         return Math.min(MAX_HEIGHT, HEADER + content + FOOTER);
     }
 
@@ -100,7 +100,17 @@ public final class GuideScreen extends AbstractContainerScreen<TownMarketMenu> {
         graphics.fill(x, y + HEADER, x + imageWidth, y + HEADER + 2, 0xFF2A8C80);
 
         Font font = minecraft.font;
-        text(graphics, font, "910菜市场使用指南", x + 10, y + 9, 0xFFFFFFFF);
+        text(graphics, font, "910菜市场手册", x + 10, y + 7, 0xFFFFFFFF);
+        String chapter = menu.getSlot(4).getItem().isEmpty()
+                ? ""
+                : menu.getSlot(4).getItem().getHoverName().getString();
+        text(graphics, font, trim(font, chapter, Math.max(80, imageWidth - 190)),
+                x + 96, y + 7, 0xFFE7F7F3);
+        String summary = summaryText();
+        if (!summary.isBlank()) {
+            text(graphics, font, trim(font, summary, imageWidth - 24),
+                    x + 10, y + 27, 0xFFD8F1EC);
+        }
 
         int count = Math.min(entryCount(), MAX_ROWS);
         int rowHeight = Math.max(
@@ -122,18 +132,28 @@ public final class GuideScreen extends AbstractContainerScreen<TownMarketMenu> {
             }
             int rowY = listTop + shown * rowHeight;
             int background = shown % 2 == 0 ? 0xFFF8F3EA : 0xFFFFFCF7;
-            graphics.fill(x + 8, rowY, x + imageWidth - 8, rowY + rowHeight - 1, background);
-            graphics.fill(x + 8, rowY, x + 10, rowY + rowHeight - 1, 0xFFB79D6B);
-            graphics.item(stack, x + 12, rowY + Math.max(0, (rowHeight - 17) / 2));
+            graphics.fill(x + 8, rowY, x + imageWidth - 8, rowY + rowHeight - 2, background);
+            graphics.fill(x + 8, rowY, x + 10, rowY + rowHeight - 2, 0xFFB79D6B);
+            int stepX = x + 19;
+            int stepY = rowY + rowHeight / 2 - 6;
+            graphics.fill(stepX - 6, stepY - 5, stepX + 6, stepY + 7, 0xFF2A8C80);
+            String step = String.valueOf(shown + 1);
+            text(graphics, font, step, stepX - font.width(step) / 2, stepY,
+                    0xFFFFFFFF);
+            graphics.item(stack, x + 30, rowY + Math.max(0, (rowHeight - 17) / 2));
             String command = trim(font, stack.getHoverName().getString(), commandWidth);
             String description = "";
             List<Component> lore = lore(stack);
             if (!lore.isEmpty()) {
                 description = trim(font, lore.getFirst().getString(), descriptionWidth);
             }
-            text(graphics, font, command, commandX, rowY + 5, 0xFF164E48);
-            text(graphics, font, description, descriptionX, rowY + 5, 0xFF746858);
-            if (inside(mouseX, mouseY, x + 8, rowY, imageWidth - 16, rowHeight - 1)) {
+            text(graphics, font, command, commandX + 17, rowY + 6, 0xFF164E48);
+            text(graphics, font, description, descriptionX, rowY + 6, 0xFF746858);
+            if (shown + 1 < count) {
+                graphics.fill(x + 19, rowY + rowHeight - 7, x + 20,
+                        rowY + rowHeight, 0xFFB7D2CA);
+            }
+            if (inside(mouseX, mouseY, x + 8, rowY, imageWidth - 16, rowHeight - 2)) {
                 graphics.setTooltipForNextFrame(font, stack, mouseX, mouseY);
             }
             shown++;
@@ -172,7 +192,8 @@ public final class GuideScreen extends AbstractContainerScreen<TownMarketMenu> {
                 break;
             }
             int rowY = listTop + shown * rowHeight;
-            if (inside(event.x(), event.y(), leftPos + 8, rowY, imageWidth - 16, rowHeight - 1)) {
+            if (inside(event.x(), event.y(), leftPos + 8, rowY,
+                    imageWidth - 16, rowHeight - 2)) {
                 clickButton(index);
                 return true;
             }
@@ -228,7 +249,7 @@ public final class GuideScreen extends AbstractContainerScreen<TownMarketMenu> {
     }
 
     private int layoutHeight() {
-        int content = Math.max(80, Math.min(entryCount(), MAX_ROWS) * 22 + 8);
+        int content = Math.max(72, Math.min(entryCount(), MAX_ROWS) * 24 + 8);
         return Math.max(150, Math.min(imageHeight, HEADER + content + FOOTER));
     }
 
@@ -250,6 +271,18 @@ public final class GuideScreen extends AbstractContainerScreen<TownMarketMenu> {
         for (Component line : lore(menu.getSlot(4).getItem())) {
             String value = line.getString();
             if (value.startsWith("第 ")) {
+                return value;
+            }
+        }
+        return "";
+    }
+
+    private String summaryText() {
+        List<Component> lore = lore(menu.getSlot(4).getItem());
+        for (Component line : lore) {
+            String value = line.getString();
+            if (!value.startsWith("第 ") && !value.startsWith("按从上到下")
+                    && !value.startsWith("仅服务器")) {
                 return value;
             }
         }
@@ -285,7 +318,7 @@ public final class GuideScreen extends AbstractContainerScreen<TownMarketMenu> {
         if (index == 49) {
             label = label.contains("返回") ? "返回" : "管理员";
         } else if (index == 51) {
-            label = "阶段";
+            label = "任务";
         }
         text(
                 graphics,
