@@ -12,6 +12,7 @@ import net.minecraft.world.level.block.BannerBlock;
 import net.minecraft.world.level.block.entity.BannerBlockEntity;
 import net.minecraft.world.level.block.entity.BannerPattern;
 import net.minecraft.world.level.block.entity.BannerPatternLayers;
+import net.minecraft.world.level.block.state.BlockState;
 
 public final class MarketBanners {
     private static final ResourceKey<BannerPattern> MARKET_910 = ResourceKey.create(
@@ -27,12 +28,16 @@ public final class MarketBanners {
     }
 
     static void decorate(ServerLevel level, net.minecraft.core.BlockPos pos) {
-        var state = level.getBlockState(pos);
+        BlockState state = level.getBlockState(pos);
         if (!(state.getBlock() instanceof BannerBlock)) {
             return;
         }
         if (state.getBlock() != ModBlocks.MARKET_BANNER.get()) {
-            level.setBlockAndUpdate(pos, ModBlocks.MARKET_BANNER.get().defaultBlockState());
+            level.setBlockAndUpdate(
+                    pos,
+                    ModBlocks.MARKET_BANNER.get().defaultBlockState()
+                            .setValue(BannerBlock.ROTATION, state.getValue(BannerBlock.ROTATION))
+            );
             state = level.getBlockState(pos);
         }
         if (!(level.getBlockEntity(pos) instanceof BannerBlockEntity banner)) {

@@ -18,6 +18,7 @@ import java.util.concurrent.ConcurrentHashMap;
 final class MarketOutpostDecorations {
     private static final Map<OutpostKey, PendingOutpost> PENDING = new ConcurrentHashMap<>();
     private static final int MAX_DECORATIONS_PER_TICK = 2;
+    private static MinecraftServer currentServer;
 
     private MarketOutpostDecorations() {
     }
@@ -34,6 +35,12 @@ final class MarketOutpostDecorations {
     }
 
     static void tick(MinecraftServer server) {
+        if (currentServer != server) {
+            if (currentServer != null) {
+                PENDING.clear();
+            }
+            currentServer = server;
+        }
         int processed = 0;
         for (ServerLevel level : server.getAllLevels()) {
             for (PendingOutpost pending : PENDING.values()) {
@@ -67,7 +74,7 @@ final class MarketOutpostDecorations {
 
     private static boolean isDecorationAreaLoaded(ServerLevel level, BlockPos origin) {
         int[][] corners = {
-                {-36, -30}, {36, -30}, {-36, 30}, {36, 30}
+                {-60, -60}, {60, -60}, {-60, 60}, {60, 60}
         };
         for (int[] corner : corners) {
             int chunkX = (origin.getX() + corner[0]) >> 4;
@@ -83,15 +90,8 @@ final class MarketOutpostDecorations {
     static void repair(ServerLevel level, BlockPos origin) {
         MarketOutpostBuilder.decorateBanners(level, origin);
         MarketOutpostBuilder.populateChests(level, origin);
-        MarketOutpostBuilder.populateResidents(level, origin);
-        MarketOutpostBuilder.populateTownResidents(level, origin);
-        MarketOutpostBuilder.spawnGuards(level, origin);
-        VillageMarketStall.spawnConfiguredVendor(
-                level,
-                origin.offset(0, 1, 2),
-                180.0F
-        );
         VillageMarketStall.rememberPlacement(level, origin);
+        TownNpcLoader.register(level, origin);
     }
 
     private record OutpostKey(ResourceKey<Level> dimension, BlockPos origin) {

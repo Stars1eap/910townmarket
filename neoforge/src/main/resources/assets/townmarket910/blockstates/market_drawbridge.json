@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "open=false": {
+      "model": "townmarket910:block/market_drawbridge"
+    },
+    "open=true": {
+      "model": "townmarket910:block/market_drawbridge"
+    }
+  }
+}

@@ -103,7 +103,7 @@ public final class GuardDialogueScreen extends AbstractContainerScreen<TownMarke
         }
 
         int buttonY = 172;
-        for (int slot : new int[]{10, 11, 12, 13}) {
+        for (int slot : new int[]{10, 11, 12, 13, 14}) {
             ItemStack option = menu.getSlot(slot).getItem();
             if (option.isEmpty()) {
                 continue;
@@ -171,7 +171,7 @@ public final class GuardDialogueScreen extends AbstractContainerScreen<TownMarke
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         int buttonY = 172;
-        for (int slot : new int[]{10, 11, 12, 13}) {
+        for (int slot : new int[]{10, 11, 12, 13, 14}) {
             if (!menu.getSlot(slot).getItem().isEmpty()
                     && inside(event.x(), event.y(), 112, buttonY, 350, 20)) {
                 click(slot);

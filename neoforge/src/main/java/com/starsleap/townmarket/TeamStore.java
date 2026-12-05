@@ -37,16 +37,13 @@ public final class TeamStore {
     public Set<String> guideDeliveredPlayers = new LinkedHashSet<>();
     public Map<String, Double> vendorContributions = new LinkedHashMap<>();
     public Map<String, Long> guardGiftDays = new LinkedHashMap<>();
+    public Map<String, String> dialogueNodes = new LinkedHashMap<>();
     public Set<String> vendorRewardedPlayers = new LinkedHashSet<>();
     public Set<String> marketStalls = new LinkedHashSet<>();
     public Set<String> marketVillages = new LinkedHashSet<>();
     public Set<String> occupiedVillageCells = new LinkedHashSet<>();
 
     public static TeamStore load(Path file) {
-        return load(file, null);
-    }
-
-    public static TeamStore load(Path file, Path legacyFile) {
         if (Files.isRegularFile(file)) {
             try {
                 TeamStore store = GSON.fromJson(Files.readString(file), TeamStore.class);
@@ -67,9 +64,7 @@ public final class TeamStore {
         }
 
         TeamStore store = new TeamStore();
-        MarketState legacy = legacyFile != null && Files.isRegularFile(legacyFile)
-                ? MarketState.load(legacyFile)
-                : new MarketState();
+        MarketState legacy = new MarketState();
         legacy.id = DEFAULT_TEAM_ID;
         legacy.name = "默认小镇";
         legacy.founder = "";
@@ -349,6 +344,13 @@ public final class TeamStore {
             vendorRewardedPlayers = new LinkedHashSet<>();
         }
         vendorRewardedPlayers.removeIf(value -> value == null || value.isBlank());
+        if (dialogueNodes == null) {
+            dialogueNodes = new LinkedHashMap<>();
+        } else {
+            dialogueNodes.entrySet().removeIf(
+                    entry -> entry.getKey() == null || entry.getValue() == null
+            );
+        }
         if (marketStalls == null) {
             marketStalls = new LinkedHashSet<>();
         }

@@ -17,7 +17,7 @@ config="townmarket910.mixins.json"
 [[dependencies.townmarket910]]
 modId="neoforge"
 type="required"
-versionRange="[26.3.0.7-beta,)"
+versionRange="[26.3.0.119,)"
 ordering="NONE"
 side="BOTH"
 

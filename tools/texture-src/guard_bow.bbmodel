@@ -1,0 +1,88 @@
+{
+  "meta": {
+    "format_version": "4.10",
+    "model_format": "java_item",
+    "box_uv": false
+  },
+  "name": "910哨塔猎弓",
+  "model_identifier": "guard_bow",
+  "variable_placeholders": "",
+  "variable_placeholder_buttons": [],
+  "resolution": {
+    "width": 32,
+    "height": 32
+  },
+  "elements": [
+    {
+      "name": "upper_limb",
+      "from": [8.5, 10.2, 7.7],
+      "to": [10.4, 15.2, 8.3],
+      "origin": [9.45, 12.7, 8],
+      "uuid": "72000000-0000-4000-8000-000000000001",
+      "faces": {
+        "north": {"uv": [12, 3, 16, 12], "texture": 0},
+        "south": {"uv": [12, 3, 16, 12], "texture": 0},
+        "west": {"uv": [12, 3, 16, 12], "texture": 0},
+        "east": {"uv": [12, 3, 16, 12], "texture": 0}
+      },
+      "type": "cube"
+    },
+    {
+      "name": "grip",
+      "from": [5.4, 7.2, 7.6],
+      "to": [8.8, 10.5, 8.4],
+      "origin": [7.1, 8.85, 8],
+      "uuid": "72000000-0000-4000-8000-000000000002",
+      "faces": {
+        "north": {"uv": [8, 4, 16, 23], "texture": 0},
+        "south": {"uv": [8, 4, 16, 23], "texture": 0},
+        "west": {"uv": [8, 4, 16, 23], "texture": 0},
+        "east": {"uv": [8, 4, 16, 23], "texture": 0}
+      },
+      "type": "cube"
+    },
+    {
+      "name": "lower_limb",
+      "from": [8.5, 1.4, 7.7],
+      "to": [10.4, 7.5, 8.3],
+      "origin": [9.45, 4.45, 8],
+      "uuid": "72000000-0000-4000-8000-000000000003",
+      "faces": {
+        "north": {"uv": [12, 23, 16, 29], "texture": 0},
+        "south": {"uv": [12, 23, 16, 29], "texture": 0},
+        "west": {"uv": [12, 23, 16, 29], "texture": 0},
+        "east": {"uv": [12, 23, 16, 29], "texture": 0}
+      },
+      "type": "cube"
+    },
+    {
+      "name": "bow_string",
+      "from": [10.2, 1.6, 7.95],
+      "to": [10.35, 15.1, 8.05],
+      "origin": [10.275, 8.35, 8],
+      "uuid": "72000000-0000-4000-8000-000000000004",
+      "faces": {
+        "north": {"uv": [16, 3, 16.3, 15.5], "texture": 0},
+        "south": {"uv": [16, 3, 16.3, 15.5], "texture": 0},
+        "west": {"uv": [16, 3, 16.3, 15.5], "texture": 0},
+        "east": {"uv": [16, 3, 16.3, 15.5], "texture": 0}
+      },
+      "type": "cube"
+    }
+  ],
+  "outliner": ["upper_limb", "grip", "lower_limb", "bow_string"],
+  "textures": [
+    {
+      "path": "../../neoforge/src/main/resources/assets/townmarket910/textures/item/guard_bow.png",
+      "name": "guard_bow.png",
+      "folder": "",
+      "namespace": "townmarket910",
+      "id": "0",
+      "width": 32,
+      "height": 32,
+      "uv_width": 32,
+      "uv_height": 32,
+      "particle": false
+    }
+  ]
+}

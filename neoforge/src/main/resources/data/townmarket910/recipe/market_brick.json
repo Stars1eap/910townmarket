@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "BSB",
+    "SBS",
+    "BSB"
+  ],
+  "key": {
+    "B": "minecraft:bricks",
+    "S": "minecraft:stone"
+  },
+  "result": {
+    "id": "townmarket910:market_brick",
+    "count": 4
+  }
+}

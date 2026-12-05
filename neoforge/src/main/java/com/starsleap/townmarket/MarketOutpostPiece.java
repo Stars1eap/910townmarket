@@ -17,12 +17,12 @@ public final class MarketOutpostPiece extends StructurePiece {
                 ModStructures.MARKET_TOWN_PIECE.get(),
                 0,
                 new BoundingBox(
-                        origin.getX() - 36,
+                        origin.getX() - 60,
                         origin.getY() - 17,
-                        origin.getZ() - 30,
-                        origin.getX() + 36,
-                        origin.getY() + 8,
-                        origin.getZ() + 30
+                        origin.getZ() - 60,
+                        origin.getX() + 60,
+                        origin.getY() + 16,
+                        origin.getZ() + 60
                 )
         );
     }
@@ -49,9 +49,9 @@ public final class MarketOutpostPiece extends StructurePiece {
             BlockPos pivot
     ) {
         BlockPos origin = new BlockPos(
-                boundingBox.minX() + 36,
+                boundingBox.minX() + 60,
                 boundingBox.minY() + 17,
-                boundingBox.minZ() + 30
+                boundingBox.minZ() + 60
         );
         MarketOutpostBuilder.build(
                 origin,

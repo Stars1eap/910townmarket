@@ -25,7 +25,8 @@ public final class MarketVendor extends PathfinderMob {
     protected void customServerAiStep(ServerLevel level) {
         super.customServerAiStep(level);
         BlockPos home = home();
-        if (distanceToSqr(home.getX() + 0.5, home.getY(), home.getZ() + 0.5) > 36.0) {
+        if (distanceToSqr(home.getX() + 0.5, home.getY(), home.getZ() + 0.5) > 36.0
+                && NpcAiThrottle.canRepath(this)) {
             getNavigation().moveTo(home.getX() + 0.5, home.getY(), home.getZ() + 0.5, 0.55);
         }
         var player = level.getNearestPlayer(this, 10.0);
@@ -36,9 +37,24 @@ public final class MarketVendor extends PathfinderMob {
 
     @Override
     protected void registerGoals() {
-        goalSelector.addGoal(1, new FloatGoal(this));
-        goalSelector.addGoal(5, new WaterAvoidingRandomStrollGoal(this, 0.42));
-        goalSelector.addGoal(7, new RandomLookAroundGoal(this));
+        goalSelector.addGoal(1, new FloatGoal(this) {
+            @Override
+            public boolean canUse() {
+                return NpcAiThrottle.shouldThink(MarketVendor.this) && super.canUse();
+            }
+        });
+        goalSelector.addGoal(5, new WaterAvoidingRandomStrollGoal(this, 0.42) {
+            @Override
+            public boolean canUse() {
+                return NpcAiThrottle.shouldThink(MarketVendor.this) && super.canUse();
+            }
+        });
+        goalSelector.addGoal(7, new RandomLookAroundGoal(this) {
+            @Override
+            public boolean canUse() {
+                return NpcAiThrottle.shouldThink(MarketVendor.this) && super.canUse();
+            }
+        });
     }
 
     private BlockPos home() {

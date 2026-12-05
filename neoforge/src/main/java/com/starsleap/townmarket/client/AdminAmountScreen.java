@@ -81,9 +81,9 @@ public final class AdminAmountScreen extends AbstractContainerScreen<TownMarketM
         graphics.fill(x, y, x + imageWidth, y + 30, 0xFF176B63);
         graphics.fill(x + 10, y + 40, x + imageWidth - 10, y + 72, 0xFFFFFCF5);
         graphics.fill(formX() - 5, fieldY() - 5,
-                formX() + fieldWidth() + 5, fieldY() + 23, 0xFFB8A98E);
+                formX() + fieldWidth() + 5, fieldY() + 23, 0xFFD7CEBE);
         graphics.fill(formX() - 3, fieldY() - 3,
-                formX() + fieldWidth() + 3, fieldY() + 21, 0xFFFFFCF7);
+                formX() + fieldWidth() + 3, fieldY() + 21, 0xFFFFFEFA);
 
         Font font = minecraft.font;
         text(graphics, font, "管理员 · 团队余额", x + 12, y + 7, 0xFFFFFFFF);

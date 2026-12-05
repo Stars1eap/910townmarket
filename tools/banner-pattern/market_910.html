@@ -17,26 +17,42 @@
   <pre id="asset-data" hidden></pre>
   <script>
     const GLYPHS = {
-      "0": ["111", "101", "101", "101", "111"],
-      "1": ["010", "110", "010", "010", "111"],
-      "9": ["111", "101", "111", "001", "111"]
+      "0": ["01110", "10001", "10011", "10101", "11001", "10001", "01110"],
+      "1": ["00100", "01100", "00100", "00100", "00100", "00100", "01110"],
+      "9": ["01110", "10001", "10001", "01111", "00001", "00010", "01100"]
     };
     const mask = document.querySelector("#mask");
     const ctx = mask.getContext("2d");
     ctx.clearRect(0, 0, 64, 64);
-    ctx.fillStyle = "#ffffff";
-    let index = 0;
-    for (const char of "910") {
-      const glyph = GLYPHS[char];
-      for (let row = 0; row < glyph.length; row++) {
-        for (let col = 0; col < glyph[row].length; col++) {
-          if (glyph[row][col] === "1") {
-            ctx.fillRect(27 + col * 3, 4 + index * 14 + row * 3, 3, 3);
+    function drawLabel(target, x, y, mirror) {
+      const label = document.createElement("canvas");
+      label.width = 17;
+      label.height = 7;
+      const labelContext = label.getContext("2d");
+      labelContext.fillStyle = "#ffffff";
+      for (const [index, char] of [..."910"].entries()) {
+        const glyph = GLYPHS[char];
+        for (let row = 0; row < glyph.length; row++) {
+          for (let col = 0; col < glyph[row].length; col++) {
+            if (glyph[row][col] === "1") {
+              labelContext.fillRect(index * 6 + col, row, 1, 1);
+            }
           }
         }
       }
-      index++;
+      if (mirror) {
+        target.save();
+        target.translate(x + label.width, y);
+        target.scale(-1, 1);
+        target.drawImage(label, 0, 0);
+        target.restore();
+      } else {
+        target.drawImage(label, x, y);
+      }
     }
+    // North uses texture columns 1..21. South uses 22..42 and is UV-mirrored.
+    drawLabel(ctx, 2, 16, false);
+    drawLabel(ctx, 24, 16, true);
     const preview = document.querySelector("#preview");
     const pctx = preview.getContext("2d");
     pctx.imageSmoothingEnabled = false;

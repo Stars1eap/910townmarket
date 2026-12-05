@@ -2,7 +2,6 @@ package com.starsleap.townmarket;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.permissions.Permissions;
 import net.minecraft.server.level.ServerPlayer;
@@ -65,15 +64,15 @@ public final class MarketGuideMenu extends TownMarketMenu {
                             new Entry("action:terminal-plan", "准备钻石、末影珍珠、紫水晶、绿宝石、铁锭和金锭", Items.CRAFTING_TABLE),
                             new Entry("action:terminal-craft", "按下一章的三个模块依次制作终端", Items.EMERALD),
                             new Entry("action:market", "持有实体终端后打开市场；没有终端时不会显示市场界面", Items.EMERALD),
-                            new Entry("info:first-goal", "第一目标：先建立团队并取得指南，再选择制作终端或寻找黑市", Items.NAME_TAG)
+                            new Entry("info:first-goal", "第一目标：先建立团队并取得指南，再选择制作终端或寻找 910菜市场城镇", Items.NAME_TAG)
                     )
             ),
             new Page(
-                    "黑市掮客路线",
-                    "如果暂时不想收集完整终端材料，可以寻找村庄中的 910 黑市小摊，通过物品估价换取终端。",
+                    "910城镇与阿玖",
+                    "如果暂时不想收集完整终端材料，可以探索生成在中世纪村庄中的 910菜市场城镇，通过贡献换取终端。",
                     List.of(
-                            new Entry("info:vendor-find", "隐蔽的 910 前哨不会直接标记；需要探索村庄并寻找红白雨棚与 910 旗帜", Items.LANTERN),
-                            new Entry("info:vendor-npc", "右键摊位中的掮客“阿玖”，打开黑市估价界面", ModItems.MARKET_CRATE.get()),
+                            new Entry("info:vendor-find", "910菜市场城镇会在世界创建时替换少量村庄；普通玩家需要探索旗帜、城墙和中央市场", Items.LANTERN),
+                            new Entry("info:vendor-npc", "右键中央市场的掮客“阿玖”，打开贡献、货架和低价回收界面", ModItems.MARKET_CRATE.get()),
                             new Entry("info:vendor-shop", "上方货架出售第一阶段基础物资，使用团队余额按市场价购买", Items.EMERALD),
                             new Entry("info:vendor-price", "界面中的每件物品都按当前团队市场卖出价实时估价", Items.EMERALD),
                             new Entry("info:vendor-confirm", "点击物品、调整数量并再次确认后，物品才会交给掮客", Items.GOLD_INGOT),
@@ -121,7 +120,7 @@ public final class MarketGuideMenu extends TownMarketMenu {
                             new Entry("info:world-data", "团队和授权只属于当前世界存档，不会跟随物品跨存档继承", Items.MAP),
                             new Entry("info:terminal-auth", "实体终端、当前世界授权和团队成员身份必须同时满足", Items.ENDER_EYE),
                             new Entry("action:guide", "返回指南首页时可继续下一篇", Items.WRITABLE_BOOK),
-                            new Entry("info:team-permissions", "团队最多 6 人；持有指南或市场权限的成员可邀请并给队友授权；离队后授权和黑市贡献会重置", Items.SHIELD)
+                            new Entry("info:team-permissions", "团队最多 6 人；持有指南或市场权限的成员可邀请并给队友授权；主动离队会与团队资源划清界限", Items.SHIELD)
                     )
             ),
             new Page(
@@ -359,8 +358,8 @@ public final class MarketGuideMenu extends TownMarketMenu {
                     adminEntry("admin:teams", "团队余额",
                             "从服务器团队列表中选择团队，再用界面输入框设置或增加共享余额。",
                             Items.GOLD_BLOCK),
-                    adminEntry("admin:outposts", "黑市前哨",
-                            "在脚下生成 910 黑市结构，或为旧存档随机补种被 910 占领的村庄。",
+                    adminEntry("admin:outposts", "910菜市场城镇",
+                            "定位、传送或刷新已生成的城镇。不会在脚下建房，也不会改造旧存档。",
                             ModBlocks.MARKET_BANNER.get().asItem()),
                     adminEntry("admin:maintenance", "价格与配置维护",
                             "重置行情、同步商品目录或重新载入阶段和经济配置。",
@@ -480,37 +479,37 @@ public final class MarketGuideMenu extends TownMarketMenu {
             case OUTPOSTS -> List.of(
                     adminEntry(
                             "admin:outposts:list",
-                            "列出全部前哨",
-                            "在聊天栏输出当前存档记录的全部黑市前哨、坐标和距离。",
+                            "列出全部城镇",
+                            "在聊天栏输出当前存档记录的全部 910菜市场城镇、坐标和距离。",
                             Items.MAP
                     ),
                     adminEntry(
                             "admin:outposts:nearest",
-                            "查询最近前哨",
-                            "只显示当前维度最近已记录前哨的坐标和距离。",
+                            "查询最近城镇",
+                            "只显示当前维度最近已记录城镇的坐标和距离。",
                             Items.COMPASS
                     ),
                     adminEntry(
                             "admin:outposts:tp-nearest",
-                            "传送到最近前哨",
-                            "管理员专用；直接传送到距离最近的已记录前哨。",
+                            "传送到最近城镇",
+                            "管理员专用；直接传送到距离最近的已记录城镇。",
                             Items.ENDER_PEARL
                     ),
                     adminEntry(
                             "admin:outposts:select",
                             "按编号传送",
-                            "打开前哨列表，选择具体编号后确认传送。",
+                            "打开城镇列表，选择具体编号后确认传送。",
                             Items.COMPASS
                     ),
                     adminEntry(
                             "admin:outposts:locate-structure",
-                            "定位未探索摊位",
+                            "定位未探索城镇",
                             "显示最近结构的方向和地表 X/Z 坐标；Y 坐标会在传送时自动落到安全地面。",
                             Items.SPYGLASS
                     ),
                     adminEntry(
                             "admin:outposts:tp-structure",
-                            "传送到未探索摊位",
+                            "传送到未探索城镇",
                             "先由服务器生成目标区域并确认安全落点，再执行传送；过程中终端会自动关闭。",
                             Items.ENDER_PEARL
                     ),
@@ -524,8 +523,8 @@ public final class MarketGuideMenu extends TownMarketMenu {
             case OUTPOST_LIST -> outpostEntries();
             case OUTPOST_ACTIONS -> List.of(adminEntry(
                     "admin:outpost-teleport",
-                    "传送到该前哨",
-                    "传送至当前选择的前哨记录。编号：" + adminTarget,
+                    "传送到该城镇",
+                    "传送至当前选择的城镇记录。编号：" + adminTarget,
                     Items.ENDER_PEARL
             ));
             case MAINTENANCE -> List.of(
@@ -869,8 +868,8 @@ public final class MarketGuideMenu extends TownMarketMenu {
         if (stalls.isEmpty()) {
             return List.of(adminEntry(
                     "admin:noop",
-                    "没有已记录前哨",
-                    "先探索或使用旧存档补种功能。",
+                    "没有已记录城镇",
+                    "新世界会自动生成；先探索或在管理员页面定位结构。",
                     Items.BARRIER
             ));
         }
@@ -878,7 +877,7 @@ public final class MarketGuideMenu extends TownMarketMenu {
                 .limit(ADMIN_LIST_LIMIT)
                 .map(stall -> adminEntry(
                         "admin:outpost:" + stall.index(),
-                        "前哨 " + stall.index(),
+                        "城镇 " + stall.index(),
                         stall.dimension() + " · 地表坐标 "
                                 + stall.pos().getX() + ", " + stall.pos().getZ()
                                 + " · 距离 " + (int) stall.distance() + " 格",
@@ -933,7 +932,7 @@ public final class MarketGuideMenu extends TownMarketMenu {
             case TEAMS -> "选择团队";
             case TEAM_ACTIONS -> "团队余额操作";
             case TEAM_AMOUNT -> "输入团队余额";
-            case OUTPOSTS -> "黑市前哨与旧存档补种";
+            case OUTPOSTS -> "910菜市场城镇管理";
             case MAINTENANCE -> "价格与配置维护";
             case PLAYER_GLOBAL -> "全体在线玩家操作";
             case PLAYER_CHANNELS -> "选择要授予玩家的渠道";
@@ -943,8 +942,8 @@ public final class MarketGuideMenu extends TownMarketMenu {
             case TEAM_CHANNELS -> "选择团队渠道";
             case TEAM_CHANNEL_ACTIONS -> "团队渠道操作";
             case TEAM_DISBAND -> "确认强制解散团队";
-            case OUTPOST_LIST -> "选择要传送的前哨";
-            case OUTPOST_ACTIONS -> "前哨传送操作";
+            case OUTPOST_LIST -> "选择要传送的城镇";
+            case OUTPOST_ACTIONS -> "城镇传送操作";
             case CONFIG_PACKS -> "选择 910 配置包";
             case CONFIG_PACK_ACTIONS -> "配置包操作";
             case DANGER -> "危险操作确认";
@@ -1000,11 +999,9 @@ public final class MarketGuideMenu extends TownMarketMenu {
             if (handleEntryAction(serverPlayer, entry)) {
                 return;
             }
-            serverPlayer.closeContainer();
-            serverPlayer.sendSystemMessage(Component.literal("点击填入：" + entry.command)
-                    .withStyle(style -> style
-                            .withColor(ChatFormatting.AQUA)
-                            .withClickEvent(new ClickEvent.SuggestCommand(entry.command))));
+            serverPlayer.sendSystemMessage(Component.literal(
+                    "该条目只提供说明；请使用同一页面中的按钮完成操作。"
+            ).withStyle(ChatFormatting.GRAY));
             return;
         }
         if (adminPage && slotId == 45 && adminView != AdminView.OVERVIEW) {
@@ -1626,7 +1623,7 @@ public final class MarketGuideMenu extends TownMarketMenu {
         return switch (command) {
             case "info:read-order" -> "阅读顺序";
             case "info:first-goal" -> "第一个目标";
-            case "info:vendor-find" -> "寻找隐蔽前哨";
+            case "info:vendor-find" -> "寻找隐蔽城镇";
             case "info:vendor-npc" -> "与掮客交互";
             case "info:vendor-shop" -> "购买前期物资";
             case "info:vendor-price" -> "实时市场估价";

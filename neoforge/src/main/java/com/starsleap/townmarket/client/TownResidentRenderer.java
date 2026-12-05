@@ -19,7 +19,15 @@ public final class TownResidentRenderer extends HumanoidMobRenderer<
             texture("female_gardener"),
             texture("female_baker"),
             texture("female_elder"),
-            texture("female_youth")
+            texture("female_youth"),
+            texture("male_miner"),
+            texture("male_merchant"),
+            texture("male_scholar"),
+            texture("male_child"),
+            texture("female_weaver"),
+            texture("female_innkeeper"),
+            texture("female_elder_blue"),
+            texture("female_child")
     };
 
     public TownResidentRenderer(EntityRendererProvider.Context context) {
@@ -43,6 +51,10 @@ public final class TownResidentRenderer extends HumanoidMobRenderer<
     ) {
         super.extractRenderState(entity, state, partialTick);
         state.variant = entity.variant();
+        state.female = TownResident.isFemaleVariant(state.variant);
+        state.child = TownResident.isChildVariant(state.variant);
+        state.elder = TownResident.isElderVariant(state.variant);
+        state.specialQuestGiver = "special_quest_giver".equals(entity.npcType());
     }
 
     @Override

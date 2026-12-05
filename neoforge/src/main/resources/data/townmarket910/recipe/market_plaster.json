@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "SWS",
+    "WSW",
+    "SWS"
+  ],
+  "key": {
+    "S": "minecraft:stone",
+    "W": "minecraft:white_wool"
+  },
+  "result": {
+    "id": "townmarket910:market_plaster",
+    "count": 4
+  }
+}

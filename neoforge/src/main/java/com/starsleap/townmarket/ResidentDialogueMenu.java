@@ -40,6 +40,8 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
     private final ServerPlayer player;
     private final SimpleContainer container;
     private final String residentName;
+    private final boolean special;
+    private final String dialogueKey;
     private boolean replied;
 
     private ResidentDialogueMenu(
@@ -47,7 +49,9 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
             Inventory inventory,
             SimpleContainer container,
             ServerPlayer player,
-            String residentName
+            String residentName,
+            boolean special,
+            String npcId
     ) {
         super(id, inventory, container);
         this.player = player;
@@ -55,10 +59,17 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
         this.residentName = residentName == null || residentName.isBlank()
                 ? "910城镇居民"
                 : residentName;
+        this.special = special;
+        this.dialogueKey = player.getUUID() + "|" + npcId;
         rebuildRoot();
     }
 
-    static void open(ServerPlayer player, String residentName) {
+    static void open(
+            ServerPlayer player,
+            String residentName,
+            boolean special,
+            String npcId
+    ) {
         SimpleContainer container = new SimpleContainer(54);
         player.openMenu(new SimpleMenuProvider(
                 (id, inventory, ignored) -> new ResidentDialogueMenu(
@@ -66,7 +77,9 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
                         inventory,
                         container,
                         player,
-                        residentName
+                        residentName,
+                        special,
+                        npcId
                 ),
                 Component.literal("townmarket910:dialogue_resident")
         ));
@@ -74,17 +87,29 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
 
     private void rebuildRoot() {
         replied = false;
+        setNodeIfAbsent("resident:root");
+        boolean returning = !"resident:root".equals(
+                TownMarketMod.teamStore().dialogueNodes.get(dialogueKey)
+        );
         clear();
         container.setItem(4, named(
                 Items.EMERALD,
                 residentName,
-                "镇民放下手里的活，朝你点了点头。",
-                "“客人？还是来赶集的？这条街现在可比从前像样多了。”"
+                returning
+                        ? "镇民认出了你，放下手里的活。"
+                        : "镇民放下手里的活，朝你点了点头。",
+                returning
+                        ? "“又见面了。上回说的话，我还记得。今天想聊什么？”"
+                        : "“客人？还是来赶集的？这条街现在可比从前像样多了。”"
         ));
         option(10, Items.BREAD, "市场现在怎么样？", "听听居民对菜市街的看法。");
         option(11, Items.IRON_SWORD, "这里安全吗？", "问问守卫和城镇治安。");
         option(12, Items.CAKE, "你对以后有什么期待？", "聊聊居民对未来生活的向往。");
         option(13, Items.COMPASS, "告辞", "结束交谈。");
+        if (special) {
+            option(14, Items.EMERALD, "有什么委托吗？",
+                    "询问未来会开放的城镇任务。");
+        }
         flush();
     }
 
@@ -109,14 +134,37 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
             return;
         }
         if (slotId == 10) {
-            respond(replied ? pickAnyLine() : MARKET_LINES);
+            if (replied) {
+                respond(pickAnyLine());
+            } else {
+                setNode("resident:market");
+                respond(MARKET_LINES);
+            }
         } else if (slotId == 11 && !replied) {
+            setNode("resident:safety");
             respond(SAFETY_LINES);
         } else if (slotId == 12 && !replied) {
+            setNode("resident:life");
             respond(LIFE_LINES);
+        } else if (slotId == 14 && special && !replied) {
+            respondedPlaceholder();
         } else if (slotId == 13) {
             player.closeContainer();
         }
+    }
+
+    private void respondedPlaceholder() {
+        replied = true;
+        setNode("resident:quest_placeholder");
+        clear();
+        container.setItem(4, named(
+                Items.EMERALD,
+                residentName,
+                "“现在还没有需要你出手的事。”",
+                "“等城镇再热闹一些，我会把真正重要的委托交给你。”"
+        ));
+        option(13, Items.COMPASS, "结束对话", "结束交谈。");
+        flush();
     }
 
     private List<String> pickAnyLine() {
@@ -125,6 +173,23 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
             case 1 -> SAFETY_LINES;
             default -> LIFE_LINES;
         };
+    }
+
+    private void setNode(String nodeId) {
+        String previous = TownMarketMod.teamStore().dialogueNodes.put(dialogueKey, nodeId);
+        if (!nodeId.equals(previous)) {
+            TownMarketMod.saveTeamData();
+        }
+    }
+
+    private void setNodeIfAbsent(String nodeId) {
+        String previous = TownMarketMod.teamStore().dialogueNodes.putIfAbsent(
+                dialogueKey,
+                nodeId
+        );
+        if (previous == null) {
+            TownMarketMod.saveTeamData();
+        }
     }
 
     @Override

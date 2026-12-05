@@ -40,8 +40,8 @@ public final class MarketOutpostStructure extends Structure {
     ) {
         int min = Integer.MAX_VALUE;
         int max = Integer.MIN_VALUE;
-        for (int dx = -33; dx <= 33; dx += 11) {
-            for (int dz = -27; dz <= 27; dz += 9) {
+        for (int dx = -57; dx <= 57; dx += 19) {
+            for (int dz = -57; dz <= 57; dz += 19) {
                 int x = centerX + dx;
                 int z = centerZ + dz;
                 int height = context.chunkGenerator().getFirstOccupiedHeight(

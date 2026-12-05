@@ -75,8 +75,8 @@ public final class TeamManageScreen extends AbstractContainerScreen<TownMarketMe
         graphics.fill(x, y, x + imageWidth, y + 30, 0xFF176B63);
         graphics.fill(x, y + 30, x + imageWidth, y + imageHeight, 0xFFF5EDDE);
         graphics.fill(x + 12, y + 37, x + imageWidth - 12, y + 67, 0xFFFFFCF5);
-        graphics.fill(x + 15, y + 80, x + imageWidth - 115, y + 110, 0xFFB8A98E);
-        graphics.fill(x + 17, y + 82, x + imageWidth - 117, y + 108, 0xFFFFFCF7);
+        graphics.fill(x + 15, y + 80, x + imageWidth - 115, y + 110, 0xFFD7CEBE);
+        graphics.fill(x + 17, y + 82, x + imageWidth - 117, y + 108, 0xFFFFFEFA);
 
         Font font = minecraft.font;
         text(graphics, font, "团队中心", x + 12, y + 9, 0xFFFFFFFF);

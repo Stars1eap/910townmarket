@@ -14,15 +14,11 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.server.permissions.Permissions;
-import net.minecraft.tags.StructureTags;
 import net.minecraft.tags.TagKey;
-import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.Structure;
-import net.minecraft.world.entity.npc.villager.Villager;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -34,7 +30,8 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 public final class VillageMarketCommands {
-    private static final int TELEPORT_LOAD_RADIUS = 2;
+    private static final int TELEPORT_LOAD_RADIUS = 1;
+    private static final int REFRESH_LOAD_RADIUS = 4;
     private static final Map<UUID, Long> LAST_EMPTY_FEEDBACK = new HashMap<>();
     private static final TagKey<Structure> MARKET_OUTPOST_TAG = TagKey.create(
             net.minecraft.core.registries.Registries.STRUCTURE,
@@ -90,11 +87,11 @@ public final class VillageMarketCommands {
         List<StallLocation> stalls = stalls(player);
         if (stalls.isEmpty()) {
             player.sendSystemMessage(Component.literal(
-                    "尚未记录 910 黑市小摊。请先接近一个有村民的村庄触发摊位生成。"
+                    "尚未记录 910菜市场城镇。新世界会随村庄生成，接近后会自动登记。"
             ).withStyle(ChatFormatting.YELLOW));
             return 0;
         }
-        player.sendSystemMessage(Component.literal("已记录的 910 黑市小摊：")
+        player.sendSystemMessage(Component.literal("已记录的 910菜市场城镇：")
                 .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
         for (int index = 0; index < stalls.size(); index++) {
             StallLocation stall = stalls.get(index);
@@ -118,7 +115,7 @@ public final class VillageMarketCommands {
     static int locateNearest(ServerPlayer player) {
         if (!player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) {
             player.sendSystemMessage(Component.literal(
-                    "910 黑市前哨是隐蔽探索目标，仅管理员可以查询坐标。"
+                    "910菜市场城镇是隐蔽探索目标，仅管理员可以查询坐标。"
             ).withStyle(ChatFormatting.RED));
             return 0;
         }
@@ -129,8 +126,8 @@ public final class VillageMarketCommands {
             if (now - previous >= 15000L) {
                 LAST_EMPTY_FEEDBACK.put(player.getUUID(), now);
                 player.sendSystemMessage(Component.literal(
-                        "当前维度还没有已标记的 910 黑市前哨。"
-                                + "新世界会稀有生成；旧存档可由管理员补种 910 占领村庄。"
+                        "当前维度还没有已标记的 910菜市场城镇。"
+                                + "新世界会在部分村庄中生成；旧存档不会自动补建。"
                 ).withStyle(ChatFormatting.YELLOW));
             }
             return 0;
@@ -141,7 +138,7 @@ public final class VillageMarketCommands {
                 stall.pos.getZ() + 0.5
         ));
         player.sendSystemMessage(Component.literal(
-                "最近黑市：" + shortDimension(stall.dimension)
+                "最近城镇：" + shortDimension(stall.dimension)
                         + " · " + directionTo(player, stall.pos)
                         + " · 地表坐标 " + stall.pos.getX() + ", " + stall.pos.getZ()
                         + " · 距离 " + (int) distance + " 格"
@@ -155,7 +152,7 @@ public final class VillageMarketCommands {
         }
         if (!player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) {
             player.sendSystemMessage(Component.literal(
-                    "910 黑市前哨是隐蔽探索目标，仅管理员可以查询坐标。"
+                    "910菜市场城镇是隐蔽探索目标，仅管理员可以查询坐标。"
             ).withStyle(ChatFormatting.RED));
             return 0;
         }
@@ -200,29 +197,6 @@ public final class VillageMarketCommands {
         queueTeleport(player, level, found, "未探索摊位");
     }
 
-    private static int placeAtPlayer(ServerPlayer player) {
-        if (!(player.level() instanceof ServerLevel level)) {
-            return 0;
-        }
-        BlockPos floor = player.blockPosition().below();
-        BlockPos vendorPos = MarketOutpostBuilder.build(
-                floor,
-                level.getRandom(),
-                level::setBlockAndUpdate
-        );
-        MarketOutpostBuilder.decorateBanners(level, floor);
-        MarketOutpostBuilder.populateChests(level, floor);
-        MarketOutpostBuilder.populateResidents(level, floor);
-        MarketOutpostBuilder.spawnGuards(level, floor);
-        VillageMarketStall.spawnConfiguredVendor(level, vendorPos, player.getYRot() + 180.0F);
-        VillageMarketStall.rememberPlacement(level, floor);
-        markVillage(level, player.blockPosition());
-        player.sendSystemMessage(Component.literal(
-                "已在脚下生成 910 黑市前哨，并登记为被 910 占领的村庄。"
-        ).withStyle(ChatFormatting.GOLD));
-        return 1;
-    }
-
     private static int refreshStructure(ServerPlayer player) {
         if (!(player.level() instanceof ServerLevel level)) {
             return 0;
@@ -246,12 +220,12 @@ public final class VillageMarketCommands {
         level.getChunkSource().addTicketAndLoadWithRadius(
                 TicketType.PLAYER_LOADING,
                 chunk,
-                2
+                REFRESH_LOAD_RADIUS
         ).whenComplete((ignored, error) -> level.getServer().execute(() -> {
             level.getChunkSource().removeTicketWithRadius(
                     TicketType.PLAYER_LOADING,
                     chunk,
-                    2
+                    REFRESH_LOAD_RADIUS
             );
             if (error != null) {
                 player.sendSystemMessage(Component.literal(
@@ -306,211 +280,10 @@ public final class VillageMarketCommands {
         return null;
     }
 
-    private static int backfill(ServerPlayer player, int requested) {
-        if (!(player.level() instanceof ServerLevel level)) {
-            return 0;
-        }
-        player.sendSystemMessage(Component.literal(
-                "旧存档补种已排队；服务器会依次生成并检查目标村庄。"
-        ).withStyle(ChatFormatting.AQUA));
-        level.getServer().execute(() -> backfillNow(player, level, requested));
-        return 1;
-    }
-
-    private static void backfillNow(
-            ServerPlayer player,
-            ServerLevel level,
-            int requested
-    ) {
-        if (!player.isAlive() || player.isRemoved() || player.level() != level) {
-            return;
-        }
-        List<BlockPos> candidates = new ArrayList<>();
-        for (int attempt = 0; attempt < requested * 10 && candidates.size() < requested * 3; attempt++) {
-            int offsetX = level.getRandom().nextIntBetweenInclusive(-3600, 3600);
-            int offsetZ = level.getRandom().nextIntBetweenInclusive(-3600, 3600);
-            BlockPos origin = player.blockPosition().offset(offsetX, 0, offsetZ);
-            BlockPos village = level.findNearestMapStructure(
-                    StructureTags.VILLAGE,
-                    origin,
-                    5,
-                    false
-            );
-            if (village == null || candidates.stream().anyMatch(
-                    existing -> existing.distSqr(village) < 128.0 * 128.0
-            )) {
-                continue;
-            }
-            candidates.add(village);
-        }
-        if (candidates.isEmpty()) {
-            player.sendSystemMessage(Component.literal(
-                    "搜索范围内没有找到可补种的村庄。"
-            ).withStyle(ChatFormatting.YELLOW));
-            return;
-        }
-
-        int created = 0;
-        for (BlockPos village : candidates) {
-            if (created >= requested) {
-                break;
-            }
-            if (level.getRandom().nextFloat() < 0.42F) {
-                continue;
-            }
-            level.getChunk(village);
-            BlockPos floor = findOutpostFloor(level, village);
-            if (floor == null) {
-                continue;
-            }
-            BlockPos vendorPos = MarketOutpostBuilder.build(
-                    floor,
-                    level.getRandom(),
-                    level::setBlockAndUpdate
-            );
-            MarketOutpostBuilder.decorateBanners(level, floor);
-            MarketOutpostBuilder.populateChests(level, floor);
-            MarketOutpostBuilder.populateResidents(level, floor);
-            MarketOutpostBuilder.spawnGuards(level, floor);
-            VillageMarketStall.spawnConfiguredVendor(level, vendorPos, 180.0F);
-            VillageMarketStall.rememberPlacement(level, floor);
-            markVillage(level, floor);
-            decorateOccupiedVillage(level, village);
-            created++;
-        }
-        int result = created;
-        player.sendSystemMessage(Component.literal(
-                "旧存档补种完成：已占领并改造 " + result + " 个村庄，放置 910 旗阵和黑市掮客。"
-        ).withStyle(ChatFormatting.GOLD));
-    }
-
-    private static BlockPos findOutpostFloor(ServerLevel level, BlockPos village) {
-        for (int radius = 14; radius <= 34; radius += 4) {
-            for (int step = 0; step < 24; step++) {
-                double angle = Math.PI * 2.0 * step / 24.0;
-                int x = village.getX() + (int) Math.round(Math.cos(angle) * radius);
-                int z = village.getZ() + (int) Math.round(Math.sin(angle) * radius);
-                level.getChunk(new BlockPos(x, 0, z));
-                int y = level.getHeight(
-                        Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
-                        x,
-                        z
-                );
-                BlockPos floor = new BlockPos(x, y, z);
-                if (canUseOutpostArea(level, floor)) {
-                    return floor;
-                }
-            }
-        }
-        return null;
-    }
-
-    private static boolean canUseOutpostArea(ServerLevel level, BlockPos floor) {
-        for (int x = -6; x <= 6; x++) {
-            for (int z = -6; z <= 6; z++) {
-                BlockPos ground = floor.offset(x, -1, z);
-                BlockState groundState = level.getBlockState(ground);
-                if (groundState.isAir()
-                        || groundState.is(Blocks.FARMLAND)
-                        || groundState.is(BlockTags.CROPS)
-                        || !groundState.getFluidState().isEmpty()
-                        || !groundState.isFaceSturdy(level, ground, Direction.UP)) {
-                    return false;
-                }
-                for (int y = 0; y <= 4; y++) {
-                    BlockState state = level.getBlockState(floor.offset(x, y, z));
-                    if (!state.isAir() && !state.canBeReplaced()) {
-                        return false;
-                    }
-                }
-            }
-        }
-        return true;
-    }
-
-    static void decorateOccupiedVillage(ServerLevel level, BlockPos village) {
-        decorateVillageBuildings(level, village);
-    }
-
-    private static void decorateVillageBuildings(ServerLevel level, BlockPos village) {
-        List<Villager> villagers = level.getEntitiesOfClass(
-                Villager.class,
-                new net.minecraft.world.phys.AABB(village).inflate(48.0),
-                villager -> !villager.entityTags().contains(VillageMarketStall.VENDOR_TAG)
-        );
-        Map<Long, BlockPos> buildings = new HashMap<>();
-        for (Villager villager : villagers) {
-            BlockPos pos = villager.blockPosition();
-            long key = new BlockPos(pos.getX() >> 3, 0, pos.getZ() >> 3).asLong();
-            buildings.putIfAbsent(key, pos.immutable());
-        }
-        int banners = 0;
-        for (BlockPos building : buildings.values()) {
-            if (banners >= 64) {
-                break;
-            }
-            if (placeBuildingBanner(level, building)) {
-                banners++;
-            }
-        }
-    }
-
-    private static boolean placeBuildingBanner(ServerLevel level, BlockPos center) {
-        for (int y = center.getY() + 8; y >= center.getY() - 2; y--) {
-            for (int radius = 0; radius <= 4; radius++) {
-                for (int dx = -radius; dx <= radius; dx++) {
-                    for (int dz = -radius; dz <= radius; dz++) {
-                        if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) {
-                            continue;
-                        }
-                        BlockPos support = new BlockPos(
-                                center.getX() + dx,
-                                y - 1,
-                                center.getZ() + dz
-                        );
-                        BlockPos banner = support.above();
-                        BlockState ground = level.getBlockState(support);
-                        BlockState target = level.getBlockState(banner);
-                        if (!target.isAir()
-                                || !ground.isFaceSturdy(level, support, Direction.UP)
-                                || ground.is(Blocks.FARMLAND)
-                                || ground.is(BlockTags.CROPS)
-                                || !ground.getFluidState().isEmpty()) {
-                            continue;
-                        }
-                        level.setBlockAndUpdate(
-                                banner,
-                                ModBlocks.MARKET_BANNER.get().defaultBlockState()
-                        );
-                        MarketBanners.decorate(level, banner);
-                        return true;
-                    }
-                }
-            }
-        }
-        return false;
-    }
-
-    static void markVillage(ServerLevel level, BlockPos pos) {
-        TeamStore store = TownMarketMod.teamStore();
-        store.occupiedVillageCells.add(
-                level.dimension().identifier()
-                        + "|" + Math.floorDiv(pos.getX(), 128)
-                        + "|" + Math.floorDiv(pos.getZ(), 128)
-        );
-        store.marketVillages.add(
-                level.dimension().identifier()
-                        + "|" + pos.getX()
-                        + "|" + pos.getY()
-                        + "|" + pos.getZ()
-        );
-        TownMarketMod.saveTeamData();
-    }
-
     private static int teleportNearest(ServerPlayer player) {
         StallLocation stall = nearestLocation(player);
         if (stall == null) {
-            player.sendSystemMessage(Component.literal("当前没有可传送的 910 黑市小摊。")
+            player.sendSystemMessage(Component.literal("当前没有可传送的 910菜市场城镇。")
                     .withStyle(ChatFormatting.RED));
             return 0;
         }
@@ -520,7 +293,7 @@ public final class VillageMarketCommands {
     private static int teleport(ServerPlayer player, int index) {
         List<StallLocation> stalls = stalls(player);
         if (index < 1 || index > stalls.size()) {
-            player.sendSystemMessage(Component.literal("黑市编号不存在。")
+            player.sendSystemMessage(Component.literal("城镇编号不存在。")
                     .withStyle(ChatFormatting.RED));
             return 0;
         }
@@ -538,7 +311,7 @@ public final class VillageMarketCommands {
                 )
         );
         if (level == null) {
-            player.sendSystemMessage(Component.literal("黑市所在维度当前不可用。")
+            player.sendSystemMessage(Component.literal("城镇所在维度当前不可用。")
                     .withStyle(ChatFormatting.RED));
             return 0;
         }
@@ -630,7 +403,7 @@ public final class VillageMarketCommands {
                             true
                     );
                     readyPlayer.sendSystemMessage(Component.literal(
-                            "已抵达 910 黑市：" + target.getX() + ", " + target.getZ()
+                            "已抵达 910菜市场城镇：" + target.getX() + ", " + target.getZ()
                     ).withStyle(ChatFormatting.GREEN));
                 } catch (RuntimeException exception) {
                     TownMarketMod.LOGGER.error(
@@ -652,9 +425,11 @@ public final class VillageMarketCommands {
 
     private static BlockPos findSafeLanding(ServerLevel level, BlockPos center) {
         int[][] offsets = {
-                {0, 44}, {44, 0}, {-44, 0}, {0, -44},
-                {44, 44}, {-44, 44}, {44, -44}, {-44, -44},
-                {0, 54}, {54, 0}, {-54, 0}, {0, -54},
+                {0, 44}, {0, -44}, {44, 0}, {-44, 0},
+                {0, 40}, {40, 0}, {0, -40}, {-40, 0},
+                {0, 70}, {70, 0}, {-70, 0}, {0, -70},
+                {70, 70}, {-70, 70}, {70, -70}, {-70, -70},
+                {0, 82}, {82, 0}, {-82, 0}, {0, -82},
                 {0, 0}
         };
         for (int[] offset : offsets) {

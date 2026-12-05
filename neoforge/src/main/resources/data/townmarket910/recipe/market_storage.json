@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "PPP",
+    "PBP",
+    "PPP"
+  ],
+  "key": {
+    "P": "minecraft:spruce_planks",
+    "B": "minecraft:barrel"
+  },
+  "result": {
+    "id": "townmarket910:market_storage",
+    "count": 2
+  }
+}

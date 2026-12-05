@@ -3,7 +3,6 @@ package com.starsleap.townmarket;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
@@ -267,8 +266,8 @@ public final class MarketMenu extends TownMarketMenu {
         container.setItem(46, named(
                 Items.COMPASS,
                 "搜索",
-                "点击后输入名称、模组 ID 或关键词。",
-                "/910 townmarket search 鱼"
+                "点击搜索框输入名称、模组 ID 或关键词。",
+                "搜索只在当前页面完成，不需要输入命令。"
         ));
         container.setItem(47, named(
                 Items.SPECTRAL_ARROW,
@@ -298,7 +297,7 @@ public final class MarketMenu extends TownMarketMenu {
         } else {
             progressLore.addAll(progress.stream().limit(6).toList());
             if (progress.size() > 6) {
-                progressLore.add("还有 " + (progress.size() - 6) + " 项，使用 /910 townmarket unlocks");
+                progressLore.add("还有 " + (progress.size() - 6) + " 项，点击打开物资任务指引查看");
             }
         }
         container.setItem(49, named(
@@ -322,7 +321,7 @@ public final class MarketMenu extends TownMarketMenu {
             container.setItem(30, named(
                     Items.COMMAND_BLOCK,
                     "管理员操作中心",
-                    "玩家、团队、阶段、余额、前哨、配置和危险操作。"
+                    "玩家、团队、阶段、余额、城镇定位、配置和危险操作。"
             ));
         }
         container.setItem(52, named(
@@ -338,15 +337,15 @@ public final class MarketMenu extends TownMarketMenu {
         ));
         container.setItem(31, named(
                 Items.ITEM_FRAME,
-                "领取订单",
+                "领取购买物品",
                 "领取已经送达的购买订单",
-                "/910 townmarket collect"
+                "领取后放入背包；背包满时掉落在脚边"
         ));
         container.setItem(32, named(
                 Items.PAPER,
                 "查看订单",
-                "查看待送达和已送达订单",
-                "/910 townmarket orders"
+                "查看待领取和已送达订单",
+                "购买后物品先进入团队待领取列表"
         ));
         container.setItem(33, named(
                 Items.NAME_TAG,
@@ -549,13 +548,10 @@ public final class MarketMenu extends TownMarketMenu {
             }
             case 46 -> {
                 serverPlayer.closeContainer();
-                serverPlayer.sendSystemMessage(Component.literal(
-                        "点击这里输入搜索词：/910 townmarket search "
-                ).withStyle(style -> style
-                        .withColor(ChatFormatting.AQUA)
-                        .withClickEvent(new ClickEvent.SuggestCommand(
-                                "/910 townmarket search "
-                        ))));
+                TownMarketMod.runNextTick(
+                        serverPlayer,
+                        () -> openSearchPrompt(serverPlayer)
+                );
             }
             case 47 -> {
                 int pages = Math.max(1, (pageItems.size() + CONTENT_SLOTS - 1) / CONTENT_SLOTS);

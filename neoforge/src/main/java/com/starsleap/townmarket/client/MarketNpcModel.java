@@ -36,13 +36,13 @@ public final class MarketNpcModel extends HumanoidModel<HumanoidRenderState> {
         root.getChild("head").addOrReplaceChild(
                 "cap_emblem",
                 CubeListBuilder.create()
-                        .texOffs(96, 32)
+                        .texOffs(98, 32)
                         .addBox(
-                                -3.0F,
-                                -6.0F,
+                                -5.5F,
+                                -7.0F,
                                 -4.36F,
-                                6.0F,
-                                3.0F,
+                                11.0F,
+                                5.0F,
                                 0.04F,
                                 java.util.Set.of(net.minecraft.core.Direction.NORTH)
                         ),
@@ -60,6 +60,21 @@ public final class MarketNpcModel extends HumanoidModel<HumanoidRenderState> {
                 CubeListBuilder.create()
                         .texOffs(64, 16)
                         .addBox(-4.0F, 0.0F, 2.35F, 8.0F, 14.0F, 0.35F),
+                PartPose.ZERO
+        );
+        root.getChild("body").addOrReplaceChild(
+                "cape_mark",
+                CubeListBuilder.create()
+                        .texOffs(54, 19)
+                        .addBox(
+                                -6.0F,
+                                4.0F,
+                                2.72F,
+                                12.0F,
+                                6.0F,
+                                0.02F,
+                                java.util.Set.of(net.minecraft.core.Direction.SOUTH)
+                        ),
                 PartPose.ZERO
         );
         return LayerDefinition.create(mesh, 128, 128);

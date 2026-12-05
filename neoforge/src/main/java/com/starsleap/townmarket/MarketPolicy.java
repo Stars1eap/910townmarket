@@ -145,7 +145,8 @@ final class MarketPolicy {
                 || path.endsWith("_nugget")
                 || path.startsWith("raw_")
                 || (path.endsWith("_block") && isBasicMaterial(path))
-                || path.equals("charcoal")) {
+                || path.equals("charcoal")
+                || isCraftedMaterialDerivative(path)) {
             return false;
         }
         String category = MarketClassifier.classify(item);
@@ -189,6 +190,16 @@ final class MarketPolicy {
         return isFortuneSensitiveOre(itemId)
                 || path.startsWith("raw_")
                 || path.endsWith("_nugget");
+    }
+
+    private static boolean isCraftedMaterialDerivative(String path) {
+        return path.equals("bone_meal")
+                || path.equals("blaze_powder")
+                || path.equals("magma_cream")
+                || path.equals("ender_eye")
+                || path.equals("popped_chorus_fruit")
+                || path.equals("glass_bottle")
+                || path.equals("paper");
     }
 
     private static boolean isCraftedBuildingPart(String path) {

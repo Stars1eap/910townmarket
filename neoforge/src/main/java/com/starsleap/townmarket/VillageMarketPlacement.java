@@ -26,11 +26,25 @@ public final class VillageMarketPlacement implements StructurePlacement {
                             .map(key -> key.identifier().getPath().startsWith("village_"))
                             .orElse(false)
             );
-            if (villageSet && state.hasStructureChunkInRange(set, chunkX, chunkZ, 0)) {
+            if (villageSet
+                    && state.hasStructureChunkInRange(set, chunkX, chunkZ, 0)
+                    && sparseSelection(state.getLevelSeed(), chunkX, chunkZ)) {
                 return true;
             }
         }
         return false;
+    }
+
+    private static boolean sparseSelection(long seed, int chunkX, int chunkZ) {
+        long mixed = seed
+                ^ chunkX * 341873128712L
+                ^ chunkZ * 132897987541L;
+        mixed ^= mixed >>> 33;
+        mixed *= 0xff51afd7ed558ccdL;
+        mixed ^= mixed >>> 33;
+        mixed *= 0xc4ceb9fe1a85ec53L;
+        mixed ^= mixed >>> 33;
+        return (mixed & 3L) == 0L;
     }
 
     @Override

@@ -120,7 +120,7 @@ public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> 
             searchBox.setY(layoutY() + 8);
             lastLayoutHeight = currentLayoutHeight;
         }
-        if (searchDirty && Util.getMillis() - searchChangedAt >= 220L) {
+        if (searchDirty && Util.getMillis() - searchChangedAt >= 420L) {
             submitSearch();
         }
     }
@@ -167,8 +167,8 @@ public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> 
         int fieldX = x + sidebar + 20;
         int fieldY = y + 8;
         int fieldWidth = Math.max(72, rightX - fieldX - 12);
-        graphics.fill(fieldX - 5, fieldY - 4, fieldX + fieldWidth + 5, fieldY + 20, 0xFFB8A98E);
-        graphics.fill(fieldX - 3, fieldY - 2, fieldX + fieldWidth + 3, fieldY + 18, 0xFFFFFCF7);
+        graphics.fill(fieldX - 5, fieldY - 4, fieldX + fieldWidth + 5, fieldY + 20, 0xFFD7CEBE);
+        graphics.fill(fieldX - 3, fieldY - 2, fieldX + fieldWidth + 3, fieldY + 18, 0xFFFFFEFA);
         searchBox.extractRenderState(
                 graphics,
                 (int) viewport.toVirtualX(mouseX),
@@ -757,7 +757,6 @@ public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> 
             if (searchDirty && !clickedSearchField) {
                 submitSearch();
                 searchBox.setFocused(false);
-                return true;
             }
             searchBox.setFocused(false);
         }
@@ -943,6 +942,7 @@ public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> 
 
     private void submitSearch() {
         String query = searchBox == null ? "" : searchBox.getValue().trim();
+        query = query.toLowerCase(Locale.ROOT);
         searchDirty = false;
         if (query.equals(lastSubmittedQuery)) {
             return;
@@ -1029,26 +1029,9 @@ public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> 
 
     private int layoutHeight() {
         if (sellMode) {
-            int rows = 1;
-            if (minecraft.player != null) {
-                for (int slot = 0; slot < 36; slot++) {
-                    if (!menu.getSlot(slot).getItem().isEmpty()) {
-                        rows = Math.max(rows, slot / 9 + 1);
-                    }
-                }
-            }
-            int needed = HEADER + 7 + rows * sellCellSize() + 45;
-            return Math.max(180, Math.min(imageHeight, needed));
+            return imageHeight;
         }
-        int rows = 1;
-        for (int slot = 0; slot < 15; slot++) {
-            if (!menu.getSlot(slot).getItem().isEmpty()) {
-                rows = Math.max(rows, slot / 3 + 1);
-            }
-        }
-        int cardsBottom = HEADER + 8 + rows * cardHeight();
-        int panelBottom = HEADER + 8 + 84 + 56 + 24;
-        return Math.max(180, Math.min(imageHeight, Math.max(cardsBottom, panelBottom) + 30));
+        return imageHeight;
     }
 
     private int layoutY() {

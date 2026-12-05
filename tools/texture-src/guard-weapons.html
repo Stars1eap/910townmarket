@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>910 Guard Weapons</title></head>
+<body>
+  <canvas id="blade" width="32" height="32"></canvas>
+  <canvas id="bow" width="32" height="32"></canvas>
+  <pre id="asset-data" hidden></pre>
+  <script>
+    function canvas(id) {
+      const c = document.getElementById(id);
+      const x = c.getContext("2d");
+      x.imageSmoothingEnabled = false;
+      return [c, x];
+    }
+    const [bladeCanvas, b] = canvas("blade");
+    b.fillStyle = "#0b1114"; b.fillRect(12, 21, 3, 9);
+    b.fillStyle = "#7a5424"; b.fillRect(13, 22, 1, 7);
+    b.fillStyle = "#c79a46"; b.fillRect(8, 19, 11, 2);
+    b.fillStyle = "#244d66"; b.fillRect(15, 5, 5, 14);
+    b.fillStyle = "#58a8c7"; b.fillRect(17, 4, 4, 14);
+    b.fillStyle = "#c8f4ff"; b.fillRect(19, 5, 1, 10);
+    b.fillStyle = "#0d2837"; b.fillRect(18, 7, 3, 3);
+    b.fillStyle = "#f0cc68"; b.fillRect(19, 8, 1, 1);
+
+    const [bowCanvas, w] = canvas("bow");
+    w.fillStyle = "#5b3a1f"; w.fillRect(8, 4, 3, 24);
+    w.fillStyle = "#c79a46"; w.fillRect(10, 5, 2, 22);
+    w.fillStyle = "#214e68"; w.fillRect(12, 3, 2, 6); w.fillRect(12, 23, 2, 6);
+    w.fillStyle = "#73c8e0"; w.fillRect(14, 2, 1, 7); w.fillRect(14, 23, 1, 7);
+    w.fillStyle = "#e6e2c8"; w.fillRect(16, 3, 1, 26);
+    w.fillStyle = "#f0d47e"; w.fillRect(18, 13, 7, 1);
+    w.fillStyle = "#4aa7c3"; w.fillRect(25, 12, 2, 3);
+
+    document.querySelector("#asset-data").textContent =
+      JSON.stringify({blade: bladeCanvas.toDataURL(), bow: bowCanvas.toDataURL()});
+  </script>
+</body>
+</html>

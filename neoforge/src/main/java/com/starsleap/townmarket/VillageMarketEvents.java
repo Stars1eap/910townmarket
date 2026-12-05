@@ -24,9 +24,15 @@ public final class VillageMarketEvents {
                 String name = target.getCustomName() == null
                         ? "910城镇居民"
                         : target.getCustomName().getString();
+                boolean special = target.entityTags().contains(TownResident.SPECIAL_TAG);
                 TownMarketMod.runNextTick(
                         player,
-                        () -> ResidentDialogueMenu.open(player, name)
+                        () -> ResidentDialogueMenu.open(
+                                player,
+                                name,
+                                special,
+                                target.getStringUUID()
+                        )
                 );
             }
             return;

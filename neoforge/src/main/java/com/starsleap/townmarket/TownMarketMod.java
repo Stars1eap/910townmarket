@@ -73,9 +73,6 @@ public final class TownMarketMod {
     public static final String GUIDE_NAME = "910菜市场使用指南";
     private static final double UNBREAKABLE_SERVICE_COST = 25000.0;
 
-    private static Path marketFile;
-    private static Path legacyTeamFile;
-    private static Path legacyImportMarker;
     private static Path teamFile;
     private static Path configDirectory;
     private static Path economyFile;
@@ -99,10 +96,7 @@ public final class TownMarketMod {
         ModItems.register(modBus);
         ModMenus.register(modBus);
         ModNetwork.register(modBus);
-        marketFile = FMLPaths.CONFIGDIR.get().resolve("townmarket910").resolve("market.json");
         configDirectory = FMLPaths.CONFIGDIR.get().resolve("910");
-        legacyTeamFile = configDirectory.resolve("data").resolve("teams.json");
-        legacyImportMarker = configDirectory.resolve("data").resolve(".teams-legacy-imported");
         teamFile = null;
         economyFile = configDirectory.resolve("910-economy.json");
         catalogFile = configDirectory.resolve("910-market-catalog.json");
@@ -1011,79 +1005,15 @@ public final class TownMarketMod {
                 .resolve("data")
                 .resolve("townmarket910")
                 .resolve("teams.json");
-        boolean legacyImportPending = Files.isRegularFile(legacyTeamFile)
-                && !Files.isRegularFile(legacyImportMarker);
-        if (Files.isRegularFile(worldFile)) {
-            store = TeamStore.load(worldFile);
-            if (legacyImportPending) {
-                markLegacyImported(worldFile);
-                archiveLegacyData(legacyTeamFile);
-                archiveLegacyData(marketFile);
-            }
-        } else if (legacyImportPending) {
-            TeamStore migrated = TeamStore.load(legacyTeamFile, marketFile);
-            if (migrated.save(worldFile)) {
-                markLegacyImported(worldFile);
-                archiveLegacyData(legacyTeamFile);
-                archiveLegacyData(marketFile);
-                store = migrated;
-                LOGGER.info(
-                        "Imported legacy 910 team data into world storage {}",
-                        worldFile
-                );
-            } else {
-                store = TeamStore.load(worldFile);
-                LOGGER.error(
-                        "Could not migrate legacy 910 team data to {}; keeping a fresh world store",
-                        worldFile
-                );
-            }
-        } else if (Files.isRegularFile(marketFile)) {
-            TeamStore migrated = TeamStore.load(worldFile, marketFile);
-            if (migrated.save(worldFile)) {
-                markLegacyImported(worldFile);
-                archiveLegacyData(marketFile);
-                store = migrated;
-                LOGGER.info(
-                        "Imported legacy single-market data into world storage {}",
-                        worldFile
-                );
-            } else {
-                store = TeamStore.load(worldFile);
-            }
-        } else {
-            store = TeamStore.load(worldFile);
-        }
+        // Market, team, authorization and guide-delivery state is strictly
+        // scoped to this server world. Configuration packages stay under the
+        // instance config directory, but no gameplay data is imported from
+        // global files or from another save.
+        store = TeamStore.load(worldFile);
         teamFile = worldFile;
         defaultMarket = store.defaultTeam();
         market = defaultMarket;
         dirty = false;
-    }
-
-    private static void markLegacyImported(Path worldFile) {
-        try {
-            AtomicFiles.writeString(
-                    legacyImportMarker,
-                    "Imported legacy market data into " + worldFile + System.lineSeparator(),
-                    false
-            );
-        } catch (Exception exception) {
-            LOGGER.error("Failed to write legacy import marker {}", legacyImportMarker, exception);
-        }
-    }
-
-    private static void archiveLegacyData(Path file) {
-        if (file == null || !Files.isRegularFile(file)) {
-            return;
-        }
-        Path archived = file.resolveSibling(
-                file.getFileName() + ".legacy-imported-" + System.currentTimeMillis()
-        );
-        try {
-            Files.move(file, archived, StandardCopyOption.REPLACE_EXISTING);
-        } catch (Exception exception) {
-            LOGGER.warn("Could not archive imported legacy 910 data {}", file, exception);
-        }
     }
 
     private static void onServerStopping(ServerStoppingEvent event) {
@@ -1173,6 +1103,7 @@ public final class TownMarketMod {
 
     private static void onServerTick(ServerTickEvent.Post event) {
         MarketOutpostDecorations.tick(event.getServer());
+        TownNpcLoader.tick(event.getServer());
         tickCounter++;
         if (tickCounter < 100) {
             return;
@@ -2523,7 +2454,7 @@ public final class TownMarketMod {
                 "组装终端：主板1 + 能源模块2 + 精铁框架2"
         ).withStyle(ChatFormatting.AQUA));
         player.sendSystemMessage(Component.literal(
-                "完整命令与阶段说明：/910 guide"
+                "完整流程与阶段说明：右键《910菜市场使用指南》"
         ).withStyle(ChatFormatting.GRAY));
     }
 

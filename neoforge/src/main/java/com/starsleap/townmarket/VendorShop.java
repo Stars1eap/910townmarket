@@ -21,8 +21,6 @@ public final class VendorShop {
             Blocks.SAND.asItem(),
             Blocks.GLASS.asItem(),
             Items.COAL,
-            Items.RAW_IRON,
-            Items.RAW_COPPER,
             Items.IRON_INGOT,
             Items.COPPER_INGOT,
             Items.APPLE,

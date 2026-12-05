@@ -22,27 +22,44 @@
       "9": ["111", "101", "111", "001", "111"]
     };
 
-    function drawText(ctx, text, x, y, scale, color) {
-      ctx.fillStyle = color;
-      let cursor = x;
-      for (const char of text) {
+    function drawText(ctx, text, x, y, scale, color, mirror = false) {
+      const width = text.length * 4 * scale - scale;
+      const label = document.createElement("canvas");
+      label.width = Math.max(1, width);
+      label.height = 5 * scale;
+      const labelContext = label.getContext("2d");
+      labelContext.fillStyle = color;
+      for (const [index, char] of [...text].entries()) {
         const glyph = GLYPHS[char];
         for (let row = 0; row < glyph.length; row++) {
           for (let col = 0; col < glyph[row].length; col++) {
             if (glyph[row][col] === "1") {
-              ctx.fillRect(cursor + col * scale, y + row * scale, scale, scale);
+              labelContext.fillRect(
+                (index * 4 + col) * scale,
+                row * scale,
+                scale,
+                scale
+              );
             }
           }
         }
-        cursor += 4 * scale;
+      }
+      if (mirror) {
+        ctx.save();
+        ctx.translate(x + width, y);
+        ctx.scale(-1, 1);
+        ctx.drawImage(label, 0, 0);
+        ctx.restore();
+      } else {
+        ctx.drawImage(label, x, y);
       }
     }
 
     function drawCompactText(ctx, text, x, y, color) {
       const compact = {
-        "0": ["11", "10", "10", "10", "11"],
+        "0": ["111", "101", "101", "101", "111"],
         "1": ["01", "11", "01", "01", "11"],
-        "9": ["11", "10", "11", "01", "11"]
+        "9": ["111", "101", "111", "001", "111"]
       };
       ctx.fillStyle = color;
       let cursor = x;
@@ -55,7 +72,7 @@
             }
           }
         }
-        cursor += 3;
+        cursor += 4;
       }
     }
 
@@ -127,8 +144,8 @@
       ctx.fillRect(64, 46, 32, 2);
       // Small front emblem used by the separate cap_emblem geometry.
       ctx.fillStyle = "#07131c";
-      ctx.fillRect(96, 32, 12, 6);
-      drawCompactText(ctx, "910", 102, 32, "#fff0b8");
+      ctx.fillRect(96, 32, 14, 6);
+      drawCompactText(ctx, "910", 98, 32, "#fff0b8");
 
       // Extra brim UV: x=64..90, y=0..4.
       ctx.fillStyle = "#102d42";
@@ -142,7 +159,8 @@
       ctx.fillStyle = accent;
       ctx.fillRect(65, 17, 8, 1);
       ctx.fillRect(65, 29, 8, 1);
-      drawText(ctx, "910", 66, 20, 1, tactical ? "#d8d8ae" : "#f0d689");
+      // The south face of a model box is UV-mirrored, so pre-mirror the label.
+      drawText(ctx, "910", 66, 20, 1, tactical ? "#d8d8ae" : "#f0d689", true);
 
       return canvas;
     }

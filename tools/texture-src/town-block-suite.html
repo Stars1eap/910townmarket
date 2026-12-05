@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>910 Town Block Suite</title>
+  <style>
+    body { background:#101716; color:#f2ead7; font:14px Consolas, monospace; }
+    canvas { width:96px; height:768px; image-rendering:pixelated; margin:8px; background:#252d2b; }
+    .row { display:flex; flex-wrap:wrap; }
+    figure { margin:8px; }
+  </style>
+</head>
+<body>
+  <div class="row" id="previews"></div>
+  <pre id="asset-data" hidden></pre>
+  <script>
+    const FRAMES = 8;
+    const configs = {
+      market_plaster:  {kind:"plaster", base:"#d7d1bf", dark:"#a59c86", accent:"#d8ab55"},
+      market_brick:    {kind:"brick", base:"#7b4b3f", dark:"#4d302b", accent:"#be8a61"},
+      market_wall:     {kind:"wall", base:"#333a43", dark:"#1e2329", accent:"#c9a34f"},
+      market_roof_blue:{kind:"roofBlue", base:"#173955", dark:"#0d2234", accent:"#4d91b5"},
+      market_roof_black:{kind:"roofBlack", base:"#181b20", dark:"#080a0d", accent:"#b28a3b"},
+      market_road:     {kind:"road", base:"#66645e", dark:"#3d3d39", accent:"#aaa58f"},
+      market_awning_blue:{kind:"awningBlue", base:"#203d5d", dark:"#0d2137", accent:"#d4d7d2"},
+      market_awning_gold:{kind:"awningGold", base:"#c89b42", dark:"#23384f", accent:"#f4dc8b"},
+      market_wood_frame:{kind:"wood", base:"#4b3428", dark:"#251b17", accent:"#b58b49"},
+      market_floor:    {kind:"floor", base:"#272d31", dark:"#15191c", accent:"#cfaa54"},
+      market_grate:    {kind:"grate", base:"#2b3237", dark:"#111619", accent:"#9ca8ad"},
+      market_planter:  {kind:"planter", base:"#473327", dark:"#261b16", accent:"#76bb67"},
+      market_bookshelf:{kind:"bookshelf", base:"#493225", dark:"#241913", accent:"#cba653"},
+      market_storage:  {kind:"storage", base:"#65452c", dark:"#382518", accent:"#b8843f"},
+      market_gold_trim:{kind:"goldTrim", base:"#6f5124", dark:"#241b0d", accent:"#f1cf68"}
+    };
+
+    function rng(seed) {
+      let s = seed >>> 0;
+      return () => {
+        s ^= s << 13; s ^= s >>> 17; s ^= s << 5;
+        return (s >>> 0) / 4294967296;
+      };
+    }
+    function px(ctx, x, y, color) { ctx.fillStyle=color; ctx.fillRect(x,y,1,1); }
+    function shade(hex, amount) {
+      const n=parseInt(hex.slice(1),16);
+      const r=Math.max(0,Math.min(255,((n>>16)&255)+amount));
+      const g=Math.max(0,Math.min(255,((n>>8)&255)+amount));
+      const b=Math.max(0,Math.min(255,(n&255)+amount));
+      return `rgb(${r},${g},${b})`;
+    }
+    function pulse(frame, phase=0) {
+      return 0.5 + 0.5 * Math.sin((frame / FRAMES) * Math.PI * 2 + phase);
+    }
+    function noiseFill(ctx, random, base, dark, amount=0.32) {
+      ctx.fillStyle=base; ctx.fillRect(0,0,16,16);
+      for(let y=0;y<16;y++) for(let x=0;x<16;x++) {
+        if(random()<amount) px(ctx,x,y,random()>0.5?shade(base,8):dark);
+      }
+    }
+    function drawFrame(ctx, name, cfg, frame) {
+      const random=rng((name.length*7919+frame*131)>>>0);
+      const p=pulse(frame);
+      ctx.imageSmoothingEnabled=false;
+      switch(cfg.kind) {
+        case "plaster":
+          noiseFill(ctx,random,cfg.base,cfg.dark,0.25);
+          ctx.fillStyle=cfg.dark; ctx.fillRect(0,0,16,1); ctx.fillRect(0,15,16,1);
+          ctx.fillRect(0,0,1,16); ctx.fillRect(15,0,1,16);
+          for(let i=0;i<4;i++) px(ctx,(i*5+frame)%16,(i*7+2)%16,shade(cfg.accent,Math.round(20*p)));
+          break;
+        case "brick":
+          noiseFill(ctx,random,cfg.dark,shade(cfg.dark,-8),0.35);
+          for(let row=0;row<4;row++) {
+            const offset=row%2?2:0;
+            for(let col=-1;col<4;col++) {
+              const x=col*5+offset, y=row*4;
+              ctx.fillStyle=shade(cfg.base,(row+col+frame)%3*4);
+              ctx.fillRect(x+1,y+1,4,2);
+            }
+          }
+          px(ctx,2+frame,13,shade(cfg.accent,Math.round(18*p)));
+          break;
+        case "wall":
+          noiseFill(ctx,random,cfg.base,cfg.dark,0.22);
+          ctx.fillStyle=cfg.dark;
+          ctx.fillRect(0,7,16,1); ctx.fillRect(5,0,1,16); ctx.fillRect(12,8,1,8);
+          ctx.fillStyle=shade(cfg.accent,Math.round(25*p)); ctx.fillRect(0,6,16,1);
+          px(ctx,(frame*2)%16,11,shade(cfg.accent,35));
+          break;
+        case "roofBlue":
+        case "roofBlack":
+          noiseFill(ctx,random,cfg.base,cfg.dark,0.24);
+          for(let y=2;y<16;y+=4) {
+            ctx.fillStyle=cfg.dark; ctx.fillRect(0,y,16,1);
+            for(let x=(y/4)%2?2:0;x<16;x+=5) ctx.fillRect(x,y-1,1,3);
+          }
+          px(ctx,(frame*2)%16,3,shade(cfg.accent,Math.round(30*p)));
+          px(ctx,15-(frame*2)%16,11,shade(cfg.accent,Math.round(18*p)));
+          break;
+        case "road":
+          noiseFill(ctx,random,cfg.base,cfg.dark,0.4);
+          ctx.fillStyle=cfg.dark;
+          ctx.fillRect(0,5,16,1); ctx.fillRect(7,0,1,16); ctx.fillRect(0,12,16,1);
+          px(ctx,(frame*3)%16,(frame*5)%16,shade(cfg.accent,30));
+          break;
+        case "awningBlue":
+        case "awningGold":
+          for(let x=0;x<16;x++) {
+            const stripe=Math.floor(x/3)%2===0;
+            const color=stripe?cfg.base:cfg.dark;
+            ctx.fillStyle=shade(color,Math.round(Math.sin((x+frame)*0.7)*8));
+            ctx.fillRect(x,0,1,16);
+          }
+          ctx.fillStyle=shade(cfg.accent,Math.round(15*p));
+          ctx.fillRect(0,14,16,2);
+          break;
+        case "wood":
+          noiseFill(ctx,random,cfg.dark,shade(cfg.dark,-8),0.25);
+          ctx.fillStyle=cfg.base; ctx.fillRect(2,0,12,16);
+          ctx.fillStyle=cfg.dark; ctx.fillRect(5,0,2,16); ctx.fillRect(11,0,2,16);
+          px(ctx,3,2+frame,shade(cfg.accent,35));
+          px(ctx,8,13-frame,shade(cfg.accent,20));
+          break;
+        case "floor":
+          noiseFill(ctx,random,cfg.base,cfg.dark,0.22);
+          ctx.fillStyle=cfg.dark; ctx.fillRect(0,0,16,1); ctx.fillRect(0,15,16,1); ctx.fillRect(0,7,16,1);
+          ctx.fillStyle=shade(cfg.accent,Math.round(20*p)); ctx.fillRect(2,2,12,1); ctx.fillRect(7,2,1,12);
+          break;
+        case "grate":
+          ctx.fillStyle=cfg.dark; ctx.fillRect(0,0,16,16);
+          ctx.fillStyle=cfg.base; ctx.fillRect(1,1,14,14);
+          ctx.fillStyle=cfg.dark;
+          for(let i=2;i<15;i+=3) { ctx.fillRect(i,1,1,14); ctx.fillRect(1,i,14,1); }
+          px(ctx,(frame*2)%14+1,(frame*3)%14+1,shade(cfg.accent,35));
+          break;
+        case "planter":
+          noiseFill(ctx,random,cfg.dark,shade(cfg.dark,-8),0.2);
+          ctx.fillStyle=cfg.base; ctx.fillRect(1,8,14,7);
+          ctx.fillStyle=shade(cfg.base,12); ctx.fillRect(2,9,12,1);
+          for(let i=0;i<8;i++) px(ctx,2+((i*3+frame)%12),2+((i*5)%6),shade(cfg.accent,Math.round(10*p)));
+          px(ctx,4+frame%8,4,"#e0b85a"); px(ctx,11-frame%8,5,"#d57c87");
+          break;
+        case "bookshelf":
+          noiseFill(ctx,random,cfg.base,cfg.dark,0.18);
+          ctx.fillStyle=cfg.dark; ctx.fillRect(0,5,16,1); ctx.fillRect(0,11,16,1);
+          const colors=["#823c37","#31556b","#665126","#4f6842"];
+          for(let shelf=0;shelf<2;shelf++) for(let i=0;i<6;i++) {
+            ctx.fillStyle=colors[(i+shelf+frame)%colors.length];
+            ctx.fillRect(1+i*2,1+shelf*6,1,4);
+          }
+          px(ctx,2+frame,3,shade(cfg.accent,35));
+          break;
+        case "storage":
+          noiseFill(ctx,random,cfg.base,cfg.dark,0.28);
+          ctx.fillStyle=cfg.dark; ctx.fillRect(0,2,16,2); ctx.fillRect(0,12,16,2);
+          ctx.fillStyle=cfg.accent; ctx.fillRect(2,5,12,1); ctx.fillRect(2,10,12,1);
+          px(ctx,3+frame,7,shade(cfg.accent,30));
+          break;
+        case "goldTrim":
+          noiseFill(ctx,random,cfg.dark,shade(cfg.dark,-8),0.2);
+          ctx.fillStyle=cfg.base; ctx.fillRect(2,2,12,12);
+          ctx.fillStyle=shade(cfg.accent,Math.round(30*p)); ctx.fillRect(3,3,10,1); ctx.fillRect(3,12,10,1);
+          ctx.fillRect(3,3,1,10); ctx.fillRect(12,3,1,10);
+          px(ctx,7,7,shade(cfg.accent,45)); px(ctx,8,8,shade(cfg.accent,25));
+          break;
+      }
+    }
+
+    const outputs={};
+    for(const [name,cfg] of Object.entries(configs)) {
+      const canvas=document.createElement("canvas");
+      canvas.width=32; canvas.height=32*FRAMES;
+      const ctx=canvas.getContext("2d");
+      for(let frame=0;frame<FRAMES;frame++) {
+        const frameCanvas=document.createElement("canvas");
+        frameCanvas.width=32; frameCanvas.height=32;
+        const frameContext=frameCanvas.getContext("2d");
+        frameContext.scale(2,2);
+        drawFrame(frameContext,name,cfg,frame);
+        ctx.drawImage(frameCanvas,0,frame*32);
+      }
+      const figure=document.createElement("figure");
+      const label=document.createElement("figcaption");
+      label.textContent=name;
+      figure.append(canvas,label);
+      document.querySelector("#previews").append(figure);
+      outputs[name]=canvas.toDataURL("image/png");
+    }
+    document.querySelector("#asset-data").textContent=JSON.stringify(outputs);
+  </script>
+</body>
+</html>

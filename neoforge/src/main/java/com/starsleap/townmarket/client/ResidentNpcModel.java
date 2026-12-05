@@ -39,6 +39,10 @@ public final class ResidentNpcModel extends HumanoidModel<TownResidentRenderStat
     @Override
     public void setupAnim(TownResidentRenderState state) {
         super.setupAnim(state);
-        skirt.visible = state.variant >= 4;
+        skirt.visible = state.female;
+        if (state.elder) {
+            body.xRot += 0.08F;
+            head.xRot -= 0.05F;
+        }
     }
 }

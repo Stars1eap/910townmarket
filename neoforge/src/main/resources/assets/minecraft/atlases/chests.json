@@ -4,6 +4,10 @@
       "type": "minecraft:directory",
       "prefix": "entity/chest/",
       "source": "entity/chest"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "townmarket910:entity/chest/market_stock_chest"
     }
   ]
 }
