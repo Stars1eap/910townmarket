@@ -14,11 +14,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.server.permissions.Permissions;
-import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.levelgen.structure.Structure;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -32,12 +30,8 @@ import java.util.concurrent.CompletableFuture;
 public final class VillageMarketCommands {
     private static final int TELEPORT_LOAD_RADIUS = 1;
     private static final int REFRESH_LOAD_RADIUS = 4;
-    private static final int LOCATE_CHUNK_RADIUS = 512;
+    private static final int NORTH_APPROACH_OFFSET = -100;
     private static final Map<UUID, Long> LAST_EMPTY_FEEDBACK = new HashMap<>();
-    private static final TagKey<Structure> MARKET_OUTPOST_TAG = TagKey.create(
-            net.minecraft.core.registries.Registries.STRUCTURE,
-            Identifier.fromNamespaceAndPath(TownMarketMod.MOD_ID, "market_towns")
-    );
 
     private VillageMarketCommands() {
     }
@@ -56,14 +50,6 @@ public final class VillageMarketCommands {
                 )))
                 .then(Commands.literal("nearest").executes(context -> locateNearest(
                         context.getSource().getPlayerOrException()
-                )))
-                .then(Commands.literal("locate").executes(context -> locateStructure(
-                        context.getSource().getPlayerOrException(),
-                        false
-                )))
-                .then(Commands.literal("tp-structure").executes(context -> locateStructure(
-                        context.getSource().getPlayerOrException(),
-                        true
                 )))
                 .then(Commands.literal("tp-nearest").executes(context -> teleportNearest(
                         context.getSource().getPlayerOrException()
@@ -96,14 +82,15 @@ public final class VillageMarketCommands {
                 .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
         for (int index = 0; index < stalls.size(); index++) {
             StallLocation stall = stalls.get(index);
+            BlockPos destination = northApproach(stall);
             player.sendSystemMessage(Component.literal(
                     "[" + (index + 1) + "] " + shortDimension(stall.dimension)
-                            + " · " + directionTo(player, stall.pos)
-                            + " · 坐标 " + stall.pos.getX() + ", " + stall.pos.getZ()
+                            + " · " + directionTo(player, destination)
+                            + " · 北门外集合点 " + destination.getX() + ", " + destination.getZ()
                             + " · " + (int) Math.sqrt(player.distanceToSqr(
-                            stall.pos.getX() + 0.5,
-                            stall.pos.getY(),
-                            stall.pos.getZ() + 0.5
+                            destination.getX() + 0.5,
+                            destination.getY() + 1,
+                            destination.getZ() + 0.5
                     )) + " 格"
             ).withStyle(ChatFormatting.GRAY));
         }
@@ -133,92 +120,38 @@ public final class VillageMarketCommands {
             }
             return 0;
         }
+        BlockPos destination = northApproach(stall);
         double distance = Math.sqrt(player.distanceToSqr(
-                stall.pos.getX() + 0.5,
-                stall.pos.getY(),
-                stall.pos.getZ() + 0.5
+                destination.getX() + 0.5,
+                destination.getY() + 1,
+                destination.getZ() + 0.5
         ));
         player.sendSystemMessage(Component.literal(
                 "最近城镇：" + shortDimension(stall.dimension)
-                        + " · " + directionTo(player, stall.pos)
-                        + " · 地表坐标 " + stall.pos.getX() + ", " + stall.pos.getZ()
+                        + " · " + directionTo(player, destination)
+                        + " · 北门外集合点 " + destination.getX() + ", " + destination.getZ()
                         + " · 距离 " + (int) distance + " 格"
         ).withStyle(ChatFormatting.GREEN));
         return 1;
-    }
-
-    private static int locateStructure(ServerPlayer player, boolean teleport) {
-        if (!(player.level() instanceof ServerLevel level)) {
-            return 0;
-        }
-        if (!player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) {
-            player.sendSystemMessage(Component.literal(
-                    "910菜市场城镇是隐蔽探索目标，仅管理员可以查询坐标。"
-            ).withStyle(ChatFormatting.RED));
-            return 0;
-        }
-        var server = level.getServer();
-        server.execute(() -> locateStructureNow(player, level, teleport));
-        return 1;
-    }
-
-    private static void locateStructureNow(
-            ServerPlayer player,
-            ServerLevel level,
-            boolean teleport
-    ) {
-        if (!player.isAlive() || player.level() != level) {
-            return;
-        }
-        BlockPos found = level.findNearestMapStructure(
-                MARKET_OUTPOST_TAG,
-                player.blockPosition(),
-                LOCATE_CHUNK_RADIUS,
-                false
-        );
-        if (found == null) {
-            player.sendSystemMessage(Component.literal(
-                    "当前维度约 8192 格内没有找到 910菜市场结构。"
-                            + "请确认世界是在安装本版本后新建的。"
-            ).withStyle(ChatFormatting.YELLOW));
-            return;
-        }
-        double distance = Math.sqrt(player.distanceToSqr(
-                found.getX() + 0.5,
-                player.getY(),
-                found.getZ() + 0.5
-        ));
-        player.sendSystemMessage(Component.literal(
-                "最近的 910菜市场城镇：" + directionTo(player, found)
-                        + " · 地表坐标 " + found.getX() + ", " + found.getZ()
-                        + " · 约 " + (int) distance + " 格"
-        ).withStyle(ChatFormatting.GREEN));
-        if (!teleport) {
-            return;
-        }
-        queueTeleport(player, level, found, "未探索城镇");
     }
 
     private static int refreshStructure(ServerPlayer player) {
         if (!(player.level() instanceof ServerLevel level)) {
             return 0;
         }
-        BlockPos found = level.findNearestMapStructure(
-                MARKET_OUTPOST_TAG,
-                player.blockPosition(),
-                LOCATE_CHUNK_RADIUS,
-                false
-        );
-        if (found == null) {
+        StallLocation recorded = nearestLocation(player);
+        if (recorded == null || !recorded.dimension.equals(
+                level.dimension().identifier().toString())) {
             player.sendSystemMessage(Component.literal(
-                    "附近没有已生成的 910 菜市场结构。此操作不会创建新建筑。"
+                    "当前维度没有已登记且已生成的 910菜市场城镇。"
             ).withStyle(ChatFormatting.YELLOW));
             return 0;
         }
         player.sendSystemMessage(Component.literal(
                 "正在重载已生成结构的旗帜、库存和 NPC；不会新增建筑。"
         ).withStyle(ChatFormatting.AQUA));
-        ChunkPos chunk = new ChunkPos(found.getX() >> 4, found.getZ() >> 4);
+        BlockPos origin = recorded.pos;
+        ChunkPos chunk = new ChunkPos(origin.getX() >> 4, origin.getZ() >> 4);
         level.getChunkSource().addTicketAndLoadWithRadius(
                 TicketType.PLAYER_LOADING,
                 chunk,
@@ -235,13 +168,6 @@ public final class VillageMarketCommands {
                 ).withStyle(ChatFormatting.RED));
                 return;
             }
-            BlockPos origin = findGeneratedOutpostOrigin(level, found);
-            if (origin == null) {
-                player.sendSystemMessage(Component.literal(
-                        "区块中未找到已生成的 910 结构，未做任何修改。"
-                ).withStyle(ChatFormatting.YELLOW));
-                return;
-            }
             MarketOutpostDecorations.repair(level, origin);
             player.sendSystemMessage(Component.literal(
                     "结构刷新完成：已恢复旗帜、库存箱和 NPC，没有生成新建筑。"
@@ -250,42 +176,12 @@ public final class VillageMarketCommands {
         return 1;
     }
 
-    private static BlockPos findGeneratedOutpostOrigin(ServerLevel level, BlockPos guess) {
-        int minY = level.getMinY();
-        int maxY = Math.min(
-                level.getMaxY(),
-                level.getHeight(
-                        Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
-                        guess.getX(),
-                        guess.getZ()
-                ) + 12
-        );
-        for (int radius = 0; radius <= 24; radius++) {
-            for (int dx = -radius; dx <= radius; dx++) {
-                for (int dz = -radius; dz <= radius; dz++) {
-                    if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) {
-                        continue;
-                    }
-                    for (int y = maxY; y >= minY; y--) {
-                        BlockPos pos = new BlockPos(
-                                guess.getX() + dx,
-                                y,
-                                guess.getZ() + dz
-                        );
-                        if (level.getBlockState(pos).is(ModBlocks.MARKET_PEDESTAL.get())) {
-                            return pos.offset(0, 0, -3);
-                        }
-                    }
-                }
-            }
-        }
-        return null;
-    }
-
     private static int teleportNearest(ServerPlayer player) {
         StallLocation stall = nearestLocation(player);
         if (stall == null) {
-            return locateStructure(player, true);
+            player.sendSystemMessage(Component.literal("当前维度没有已登记的 910菜市场城镇。")
+                    .withStyle(ChatFormatting.RED));
+            return 0;
         }
         return doTeleport(player, stall);
     }
@@ -315,7 +211,7 @@ public final class VillageMarketCommands {
                     .withStyle(ChatFormatting.RED));
             return 0;
         }
-        queueTeleport(player, level, stall.pos, "已记录城镇");
+        queueTeleport(player, level, northApproach(stall), "北门外集合点");
         return 1;
     }
 
@@ -398,8 +294,8 @@ public final class VillageMarketCommands {
                             target.getY(),
                             target.getZ() + 0.5,
                             Set.of(),
-                            readyPlayer.getYRot(),
-                            readyPlayer.getXRot(),
+                            0.0F,
+                            0.0F,
                             true
                     );
                     readyPlayer.sendSystemMessage(Component.literal(
@@ -425,12 +321,9 @@ public final class VillageMarketCommands {
 
     private static BlockPos findSafeLanding(ServerLevel level, BlockPos center) {
         int[][] offsets = {
-                {0, 44}, {0, -44}, {44, 0}, {-44, 0},
-                {0, 40}, {40, 0}, {0, -40}, {-40, 0},
-                {0, 70}, {70, 0}, {-70, 0}, {0, -70},
-                {70, 70}, {-70, 70}, {70, -70}, {-70, -70},
-                {0, 82}, {82, 0}, {-82, 0}, {0, -82},
-                {0, 0}
+                {0, 0}, {2, 0}, {-2, 0}, {0, 2}, {0, -2},
+                {3, 3}, {-3, 3}, {3, -3}, {-3, -3},
+                {6, 0}, {-6, 0}, {0, 6}, {0, -6}
         };
         for (int[] offset : offsets) {
             BlockPos candidate = center.offset(offset[0], 0, offset[1]);
@@ -444,21 +337,28 @@ public final class VillageMarketCommands {
             }
             for (int y = surface + 1; y >= surface - 3; y--) {
                 BlockPos feet = new BlockPos(candidate.getX(), y, candidate.getZ());
-                BlockPos floor = feet.below();
-                BlockState floorState = level.getBlockState(floor);
-                BlockState feetState = level.getBlockState(feet);
-                BlockState headState = level.getBlockState(feet.above());
-                if (!feetState.getFluidState().isEmpty()
-                        || !headState.getFluidState().isEmpty()
-                        || !feetState.canBeReplaced()
-                        || !headState.canBeReplaced()
-                        || !floorState.isFaceSturdy(level, floor, Direction.UP)) {
-                    continue;
+                if (isSafeStanding(level, feet)) {
+                    return feet.immutable();
                 }
-                return feet.immutable();
             }
         }
         return null;
+    }
+
+    private static boolean isSafeStanding(ServerLevel level, BlockPos feet) {
+        BlockPos floor = feet.below();
+        BlockState floorState = level.getBlockState(floor);
+        BlockState feetState = level.getBlockState(feet);
+        BlockState headState = level.getBlockState(feet.above());
+        return feetState.getFluidState().isEmpty()
+                && headState.getFluidState().isEmpty()
+                && feetState.canBeReplaced()
+                && headState.canBeReplaced()
+                && floorState.isFaceSturdy(level, floor, Direction.UP);
+    }
+
+    private static BlockPos northApproach(StallLocation stall) {
+        return stall.pos.offset(0, 0, NORTH_APPROACH_OFFSET);
     }
 
     private static StallLocation nearestLocation(ServerPlayer player) {
@@ -466,11 +366,14 @@ public final class VillageMarketCommands {
                 .filter(stall -> stall.dimension.equals(
                         player.level().dimension().identifier().toString()
                 ))
-                .min(Comparator.comparingDouble(stall -> player.distanceToSqr(
-                        stall.pos.getX() + 0.5,
-                        stall.pos.getY(),
-                        stall.pos.getZ() + 0.5
-                )))
+                .min(Comparator.comparingDouble(stall -> {
+                    BlockPos gate = northApproach(stall);
+                    return player.distanceToSqr(
+                            gate.getX() + 0.5,
+                            gate.getY() + 1,
+                            gate.getZ() + 0.5
+                    );
+                }))
                 .orElse(null);
     }
 
@@ -490,15 +393,16 @@ public final class VillageMarketCommands {
         List<StallSummary> result = new ArrayList<>();
         for (int index = 0; index < stalls.size(); index++) {
             StallLocation stall = stalls.get(index);
+            BlockPos gate = northApproach(stall);
             double distance = Math.sqrt(player.distanceToSqr(
-                    stall.pos.getX() + 0.5,
-                    stall.pos.getY(),
-                    stall.pos.getZ() + 0.5
+                    gate.getX() + 0.5,
+                    gate.getY() + 1,
+                    gate.getZ() + 0.5
             ));
             result.add(new StallSummary(
                     index + 1,
                     shortDimension(stall.dimension),
-                    stall.pos,
+                    gate,
                     distance
             ));
         }

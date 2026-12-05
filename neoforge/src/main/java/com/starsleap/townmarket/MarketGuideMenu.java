@@ -480,38 +480,26 @@ public final class MarketGuideMenu extends TownMarketMenu {
                     adminEntry(
                             "admin:outposts:list",
                             "列出全部城镇",
-                            "在聊天栏输出当前存档记录的全部 910菜市场城镇、坐标和距离。",
+                            "列出当前存档已登记的城镇，并使用北门外集合点计算距离。",
                             Items.MAP
                     ),
                     adminEntry(
                             "admin:outposts:nearest",
                             "查询最近城镇",
-                            "只显示当前维度最近已记录城镇的坐标和距离。",
+                            "显示当前维度最近已登记城镇的北门外集合点坐标和距离。",
                             Items.COMPASS
                     ),
                     adminEntry(
                             "admin:outposts:tp-nearest",
                             "传送到最近城镇",
-                            "管理员专用；直接传送到距离最近的已记录城镇。",
+                            "管理员专用；传送到距离最近的已登记城镇北门外集合点。",
                             Items.ENDER_PEARL
                     ),
                     adminEntry(
                             "admin:outposts:select",
                             "按编号传送",
-                            "打开城镇列表，选择具体编号后确认传送。",
+                            "打开城镇列表，选择具体编号后传送到北门外集合点。",
                             Items.COMPASS
-                    ),
-                    adminEntry(
-                            "admin:outposts:locate-structure",
-                            "定位未探索城镇",
-                            "显示最近结构的方向和地表 X/Z 坐标；Y 坐标会在传送时自动落到安全地面。",
-                            Items.SPYGLASS
-                    ),
-                    adminEntry(
-                            "admin:outposts:tp-structure",
-                            "传送到未探索城镇",
-                            "先由服务器生成目标区域并确认安全落点，再执行传送；过程中终端会自动关闭。",
-                            Items.ENDER_PEARL
                     ),
                     adminEntry(
                             "admin:outposts:refresh",
@@ -524,7 +512,7 @@ public final class MarketGuideMenu extends TownMarketMenu {
             case OUTPOST_ACTIONS -> List.of(adminEntry(
                     "admin:outpost-teleport",
                     "传送到该城镇",
-                    "传送至当前选择的城镇记录。编号：" + adminTarget,
+                    "传送到当前选择城镇的北门外集合点。编号：" + adminTarget,
                     Items.ENDER_PEARL
             ));
             case MAINTENANCE -> List.of(
@@ -869,7 +857,7 @@ public final class MarketGuideMenu extends TownMarketMenu {
             return List.of(adminEntry(
                     "admin:noop",
                     "没有已记录城镇",
-                    "新世界会自动生成；先探索或在管理员页面定位结构。",
+                    "新世界会自动生成；玩家接近城镇中心后会自动登记。",
                     Items.BARRIER
             ));
         }
@@ -1113,18 +1101,6 @@ public final class MarketGuideMenu extends TownMarketMenu {
             );
             case "admin:outposts:select" ->
                     switchAdminView(AdminView.OUTPOST_LIST, "");
-            case "admin:outposts:locate-structure" -> executeAdminCommand(
-                    actor,
-                    "910 admin stall locate",
-                    AdminView.OUTPOSTS,
-                    ""
-            );
-            case "admin:outposts:tp-structure" -> executeAdminCommand(
-                    actor,
-                    "910 admin stall tp-structure",
-                    AdminView.OUTPOSTS,
-                    ""
-            );
             case "admin:outposts:refresh" -> executeAdminCommand(
                     actor,
                     "910 admin stall refresh",
