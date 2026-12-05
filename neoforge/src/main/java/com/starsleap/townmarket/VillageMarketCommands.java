@@ -34,7 +34,7 @@ public final class VillageMarketCommands {
     private static final int TELEPORT_LOAD_RADIUS = 1;
     private static final int REFRESH_LOAD_RADIUS = 6;
     private static final int NORTH_APPROACH_OFFSET = -120;
-    private static final int LOCATE_CHUNK_RADIUS = 512;
+    private static final int LOCATE_CHUNK_RADIUS = 96;
     private static final Map<UUID, Long> LAST_EMPTY_FEEDBACK = new HashMap<>();
     private static final TagKey<Structure> MARKET_OUTPOST_TAG = TagKey.create(
             net.minecraft.core.registries.Registries.STRUCTURE,
@@ -164,6 +164,23 @@ public final class VillageMarketCommands {
             ).withStyle(ChatFormatting.RED));
             return 0;
         }
+        StallLocation recorded = nearestLocation(player);
+        if (recorded != null && recorded.dimension.equals(
+                level.dimension().identifier().toString())) {
+            BlockPos destination = northApproach(recorded);
+            player.sendSystemMessage(Component.literal(
+                    "已登记城镇：" + directionTo(player, destination)
+                            + " · 北门外集合点 " + destination.getX() + ", "
+                            + destination.getZ()
+            ).withStyle(ChatFormatting.GREEN));
+            if (teleport) {
+                queueTeleport(player, level, destination, "北门外集合点");
+            }
+            return 1;
+        }
+        player.sendSystemMessage(Component.literal(
+                "尚未登记可用的 910 城镇，正在小范围扫描结构；此操作可能需要短暂等待。"
+        ).withStyle(ChatFormatting.AQUA));
         level.getServer().execute(() -> {
             if (!player.isAlive() || player.level() != level) {
                 return;

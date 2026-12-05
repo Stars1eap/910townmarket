@@ -38,12 +38,30 @@ public final class MarketOutpostStructure extends Structure {
             int centerX,
             int centerZ
     ) {
+        HeightStats quick = sampleArea(context, centerX, centerZ, 60, 30);
+        if (quick == null || quick.difference() > 5) {
+            return null;
+        }
+        HeightStats full = sampleArea(context, centerX, centerZ, 80, 20);
+        if (full == null || full.difference() > 5) {
+            return null;
+        }
+        return (full.min + full.max) / 2;
+    }
+
+    private static HeightStats sampleArea(
+            GenerationContext context,
+            int centerX,
+            int centerZ,
+            int radius,
+            int step
+    ) {
         int min = Integer.MAX_VALUE;
         int max = Integer.MIN_VALUE;
         int validSamples = 0;
         int rejectedSamples = 0;
-        for (int dx = -80; dx <= 80; dx += 20) {
-            for (int dz = -80; dz <= 80; dz += 20) {
+        for (int dx = -radius; dx <= radius; dx += step) {
+            for (int dz = -radius; dz <= radius; dz += step) {
                 int x = centerX + dx;
                 int z = centerZ + dz;
                 int height = context.chunkGenerator().getFirstOccupiedHeight(
@@ -73,13 +91,20 @@ public final class MarketOutpostStructure extends Structure {
                 max = Math.max(max, height);
             }
         }
-        // The old check rejected almost every village as soon as the town grew
-        // past 100 blocks. Keep a dry, buildable sample majority and allow the
-        // foundation/terrain adaptation to handle ordinary hills.
-        if (validSamples < 72 || rejectedSamples > 9 || max - min > 5) {
+        int totalSamples = ((radius * 2 / step) + 1);
+        totalSamples *= totalSamples;
+        int validThreshold = Math.max(1, (int) Math.ceil(totalSamples * 0.88));
+        int rejectedLimit = Math.max(1, totalSamples - validThreshold);
+        if (validSamples < validThreshold || rejectedSamples > rejectedLimit) {
             return null;
         }
-        return (min + max) / 2;
+        return new HeightStats(min, max, validSamples, rejectedSamples);
+    }
+
+    private record HeightStats(int min, int max, int valid, int rejected) {
+        int difference() {
+            return max - min;
+        }
     }
 
     @Override
