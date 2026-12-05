@@ -36,7 +36,8 @@ public final class MarketGuideMenu extends TownMarketMenu {
                             new Entry("action:guide-recipe", "使用四枚金锭和一本书制作《910菜市场使用指南》", Items.BOOK),
                             new Entry("action:terminal-plan", "准备钻石、末影珍珠、紫水晶、绿宝石、铁锭和金锭", Items.CRAFTING_TABLE),
                             new Entry("action:terminal-craft", "按下一章的三个模块依次制作终端", Items.EMERALD),
-                            new Entry("action:market", "持有实体终端后打开市场；没有终端时不会显示市场界面", Items.EMERALD)
+                            new Entry("action:market", "持有实体终端后打开市场；没有终端时不会显示市场界面", Items.EMERALD),
+                            new Entry("info:first-goal", "第一目标：先建立团队并取得指南，再选择制作终端或寻找黑市", Items.NAME_TAG)
                     )
             ),
             new Page(
@@ -61,7 +62,8 @@ public final class MarketGuideMenu extends TownMarketMenu {
                             new Entry("info:energy-materials", "翡翠能源模块：绿宝石 4 + 金锭 1；共做 2 个", Items.EMERALD),
                             new Entry("info:frame-materials", "精铁结构框架：铁锭 4 + 金锭 1；共做 2 个", Items.IRON_INGOT),
                             new Entry("info:total-materials", "整条路线合计：绿宝石 8、铁锭 8、金锭 6、钻石 1、珍珠 1、紫水晶 2、书 2", Items.CHEST),
-                            new Entry("info:recipe-book", "打开 JEI 或配方书，全部配方统一位于“910_market”配方组", Items.KNOWLEDGE_BOOK)
+                            new Entry("info:recipe-book", "打开 JEI 或配方书，全部配方统一位于“910_market”配方组", Items.KNOWLEDGE_BOOK),
+                            new Entry("info:gather-tip", "分批收集即可；缺料时先制作指南和主板，不必一次准备全部物品", Items.CHEST)
                     )
             ),
             new Page(
@@ -77,7 +79,8 @@ public final class MarketGuideMenu extends TownMarketMenu {
                                     "完成后确认背包中有真实的“910菜市场终端”物品",
                                     ModItems.MARKET_TERMINAL.get()
                             ),
-                            new Entry("action:market", "右键终端或按 I 打开市场", Items.EMERALD)
+                            new Entry("action:market", "右键终端或按 I 打开市场", Items.EMERALD),
+                            new Entry("info:terminal-ready", "组装成功后不要丢弃终端；它是当前服务器的实体访问凭证", Items.BARRIER)
                     )
             ),
             new Page(
@@ -89,7 +92,8 @@ public final class MarketGuideMenu extends TownMarketMenu {
                             new Entry("info:shared-wallet", "购买和出售使用团队共享余额，不提供个人余额和玩家转账", Items.GOLD_INGOT),
                             new Entry("info:world-data", "团队和授权只属于当前世界存档，不会跟随物品跨存档继承", Items.MAP),
                             new Entry("info:terminal-auth", "实体终端、当前世界授权和团队成员身份必须同时满足", Items.ENDER_EYE),
-                            new Entry("action:guide", "返回指南首页时可继续下一篇", Items.WRITABLE_BOOK)
+                            new Entry("action:guide", "返回指南首页时可继续下一篇", Items.WRITABLE_BOOK),
+                            new Entry("info:team-permissions", "普通成员可以交易；改名、邀请和发放终端等操作由创始人或管理员执行", Items.SHIELD)
                     )
             ),
             new Page(
@@ -101,7 +105,8 @@ public final class MarketGuideMenu extends TownMarketMenu {
                             new Entry("info:cards", "中间卡片显示商品、分类、阶段、买入价、卖出价和今日剩余额度", Items.ITEM_FRAME),
                             new Entry("info:right-panel", "右侧显示团队余额、当前阶段、筛选、订单和领取入口", Items.NAME_TAG),
                             new Entry("info:bottom", "底部提供搜索、出售、指南、翻页和关闭按钮", Items.ARROW),
-                            new Entry("action:stage", "打开物资任务指引，查看当前推荐目标", Items.CLOCK)
+                            new Entry("action:stage", "打开物资任务指引，查看当前推荐目标", Items.CLOCK),
+                            new Entry("info:return-view", "从阶段、指南或团队页面返回时，会恢复之前的分类、页码和搜索词", Items.COMPASS)
                     )
             ),
             new Page(
@@ -113,7 +118,8 @@ public final class MarketGuideMenu extends TownMarketMenu {
                             new Entry("info:price", "确认页显示单价、预计金额、今日额度和交付去向", Items.GOLD_INGOT),
                             new Entry("info:confirm", "确认后服务器重新检查余额、额度、阶段和价格，再生成购买结果", Items.EMERALD_BLOCK),
                             new Entry("info:ae-delivery", "连接 AE 时直接进入 AE 网络；否则进入团队待领取列表", Items.ENDER_EYE),
-                            new Entry("action:orders", "购买后打开订单页检查交付状态", Items.PAPER)
+                            new Entry("action:orders", "购买后打开订单页检查交付状态", Items.PAPER),
+                            new Entry("info:buy-destination", "没有 AE 时物品先在待领取列表，领取后才进入背包", Items.CHEST)
                     )
             ),
             new Page(
@@ -125,7 +131,8 @@ public final class MarketGuideMenu extends TownMarketMenu {
                             new Entry("action:mailbox-bind", "看向箱子或木桶，将团队公共邮箱绑定到该容器", Items.BARREL),
                             new Entry("action:mailbox-deliver", "把订单投递到已绑定的公共邮箱", Items.HOPPER),
                             new Entry("info:mailbox-power", "自动投递要求邮箱所在区块已加载并收到红石信号", Items.REDSTONE),
-                            new Entry("action:ae-status", "安装 AE2 时检查无线终端、网络连接和供电", Items.ENDER_EYE)
+                            new Entry("action:ae-status", "安装 AE2 时检查无线终端、网络连接和供电", Items.ENDER_EYE),
+                            new Entry("info:empty-orders", "订单列表为空时，先检查物品是否已投递到邮箱或领取到背包", Items.BARREL)
                     )
             ),
             new Page(
@@ -137,7 +144,8 @@ public final class MarketGuideMenu extends TownMarketMenu {
                             new Entry("info:sell-confirm", "确认后服务器重新检查物品、价格、渠道和每日额度", Items.EMERALD_BLOCK),
                             new Entry("action:sell-all", "打开“卖全部背包”确认页；不可售物品和超额部分自动跳过", Items.CHEST),
                             new Entry("info:sell-quota", "基础物资 64、家具建材 96、末地 12、龙后 4；每个游戏日重置", Items.CLOCK),
-                            new Entry("action:ae-status", "AE 已连接时可通过 AE 网络批量检查可售物资", Items.ENDER_EYE)
+                            new Entry("action:ae-status", "AE 已连接时可通过 AE 网络批量检查可售物资", Items.ENDER_EYE),
+                            new Entry("info:sell-safety", "出售默认只选 1 个；只有再次确认后才会从背包扣除", Items.BARRIER)
                     )
             ),
             new Page(
@@ -149,7 +157,8 @@ public final class MarketGuideMenu extends TownMarketMenu {
                             new Entry("info:production-stages", "随后依次开放矿业、农庄、渔业和牧场基础物资", Items.WHEAT),
                             new Entry("info:exploration-stage", "探索阶段开放通用制作物资；家具和装饰始终可以直接交易", Items.COMPASS),
                             new Entry("info:late-stages", "下界、末地和龙后阶段分别开放烈焰材料、末影材料与终局材料", Items.ENDER_EYE),
-                            new Entry("info:no-equipment", "工具、武器、护甲、机器和高级功能设备永远不会进入市场", Items.BARRIER)
+                            new Entry("info:no-equipment", "工具、武器、护甲、机器和高级功能设备永远不会进入市场", Items.BARRIER),
+                            new Entry("info:stage-observe", "任务页只展示进度；自动解锁严格按顺序推进，一次只开放一个阶段", Items.CLOCK)
                     )
             ),
             new Page(
@@ -161,7 +170,8 @@ public final class MarketGuideMenu extends TownMarketMenu {
                             new Entry("info:lost-terminal", "终端丢失不会在重登时补发；需要重新制作或由团队管理员发放", Items.BARRIER),
                             new Entry("info:cross-server", "终端物品可以出现在背包，但只有当前服务器世界授权后才能打开", Items.ENDER_EYE),
                             new Entry("info:no-command-bypass", "快捷键、命令和右键都不能绕过实体终端与服务器权限检查", Items.COMMAND_BLOCK),
-                            new Entry("action:guide", "遇到操作问题，从对应章节按顺序重新阅读", Items.KNOWLEDGE_BOOK)
+                            new Entry("action:guide", "遇到操作问题，从对应章节按顺序重新阅读", Items.KNOWLEDGE_BOOK),
+                            new Entry("info:daily-reset", "价格与每日额度按游戏日更新，价格始终受上下限和单日涨跌幅约束", Items.CLOCK)
                     )
             )
     );
@@ -262,8 +272,7 @@ public final class MarketGuideMenu extends TownMarketMenu {
                 adminPage
                         ? "仅服务器 OP 可用"
                         : "第 " + (page + 1) + "/" + PLAYER_PAGES.size() + " 章",
-                current.summary,
-                adminPage ? "本页命令按功能分组" : "按从上到下的顺序阅读和操作"
+                adminPage ? "管理员功能页" : "线性游玩手册"
         ));
 
         if (!adminPage && page > 0) {
@@ -471,6 +480,7 @@ public final class MarketGuideMenu extends TownMarketMenu {
     private static String playerActionLabel(String command) {
         return switch (command) {
             case "info:read-order" -> "阅读顺序";
+            case "info:first-goal" -> "第一个目标";
             case "info:vendor-find" -> "寻找黑市小摊";
             case "info:vendor-npc" -> "与掮客交互";
             case "info:vendor-shop" -> "购买前期物资";
@@ -484,37 +494,46 @@ public final class MarketGuideMenu extends TownMarketMenu {
             case "info:frame-materials" -> "结构框架材料";
             case "info:total-materials" -> "完整材料清单";
             case "info:recipe-book" -> "配方书位置";
+            case "info:gather-tip" -> "材料收集提示";
             case "info:core-shape" -> "主板摆放图案";
             case "info:energy-shape" -> "能源模块图案";
             case "info:frame-shape" -> "结构框架图案";
             case "info:terminal-shape" -> "终端组装图案";
             case "info:terminal-check" -> "成品检查";
+            case "info:terminal-ready" -> "终端保管";
             case "info:roles" -> "团队身份";
             case "info:shared-wallet" -> "共享钱包";
             case "info:world-data" -> "存档隔离";
             case "info:terminal-auth" -> "终端授权";
+            case "info:team-permissions" -> "成员可用操作";
             case "info:categories" -> "商品分类";
             case "info:cards" -> "商品卡片";
             case "info:right-panel" -> "右侧信息栏";
             case "info:bottom" -> "底部操作区";
+            case "info:return-view" -> "返回位置";
             case "info:quantity" -> "购买数量";
             case "info:price" -> "价格与额度";
             case "info:confirm" -> "服务端确认";
             case "info:ae-delivery" -> "AE 交付";
+            case "info:buy-destination" -> "购买物品去向";
             case "info:mailbox-power" -> "邮箱红石信号";
+            case "info:empty-orders" -> "订单为空";
             case "info:sell-quantity" -> "出售数量";
             case "info:sell-confirm" -> "出售确认";
             case "info:sell-quota" -> "每日出售额度";
+            case "info:sell-safety" -> "出售安全确认";
             case "info:basic-stage" -> "基础阶段";
             case "info:production-stages" -> "生产阶段";
             case "info:exploration-stage" -> "探索阶段";
             case "info:late-stages" -> "后期阶段";
             case "info:no-equipment" -> "禁止交易物品";
+            case "info:stage-observe" -> "阶段推进方式";
             case "info:price-model" -> "价格公式";
             case "info:price-bounds" -> "价格边界";
             case "info:lost-terminal" -> "终端丢失";
             case "info:cross-server" -> "跨服终端";
             case "info:no-command-bypass" -> "不可绕过";
+            case "info:daily-reset" -> "每日刷新";
             case "action:team" -> "打开团队中心";
             case "action:guide" -> "重新阅读指南";
             case "action:market" -> "打开菜市场";

@@ -3,7 +3,6 @@ package com.starsleap.townmarket.client;
 import com.starsleap.townmarket.TownMarketMenu;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -21,65 +20,23 @@ public final class GuideScreen extends AbstractContainerScreen<TownMarketMenu> {
             19, 20, 21, 22, 23, 24, 25,
             28, 29, 30, 31, 32, 33, 34
     };
-    private static final int BASE_WIDTH = 620;
-    private static final int MAX_HEIGHT = 360;
-    private static final int HEADER = 46;
-    private static final int FOOTER = 32;
+    private static final int VIRTUAL_WIDTH = 520;
+    private static final int VIRTUAL_HEIGHT = 260;
+    private static final int HEADER = 32;
+    private static final int FOOTER = 34;
     private static final int MAX_ROWS = 10;
 
-    public GuideScreen(TownMarketMenu menu, Inventory inventory, Component title) {
-        super(
-                menu,
-                inventory,
-                title,
-                fitWidth(BASE_WIDTH, 16),
-                fitHeight(guideHeight(menu, title), 16)
-        );
+    public GuideScreen(
+            TownMarketMenu menu,
+            Inventory inventory,
+            Component title
+    ) {
+        super(menu, inventory, title, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
     }
 
     @Override
     protected void init() {
         super.init();
-    }
-
-    private static int fitWidth(int preferred, int margin) {
-        var window = Minecraft.getInstance().getWindow();
-        return ResponsiveLayout.size(
-                window.getGuiScaledWidth() - margin,
-                preferred,
-                680,
-                84
-        );
-    }
-
-    private static int fitHeight(int preferred, int margin) {
-        var window = Minecraft.getInstance().getWindow();
-        return Math.min(
-                preferred,
-                Math.max(1, window.getGuiScaledHeight() - margin)
-        );
-    }
-
-    private static int guideHeight(TownMarketMenu menu, Component title) {
-        int titleRows = titleRows(title);
-        int rows = titleRows > 0 ? Math.min(titleRows, MAX_ROWS)
-                : Math.min(entryCount(menu), MAX_ROWS);
-        int content = Math.max(72, rows * 24 + 8);
-        return Math.min(MAX_HEIGHT, HEADER + content + FOOTER);
-    }
-
-    private static int titleRows(Component title) {
-        String value = title.getString();
-        String marker = "|rows=";
-        int index = value.indexOf(marker);
-        if (index < 0) {
-            return 0;
-        }
-        try {
-            return Integer.parseInt(value.substring(index + marker.length()).trim());
-        } catch (NumberFormatException ignored) {
-            return 0;
-        }
     }
 
     @Override
@@ -88,40 +45,39 @@ public final class GuideScreen extends AbstractContainerScreen<TownMarketMenu> {
 
     @Override
     public void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        int x = leftPos;
-        int y = layoutY();
-        int layoutHeight = layoutHeight();
-        int listTop = y + HEADER + 5;
-        int footerTop = y + layoutHeight - FOOTER;
-        graphics.fill(x, y, x + imageWidth, y + layoutHeight, 0xFFF5EDDE);
-        graphics.fill(x, y, x + imageWidth, y + HEADER, 0xFF176B63);
-        graphics.fill(x, y + HEADER, x + imageWidth, footerTop, 0xFFFFFCF5);
-        graphics.fill(x, y + footerTop, x + imageWidth, y + imageHeight, 0xFFE4D8C0);
-        graphics.fill(x, y + HEADER, x + imageWidth, y + HEADER + 2, 0xFF2A8C80);
+        float scale = uiScale();
+        float originX = originX(scale);
+        float originY = originY(scale);
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(originX, originY);
+        graphics.pose().scale(scale, scale);
+
+        int footerTop = VIRTUAL_HEIGHT - FOOTER;
+        graphics.fill(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT, 0xFFF5EDDE);
+        graphics.fill(0, 0, VIRTUAL_WIDTH, HEADER, 0xFF176B63);
+        graphics.fill(0, HEADER, VIRTUAL_WIDTH, footerTop, 0xFFFFFCF5);
+        graphics.fill(0, footerTop, VIRTUAL_WIDTH, VIRTUAL_HEIGHT, 0xFFE4D8C0);
+        graphics.fill(0, HEADER, VIRTUAL_WIDTH, HEADER + 2, 0xFF2A8C80);
 
         Font font = minecraft.font;
-        text(graphics, font, "910菜市场手册", x + 10, y + 7, 0xFFFFFFFF);
-        String chapter = menu.getSlot(4).getItem().isEmpty()
+        ItemStack chapterCard = menu.getSlot(4).getItem();
+        String chapter = chapterCard.isEmpty()
                 ? ""
-                : menu.getSlot(4).getItem().getHoverName().getString();
-        text(graphics, font, trim(font, chapter, Math.max(80, imageWidth - 190)),
-                x + 96, y + 7, 0xFFE7F7F3);
-        String summary = summaryText();
-        if (!summary.isBlank()) {
-            text(graphics, font, trim(font, summary, imageWidth - 24),
-                    x + 10, y + 27, 0xFFD8F1EC);
-        }
+                : chapterCard.getHoverName().getString();
+        text(graphics, font, "910菜市场手册", 12, 11, 0xFFFFFFFF);
+        text(graphics, font, trim(font, chapter, 240), 100, 11, 0xFFE7F7F3);
+        String page = pageText();
+        text(graphics, font, page, 330, 11, 0xFFD8F1EC);
+        drawActionButton(graphics, font, 53, VIRTUAL_WIDTH - 66, 5, 58, 20,
+                inverseX(mouseX), inverseY(mouseY));
 
         int count = Math.min(entryCount(), MAX_ROWS);
+        int listTop = HEADER + 6;
         int rowHeight = Math.max(
                 17,
-                Math.min(22, (footerTop - listTop - 4) / Math.max(1, count))
+                Math.min(36, (footerTop - listTop - 5) / Math.max(1, count))
         );
         int shown = 0;
-        int commandX = x + 34;
-        int descriptionX = x + Math.max(180, imageWidth * 55 / 100);
-        int commandWidth = Math.max(90, descriptionX - commandX - 8);
-        int descriptionWidth = Math.max(60, x + imageWidth - 12 - descriptionX);
         for (int index : ENTRY_SLOTS) {
             ItemStack stack = menu.getSlot(index).getItem();
             if (stack.isEmpty()) {
@@ -132,56 +88,61 @@ public final class GuideScreen extends AbstractContainerScreen<TownMarketMenu> {
             }
             int rowY = listTop + shown * rowHeight;
             int background = shown % 2 == 0 ? 0xFFF8F3EA : 0xFFFFFCF7;
-            graphics.fill(x + 8, rowY, x + imageWidth - 8, rowY + rowHeight - 2, background);
-            graphics.fill(x + 8, rowY, x + 10, rowY + rowHeight - 2, 0xFFB79D6B);
-            int stepX = x + 19;
-            int stepY = rowY + rowHeight / 2 - 6;
-            graphics.fill(stepX - 6, stepY - 5, stepX + 6, stepY + 7, 0xFF2A8C80);
+            graphics.fill(8, rowY, VIRTUAL_WIDTH - 8, rowY + rowHeight - 2, background);
+            graphics.fill(8, rowY, 10, rowY + rowHeight - 2, 0xFFB79D6B);
+
+            int centerY = rowY + rowHeight / 2;
+            int stepX = 22;
+            graphics.fill(stepX - 7, centerY - 7, stepX + 7, centerY + 7, 0xFF2A8C80);
             String step = String.valueOf(shown + 1);
-            text(graphics, font, step, stepX - font.width(step) / 2, stepY,
+            text(graphics, font, step,
+                    stepX - font.width(step) / 2,
+                    centerY - 4,
                     0xFFFFFFFF);
-            graphics.item(stack, x + 30, rowY + Math.max(0, (rowHeight - 17) / 2));
-            String command = trim(font, stack.getHoverName().getString(), commandWidth);
-            String description = "";
-            List<Component> lore = lore(stack);
-            if (!lore.isEmpty()) {
-                description = trim(font, lore.getFirst().getString(), descriptionWidth);
-            }
-            text(graphics, font, command, commandX + 17, rowY + 6, 0xFF164E48);
-            text(graphics, font, description, descriptionX, rowY + 6, 0xFF746858);
+            graphics.item(stack, 36, centerY - 8);
+
+            String action = trim(font, stack.getHoverName().getString(), 205);
+            String description = lore(stack).isEmpty()
+                    ? ""
+                    : trim(font, lore(stack).getFirst().getString(), 248);
+            text(graphics, font, action, 58, centerY - 4, 0xFF164E48);
+            text(graphics, font, description, 260, centerY - 4, 0xFF746858);
+
             if (shown + 1 < count) {
-                graphics.fill(x + 19, rowY + rowHeight - 7, x + 20,
-                        rowY + rowHeight, 0xFFB7D2CA);
+                graphics.fill(stepX, rowY + rowHeight - 6,
+                        stepX + 1, rowY + rowHeight + 2, 0xFFB7D2CA);
             }
-            if (inside(mouseX, mouseY, x + 8, rowY, imageWidth - 16, rowHeight - 2)) {
+            double virtualMouseX = inverseX(mouseX);
+            double virtualMouseY = inverseY(mouseY);
+            if (inside(virtualMouseX, virtualMouseY, 8, rowY,
+                    VIRTUAL_WIDTH - 16, rowHeight - 2)) {
                 graphics.setTooltipForNextFrame(font, stack, mouseX, mouseY);
             }
             shown++;
         }
 
-        String page = pageText();
-        if (!page.isBlank()) {
-            int pageX = x + imageWidth - 172;
-            text(graphics, font, trim(font, page, 76), pageX, y + 10, 0xFFD8F1EC);
-        }
-
-        int buttonY = y + layoutHeight - 26;
-        drawActionButton(graphics, font, 45, x + 8, buttonY, 54, 20, mouseX, mouseY);
-        drawActionButton(graphics, font, 47, x + 66, buttonY, 54, 20, mouseX, mouseY);
-        drawActionButton(graphics, font, 51, x + imageWidth - 116, buttonY, 54, 20, mouseX, mouseY);
-        drawActionButton(graphics, font, 49, x + imageWidth - 58, buttonY, 54, 20, mouseX, mouseY);
-        drawActionButton(graphics, font, 53, x + imageWidth - 80, y + 4, 72, 20, mouseX, mouseY);
+        int buttonY = VIRTUAL_HEIGHT - 27;
+        drawActionButton(graphics, font, 45, 8, buttonY, 58, 20,
+                inverseX(mouseX), inverseY(mouseY));
+        drawActionButton(graphics, font, 47, 70, buttonY, 58, 20,
+                inverseX(mouseX), inverseY(mouseY));
+        drawActionButton(graphics, font, 51, 366, buttonY, 64, 20,
+                inverseX(mouseX), inverseY(mouseY));
+        drawActionButton(graphics, font, 49, 434, buttonY, 58, 20,
+                inverseX(mouseX), inverseY(mouseY));
+        graphics.pose().popMatrix();
     }
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        int layoutY = layoutY();
-        int listTop = layoutY + HEADER + 5;
-        int footerTop = layoutY + layoutHeight() - FOOTER;
+        double x = inverseX(event.x());
+        double y = inverseY(event.y());
+        int listTop = HEADER + 6;
+        int footerTop = VIRTUAL_HEIGHT - FOOTER;
         int count = Math.min(entryCount(), MAX_ROWS);
         int rowHeight = Math.max(
                 17,
-                Math.min(22, (footerTop - listTop - 4) / Math.max(1, count))
+                Math.min(36, (footerTop - listTop - 5) / Math.max(1, count))
         );
         int shown = 0;
         for (int index : ENTRY_SLOTS) {
@@ -192,32 +153,31 @@ public final class GuideScreen extends AbstractContainerScreen<TownMarketMenu> {
                 break;
             }
             int rowY = listTop + shown * rowHeight;
-            if (inside(event.x(), event.y(), leftPos + 8, rowY,
-                    imageWidth - 16, rowHeight - 2)) {
+            if (inside(x, y, 8, rowY, VIRTUAL_WIDTH - 16, rowHeight - 2)) {
                 clickButton(index);
                 return true;
             }
             shown++;
         }
 
-        int buttonY = layoutY + layoutHeight() - 26;
-        if (inside(event.x(), event.y(), leftPos + 8, buttonY, 54, 20)) {
+        int buttonY = VIRTUAL_HEIGHT - 27;
+        if (inside(x, y, 8, buttonY, 58, 20)) {
             clickButton(45);
             return true;
         }
-        if (inside(event.x(), event.y(), leftPos + 66, buttonY, 54, 20)) {
+        if (inside(x, y, 70, buttonY, 58, 20)) {
             clickButton(47);
             return true;
         }
-        if (inside(event.x(), event.y(), leftPos + imageWidth - 116, buttonY, 54, 20)) {
+        if (inside(x, y, 366, buttonY, 64, 20)) {
             clickButton(51);
             return true;
         }
-        if (inside(event.x(), event.y(), leftPos + imageWidth - 58, buttonY, 54, 20)) {
+        if (inside(x, y, 434, buttonY, 58, 20)) {
             clickButton(49);
             return true;
         }
-        if (inside(event.x(), event.y(), leftPos + imageWidth - 80, layoutY + 4, 72, 20)) {
+        if (inside(x, y, VIRTUAL_WIDTH - 66, 5, 58, 20)) {
             clickButton(53);
             return true;
         }
@@ -245,19 +205,6 @@ public final class GuideScreen extends AbstractContainerScreen<TownMarketMenu> {
     }
 
     private int entryCount() {
-        return entryCount(menu);
-    }
-
-    private int layoutHeight() {
-        int content = Math.max(72, Math.min(entryCount(), MAX_ROWS) * 24 + 8);
-        return Math.max(150, Math.min(imageHeight, HEADER + content + FOOTER));
-    }
-
-    private int layoutY() {
-        return topPos + (imageHeight - layoutHeight()) / 2;
-    }
-
-    private static int entryCount(TownMarketMenu menu) {
         int count = 0;
         for (int index : ENTRY_SLOTS) {
             if (!menu.getSlot(index).getItem().isEmpty()) {
@@ -271,18 +218,6 @@ public final class GuideScreen extends AbstractContainerScreen<TownMarketMenu> {
         for (Component line : lore(menu.getSlot(4).getItem())) {
             String value = line.getString();
             if (value.startsWith("第 ")) {
-                return value;
-            }
-        }
-        return "";
-    }
-
-    private String summaryText() {
-        List<Component> lore = lore(menu.getSlot(4).getItem());
-        for (Component line : lore) {
-            String value = line.getString();
-            if (!value.startsWith("第 ") && !value.startsWith("按从上到下")
-                    && !value.startsWith("仅服务器")) {
                 return value;
             }
         }
@@ -303,8 +238,8 @@ public final class GuideScreen extends AbstractContainerScreen<TownMarketMenu> {
             int y,
             int width,
             int height,
-            int mouseX,
-            int mouseY
+            double mouseX,
+            double mouseY
     ) {
         ItemStack stack = menu.getSlot(index).getItem();
         if (stack.isEmpty()) {
@@ -320,17 +255,32 @@ public final class GuideScreen extends AbstractContainerScreen<TownMarketMenu> {
         } else if (index == 51) {
             label = "任务";
         }
-        text(
-                graphics,
-                font,
-                trim(font, label, width - 25),
-                x + 23,
-                y + (height - 8) / 2,
-                0xFFFFFFFF
-        );
-        if (hover) {
-            graphics.setTooltipForNextFrame(font, stack, mouseX, mouseY);
-        }
+        text(graphics, font, trim(font, label, width - 25),
+                x + 23, y + 6, 0xFFFFFFFF);
+    }
+
+    private float uiScale() {
+        float widthScale = Math.max(0.1F, (width - 12.0F) / VIRTUAL_WIDTH);
+        float heightScale = Math.max(0.1F, (height - 12.0F) / VIRTUAL_HEIGHT);
+        return Math.min(1.35F, Math.min(widthScale, heightScale));
+    }
+
+    private float originX(float scale) {
+        return (width - VIRTUAL_WIDTH * scale) / 2.0F;
+    }
+
+    private float originY(float scale) {
+        return (height - VIRTUAL_HEIGHT * scale) / 2.0F;
+    }
+
+    private double inverseX(double mouseX) {
+        float scale = uiScale();
+        return (mouseX - originX(scale)) / scale;
+    }
+
+    private double inverseY(double mouseY) {
+        float scale = uiScale();
+        return (mouseY - originY(scale)) / scale;
     }
 
     private static List<Component> lore(ItemStack stack) {

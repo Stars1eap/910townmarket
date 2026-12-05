@@ -268,7 +268,7 @@ public final class AeIntegration {
                 prototype.getMaxStackSize(),
                 (int) inserted
         );
-        market.balance = Math.round((market.balance - cost) * 100.0) / 100.0;
+        market.spendBalance(cost);
         market.recordPurchase(id.toString(), (int) inserted);
         TownMarketMod.saveMarket();
         if (!TownMarketMod.economyConfig().freeAePower) {

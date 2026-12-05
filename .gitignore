@@ -45,6 +45,9 @@ TODO/
 
 logs/
 removed-mods-*/
+removed-command-stack-*/
+deployment-backups/
+dist/
 
 # unrelated template remnants kept outside the public project
 

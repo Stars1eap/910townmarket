@@ -23,6 +23,7 @@ public final class MarketState {
     public static final String FOUNDER = "founder";
     public static final String ADMIN = "admin";
     public static final String MEMBER = "member";
+    public static final double MAX_BALANCE = 1_000_000_000_000_000.0;
     public String id = "";
     public String name = "";
     public String founder = "";
@@ -76,6 +77,7 @@ public final class MarketState {
     }
 
     void ensureLoadedFields() {
+        setBalance(balance);
         if (prices == null) {
             prices = new HashMap<>();
         }
@@ -146,6 +148,25 @@ public final class MarketState {
         if (mailboxDimension == null) {
             mailboxDimension = "";
         }
+    }
+
+    public void setBalance(double value) {
+        double safe = Double.isFinite(value) ? Math.max(0.0, value) : 0.0;
+        balance = Math.round(Math.min(MAX_BALANCE, safe) * 100.0) / 100.0;
+    }
+
+    public void addBalance(double value) {
+        if (Double.isFinite(value) && value > 0.0) {
+            setBalance(balance + value);
+        }
+    }
+
+    public boolean spendBalance(double value) {
+        if (!Double.isFinite(value) || value < 0.0 || balance + 0.0001 < value) {
+            return false;
+        }
+        setBalance(balance - value);
+        return true;
     }
 
     public void save(Path file) {

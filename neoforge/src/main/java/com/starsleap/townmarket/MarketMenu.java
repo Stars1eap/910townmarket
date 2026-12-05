@@ -731,7 +731,7 @@ public final class MarketMenu extends TownMarketMenu {
     }
 
     private static String money(double value) {
-        return String.format(Locale.ROOT, "%.2f", value);
+        return TownMarketMod.formatMoney(value);
     }
 
     @Override

@@ -183,7 +183,7 @@ public final class VendorService {
             return false;
         }
 
-        market.balance = roundTwo(market.balance - cost);
+        market.spendBalance(cost);
         market.recordPurchase(itemId, count);
         int remainingToGive = count;
         while (remainingToGive > 0) {

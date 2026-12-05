@@ -402,9 +402,15 @@ public final class TownMarketMod {
                                             return 1;
                                         }))
                                         .then(Commands.literal("set")
-                                                .then(Commands.argument("amount", DoubleArgumentType.doubleArg(0.0))
+                                                .then(Commands.argument(
+                                                        "amount",
+                                                        DoubleArgumentType.doubleArg(
+                                                                0.0,
+                                                                MarketState.MAX_BALANCE
+                                                        )
+                                                )
                                                         .executes(context -> {
-                                                            market.balance = roundTwo(
+                                                            market.setBalance(
                                                                     DoubleArgumentType.getDouble(
                                                                             context, "amount"
                                                                     )
@@ -419,10 +425,16 @@ public final class TownMarketMod {
                                                             return 1;
                                                         })))
                                         .then(Commands.literal("add")
-                                                .then(Commands.argument("amount", DoubleArgumentType.doubleArg(0.01))
+                                                .then(Commands.argument(
+                                                        "amount",
+                                                        DoubleArgumentType.doubleArg(
+                                                                0.01,
+                                                                MarketState.MAX_BALANCE
+                                                        )
+                                                )
                                                         .executes(context -> {
-                                                            market.balance = roundTwo(
-                                                                    market.balance + DoubleArgumentType.getDouble(
+                                                            market.addBalance(
+                                                                    DoubleArgumentType.getDouble(
                                                                             context, "amount"
                                                                     )
                                                             );
@@ -1311,7 +1323,7 @@ public final class TownMarketMod {
         }
         if (totalCount > 0) {
             container.setChanged();
-            market.balance = roundTwo(market.balance + totalValue);
+            market.addBalance(totalValue);
             save();
             player.sendSystemMessage(Component.literal(
                     "AE 邮箱结算：" + totalCount + " 件，获得 " + money(totalValue) + " 小镇币。"
@@ -1450,7 +1462,7 @@ public final class TownMarketMod {
                 count
         );
         stack.shrink(count);
-        market.balance = roundTwo(market.balance + value);
+        market.addBalance(value);
         market.recordSale(itemId, count);
         save();
         player.sendSystemMessage(Component.literal(
@@ -1497,7 +1509,7 @@ public final class TownMarketMod {
                 stack.getMaxStackSize(),
                 count
         );
-        market.balance = roundTwo(market.balance + value);
+        market.addBalance(value);
         market.recordSale(id.toString(), count);
         stack.shrink(count);
         if (stack.isEmpty()) {
@@ -1536,7 +1548,7 @@ public final class TownMarketMod {
             return;
         }
 
-        market.balance = roundTwo(market.balance - UNBREAKABLE_SERVICE_COST);
+        market.spendBalance(UNBREAKABLE_SERVICE_COST);
         stack.set(DataComponents.UNBREAKABLE, Unit.INSTANCE);
         save();
         player.sendSystemMessage(Component.literal(
@@ -1592,7 +1604,7 @@ public final class TownMarketMod {
                     .withStyle(ChatFormatting.RED));
             return;
         }
-        market.balance = roundTwo(market.balance + totalValue);
+        market.addBalance(totalValue);
         save();
         player.sendSystemMessage(Component.literal(
                 "已出售 " + totalItems + " 件可售资源，获得 " + money(totalValue) + " 小镇币。"
@@ -1795,7 +1807,7 @@ public final class TownMarketMod {
             return false;
         }
 
-        market.balance = roundTwo(market.balance - cost);
+        market.spendBalance(cost);
         MarketState.PendingOrder order = new MarketState.PendingOrder();
         order.itemId = id.toString();
         order.count = count;
@@ -2566,7 +2578,7 @@ public final class TownMarketMod {
 
     static double sellAeItems(ServerPlayer player, String itemId, int count, double value) {
         MarketState market = marketFor(player);
-        market.balance = roundTwo(market.balance + value);
+        market.addBalance(value);
         market.recordSale(itemId, count);
         save();
         awardAdvancement(player, "first_sale");
@@ -3085,7 +3097,20 @@ public final class TownMarketMod {
     }
 
     private static String money(double value) {
-        return String.format(Locale.ROOT, "%.2f", value);
+        double absolute = Math.abs(value);
+        if (absolute >= 1_000_000_000_000_000.0) {
+            return String.format(Locale.ROOT, "%.2fQ", value / 1_000_000_000_000_000.0);
+        }
+        if (absolute >= 1_000_000_000_000.0) {
+            return String.format(Locale.ROOT, "%.2fT", value / 1_000_000_000_000.0);
+        }
+        if (absolute >= 1_000_000_000.0) {
+            return String.format(Locale.ROOT, "%.2fB", value / 1_000_000_000.0);
+        }
+        if (absolute >= 1_000_000.0) {
+            return String.format(Locale.ROOT, "%.2fM", value / 1_000_000.0);
+        }
+        return String.format(Locale.ROOT, "%,.2f", value);
     }
 
     private static double roundTwo(double value) {

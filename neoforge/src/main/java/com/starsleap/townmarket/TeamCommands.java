@@ -60,6 +60,12 @@ public final class TeamCommands {
                 .then(Commands.literal("decline").executes(context -> decline(
                         context.getSource().getPlayerOrException()
                 )))
+                .then(Commands.literal("join-public")
+                        .then(Commands.argument("team", StringArgumentType.word())
+                                .executes(context -> joinPublic(
+                                        context.getSource().getPlayerOrException(),
+                                        StringArgumentType.getString(context, "team")
+                                ))))
                 .then(Commands.literal("info").executes(context -> showTeam(
                         context.getSource().getPlayerOrException()
                 )))
@@ -169,7 +175,13 @@ public final class TeamCommands {
                                         0.0
                                 )))
                                 .then(Commands.literal("set")
-                                        .then(Commands.argument("amount", DoubleArgumentType.doubleArg(0.0))
+                                        .then(Commands.argument(
+                                                "amount",
+                                                DoubleArgumentType.doubleArg(
+                                                        0.0,
+                                                        MarketState.MAX_BALANCE
+                                                )
+                                        )
                                                 .executes(context -> adminBalance(
                                                         context.getSource(),
                                                         StringArgumentType.getString(context, "team"),
@@ -179,7 +191,10 @@ public final class TeamCommands {
                                 .then(Commands.literal("add")
                                         .then(Commands.argument(
                                                 "amount",
-                                                DoubleArgumentType.doubleArg(-1_000_000.0, 1_000_000.0)
+                                                DoubleArgumentType.doubleArg(
+                                                        -MarketState.MAX_BALANCE,
+                                                        MarketState.MAX_BALANCE
+                                                )
                                         ).executes(context -> adminBalance(
                                                 context.getSource(),
                                                 StringArgumentType.getString(context, "team"),
@@ -395,6 +410,29 @@ public final class TeamCommands {
         TownMarketMod.saveTeamData();
         player.sendSystemMessage(Component.literal("已拒绝团队邀请。")
                 .withStyle(ChatFormatting.GRAY));
+        return 1;
+    }
+
+    private static int joinPublic(ServerPlayer player, String teamId) {
+        TeamStore store = TownMarketMod.teamStore();
+        MarketState target = store.teams.get(teamId);
+        if (target == null || target.id.equals(TeamStore.DEFAULT_TEAM_ID)) {
+            fail(player, "这个团队不存在或不能直接加入。");
+            return 0;
+        }
+        MarketState current = TownMarketMod.marketFor(player);
+        if (!current.id.equals(TeamStore.DEFAULT_TEAM_ID)) {
+            fail(player, "你已经属于团队“" + current.name + "”，不能直接切换。");
+            return 0;
+        }
+        store.joinTeam(player.getUUID(), target);
+        target.memberNames.put(player.getUUID().toString(), player.getGameProfile().name());
+        TownMarketMod.saveTeamData();
+        player.sendSystemMessage(Component.literal(
+                "已加入团队“" + target.name + "”，身份：成员。"
+        ).withStyle(ChatFormatting.GREEN));
+        player.closeContainer();
+        TownMarketMod.runNextTick(player, () -> TeamManageMenu.open(player));
         return 1;
     }
 
@@ -786,16 +824,17 @@ public final class TeamCommands {
             return 0;
         }
         if (operation.equals("set")) {
-            team.balance = roundTwo(amount);
+            team.setBalance(amount);
         } else if (operation.equals("add")) {
-            team.balance = Math.max(0.0, roundTwo(team.balance + amount));
+            team.addBalance(amount);
         }
         if (!operation.equals("get")) {
             TownMarketMod.saveTeamData();
         }
         source.sendSuccess(
                 () -> Component.literal(
-                        "团队“" + team.name + "”余额：" + String.format(Locale.ROOT, "%.2f", team.balance)
+                        "团队“" + team.name + "”余额："
+                                + TownMarketMod.formatMoney(team.balance)
                 ),
                 operation.equals("set") || operation.equals("add")
         );
