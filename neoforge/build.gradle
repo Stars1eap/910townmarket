@@ -12,7 +12,7 @@ neoForge {
     validateAccessTransformers = false
 
     mods {
-        910townmarket {
+        townmarket {
             sourceSet sourceSets.main
         }
     }
