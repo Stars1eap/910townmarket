@@ -12,6 +12,9 @@ import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 
 final class TownNpcLoader {
+    private static final double ACTIVATION_DISTANCE = 128.0;
+    private static final double ACTIVATION_DISTANCE_SQR =
+            ACTIVATION_DISTANCE * ACTIVATION_DISTANCE;
     private static final Map<String, TownCenter> CENTERS = new ConcurrentHashMap<>();
     private static int tickCounter;
     private static MinecraftServer currentServer;
@@ -50,7 +53,7 @@ final class TownNpcLoader {
                             center.origin().getX() + 0.5,
                             center.origin().getY(),
                             center.origin().getZ() + 0.5
-                    ) <= 160.0 * 160.0)) {
+                    ) <= ACTIVATION_DISTANCE_SQR)) {
                 continue;
             }
             int spawned = spawnBatch(level, center, budget);

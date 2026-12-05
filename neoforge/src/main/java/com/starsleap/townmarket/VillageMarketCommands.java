@@ -86,7 +86,7 @@ public final class VillageMarketCommands {
         List<StallLocation> stalls = stalls(player);
         if (stalls.isEmpty()) {
             player.sendSystemMessage(Component.literal(
-                    "尚未记录 910菜市场城镇。新世界会随村庄生成，接近后会自动登记。"
+                    "尚未记录 910菜市场城镇。新世界创建阶段会生成并登记一座可直达的城镇。"
             ).withStyle(ChatFormatting.YELLOW));
             return 0;
         }
@@ -127,7 +127,7 @@ public final class VillageMarketCommands {
                 LAST_EMPTY_FEEDBACK.put(player.getUUID(), now);
                 player.sendSystemMessage(Component.literal(
                         "当前维度还没有已标记的 910菜市场城镇。"
-                                + "新世界会在部分村庄中生成；旧存档不会自动补建。"
+                                + "新世界创建阶段会自动生成；若刚创建世界，请稍候再试。"
                 ).withStyle(ChatFormatting.YELLOW));
             }
             return 0;
@@ -171,9 +171,42 @@ public final class VillageMarketCommands {
             }
             return 1;
         }
+        if (TownBootstrap.isPreparing(level)) {
+            if (!teleport) {
+                player.sendSystemMessage(Component.literal(
+                        "新世界的 910 城镇正在选择地形并生成，坐标登记完成后才能定位。"
+                ).withStyle(ChatFormatting.AQUA));
+                return 1;
+            }
+            UUID playerId = player.getUUID();
+            player.sendSystemMessage(Component.literal(
+                    "新世界的 910 城镇仍在生成；完成后会自动传送到北门外集合点。"
+            ).withStyle(ChatFormatting.AQUA));
+            TownBootstrap.whenReady(level, site -> {
+                ServerPlayer current = level.getServer()
+                        .getPlayerList()
+                        .getPlayer(playerId);
+                if (current == null || current.isRemoved()) {
+                    return;
+                }
+                if (site == null) {
+                    current.sendSystemMessage(Component.literal(
+                            "910 城镇创建失败，没有登记可传送坐标。请查看 latest.log。"
+                    ).withStyle(ChatFormatting.RED));
+                    return;
+                }
+                queueTeleport(
+                        current,
+                        level,
+                        northApproach(site),
+                        "新世界城镇北门外集合点"
+                );
+            });
+            return 1;
+        }
         player.sendSystemMessage(Component.literal(
-                "当前维度还没有实际生成并登记的 910 城镇。"
-                        + "请先让玩家接近城镇完成区块生成，或创建新的城镇世界。"
+                "当前维度还没有已登记的 910 城镇坐标。"
+                        + "城镇会在新世界创建阶段生成并永久记录，之后可直接定位传送。"
         ).withStyle(ChatFormatting.YELLOW));
         return 0;
     }

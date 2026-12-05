@@ -503,14 +503,14 @@ public final class MarketGuideMenu extends TownMarketMenu {
                     ),
                     adminEntry(
                             "admin:outposts:locate-structure",
-                            "结构罗盘定位",
-                            "按原版结构查询方式寻找最近的 910 城镇，不强制加载区块。",
+                            "坐标定位",
+                            "读取新世界创建阶段登记的城镇坐标，不扫描或加载整个世界。",
                             Items.SPYGLASS
                     ),
                     adminEntry(
                             "admin:outposts:tp-structure",
-                            "传送到最近城镇",
-                            "查询最近的 910 城镇，并传送到北门外 50 格集合点。",
+                            "传送到城镇入口",
+                            "读取已登记坐标并传送到北门外集合点；NPC 会在此后才开始生成。",
                             Items.ENDER_PEARL
                     ),
                     adminEntry(
@@ -869,7 +869,7 @@ public final class MarketGuideMenu extends TownMarketMenu {
             return List.of(adminEntry(
                     "admin:noop",
                     "没有已记录城镇",
-                    "新世界会自动生成；玩家接近城镇中心后会自动登记。",
+                    "新世界创建阶段会自动生成并登记坐标；刚进入世界时请稍候。",
                     Items.BARRIER
             ));
         }
