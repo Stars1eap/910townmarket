@@ -14,9 +14,12 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.server.permissions.Permissions;
+import net.minecraft.tags.TagKey;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.Structure;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -29,9 +32,14 @@ import java.util.concurrent.CompletableFuture;
 
 public final class VillageMarketCommands {
     private static final int TELEPORT_LOAD_RADIUS = 1;
-    private static final int REFRESH_LOAD_RADIUS = 4;
-    private static final int NORTH_APPROACH_OFFSET = -100;
+    private static final int REFRESH_LOAD_RADIUS = 6;
+    private static final int NORTH_APPROACH_OFFSET = -120;
+    private static final int LOCATE_CHUNK_RADIUS = 512;
     private static final Map<UUID, Long> LAST_EMPTY_FEEDBACK = new HashMap<>();
+    private static final TagKey<Structure> MARKET_OUTPOST_TAG = TagKey.create(
+            net.minecraft.core.registries.Registries.STRUCTURE,
+            Identifier.fromNamespaceAndPath(TownMarketMod.MOD_ID, "market_towns")
+    );
 
     private VillageMarketCommands() {
     }
@@ -51,6 +59,14 @@ public final class VillageMarketCommands {
                 .then(Commands.literal("nearest").executes(context -> locateNearest(
                         context.getSource().getPlayerOrException()
                 )))
+                .then(Commands.literal("locate").executes(context -> locateStructure(
+                        context.getSource().getPlayerOrException(),
+                        false
+                )))
+                .then(Commands.literal("tp-structure").executes(context -> locateStructure(
+                        context.getSource().getPlayerOrException(),
+                        true
+                )))
                 .then(Commands.literal("tp-nearest").executes(context -> teleportNearest(
                         context.getSource().getPlayerOrException()
                 )))
@@ -61,6 +77,9 @@ public final class VillageMarketCommands {
                                         IntegerArgumentType.getInteger(context, "index")
                                 ))))
                 .then(Commands.literal("refresh").executes(context -> refreshStructure(
+                        context.getSource().getPlayerOrException()
+                )))
+                .then(Commands.literal("rebuild").executes(context -> rebuildStructure(
                         context.getSource().getPlayerOrException()
                 )))
                 .build());
@@ -135,6 +154,51 @@ public final class VillageMarketCommands {
         return 1;
     }
 
+    private static int locateStructure(ServerPlayer player, boolean teleport) {
+        if (!(player.level() instanceof ServerLevel level)) {
+            return 0;
+        }
+        if (!player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) {
+            player.sendSystemMessage(Component.literal(
+                    "910菜市场城镇定位仅限管理员使用。"
+            ).withStyle(ChatFormatting.RED));
+            return 0;
+        }
+        level.getServer().execute(() -> {
+            if (!player.isAlive() || player.level() != level) {
+                return;
+            }
+            BlockPos found = level.findNearestMapStructure(
+                    MARKET_OUTPOST_TAG,
+                    player.blockPosition(),
+                    LOCATE_CHUNK_RADIUS,
+                    false
+            );
+            if (found == null) {
+                player.sendSystemMessage(Component.literal(
+                        "当前维度没有找到 910菜市场城镇结构。"
+                                + "请确认世界使用本版本新建。"
+                ).withStyle(ChatFormatting.YELLOW));
+                return;
+            }
+            BlockPos destination = northApproach(found);
+            double distance = Math.sqrt(player.distanceToSqr(
+                    destination.getX() + 0.5,
+                    destination.getY() + 1,
+                    destination.getZ() + 0.5
+            ));
+            player.sendSystemMessage(Component.literal(
+                    "最近 910菜市场城镇：" + directionTo(player, destination)
+                            + " · 北门外集合点 " + destination.getX() + ", "
+                            + destination.getZ() + " · 约 " + (int) distance + " 格"
+            ).withStyle(ChatFormatting.GREEN));
+            if (teleport) {
+                queueTeleport(player, level, destination, "北门外集合点");
+            }
+        });
+        return 1;
+    }
+
     private static int refreshStructure(ServerPlayer player) {
         if (!(player.level() instanceof ServerLevel level)) {
             return 0;
@@ -176,12 +240,81 @@ public final class VillageMarketCommands {
         return 1;
     }
 
+    private static int rebuildStructure(ServerPlayer player) {
+        if (!(player.level() instanceof ServerLevel level)) {
+            return 0;
+        }
+        StallLocation recorded = nearestLocation(player);
+        if (recorded == null || !recorded.dimension.equals(
+                level.dimension().identifier().toString())) {
+            player.sendSystemMessage(Component.literal(
+                    "当前维度没有可重建的 910菜市场城镇。"
+            ).withStyle(ChatFormatting.YELLOW));
+            return 0;
+        }
+        BlockPos origin = recorded.pos;
+        if (player.blockPosition().distSqr(origin) < 100.0 * 100.0) {
+            player.sendSystemMessage(Component.literal(
+                    "请先执行 /910 admin stall tp-structure 退到北门外，再重建城镇。"
+            ).withStyle(ChatFormatting.YELLOW));
+            return 0;
+        }
+        player.sendSystemMessage(Component.literal(
+                "正在重建城镇建筑；中心 120×120 区域会被城镇方块覆盖。"
+        ).withStyle(ChatFormatting.AQUA));
+        ChunkPos chunk = new ChunkPos(origin.getX() >> 4, origin.getZ() >> 4);
+        level.getChunkSource().addTicketAndLoadWithRadius(
+                TicketType.PLAYER_LOADING,
+                chunk,
+                REFRESH_LOAD_RADIUS
+        ).whenComplete((ignored, error) -> level.getServer().execute(() -> {
+            level.getChunkSource().removeTicketWithRadius(
+                    TicketType.PLAYER_LOADING,
+                    chunk,
+                    REFRESH_LOAD_RADIUS
+            );
+            if (error != null) {
+                player.sendSystemMessage(Component.literal(
+                        "城镇区块加载失败，未执行重建。"
+                ).withStyle(ChatFormatting.RED));
+                return;
+            }
+            try {
+                TownMarketTownBuilder.build(
+                        origin,
+                        RandomSource.create(origin.asLong()),
+                        (pos, state) -> level.setBlock(pos, state, 2),
+                        new net.minecraft.world.level.levelgen.structure.BoundingBox(
+                                origin.getX() - 94,
+                                origin.getY() - 22,
+                                origin.getZ() - 94,
+                                origin.getX() + 94,
+                                origin.getY() + 40,
+                                origin.getZ() + 94
+                        )
+                );
+                MarketOutpostDecorations.repair(level, origin);
+                player.sendSystemMessage(Component.literal(
+                        "城镇建筑重建完成，已恢复旗帜、库存和 NPC。"
+                ).withStyle(ChatFormatting.GREEN));
+            } catch (RuntimeException exception) {
+                TownMarketMod.LOGGER.error(
+                        "Failed to rebuild 910 outpost at {}",
+                        origin,
+                        exception
+                );
+                player.sendSystemMessage(Component.literal(
+                        "城镇建筑重建失败，请查看 latest.log。"
+                ).withStyle(ChatFormatting.RED));
+            }
+        }));
+        return 1;
+    }
+
     private static int teleportNearest(ServerPlayer player) {
         StallLocation stall = nearestLocation(player);
         if (stall == null) {
-            player.sendSystemMessage(Component.literal("当前维度没有已登记的 910菜市场城镇。")
-                    .withStyle(ChatFormatting.RED));
-            return 0;
+            return locateStructure(player, true);
         }
         return doTeleport(player, stall);
     }
@@ -358,7 +491,11 @@ public final class VillageMarketCommands {
     }
 
     private static BlockPos northApproach(StallLocation stall) {
-        return stall.pos.offset(0, 0, NORTH_APPROACH_OFFSET);
+        return northApproach(stall.pos);
+    }
+
+    private static BlockPos northApproach(BlockPos center) {
+        return center.offset(0, 0, NORTH_APPROACH_OFFSET);
     }
 
     private static StallLocation nearestLocation(ServerPlayer player) {

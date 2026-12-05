@@ -220,7 +220,7 @@ public final class VillageMarketStall {
             );
         }
         MarketBanners.decorate(level, bannerPos);
-        MarketOutpostBuilder.decorateBanners(level, floor);
+        TownMarketTownBuilder.decorateBanners(level, floor);
     }
 
     private static void upgradeVendor(ServerLevel level, Villager legacy) {
@@ -241,12 +241,12 @@ public final class VillageMarketStall {
 
     private static void replaceLegacyBanners(ServerLevel level, BlockPos floor) {
         BlockPos legacyCenter = floor.offset(0, 2, -2);
-        if (level.getBlockState(legacyCenter).is(ModBlocks.MARKET_BANNER.get())) {
+        if (level.getBlockState(legacyCenter).getBlock() instanceof BannerBlock) {
             level.setBlockAndUpdate(legacyCenter, Blocks.AIR.defaultBlockState());
         }
         for (int[] position : LEGACY_FLAG_POSITIONS) {
             BlockPos legacy = floor.offset(position[0], 2, position[1]);
-            if (!level.getBlockState(legacy).is(ModBlocks.MARKET_BANNER.get())) {
+            if (!(level.getBlockState(legacy).getBlock() instanceof BannerBlock)) {
                 continue;
             }
             level.setBlockAndUpdate(legacy, Blocks.AIR.defaultBlockState());

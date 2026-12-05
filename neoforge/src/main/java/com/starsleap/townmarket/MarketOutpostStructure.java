@@ -42,8 +42,8 @@ public final class MarketOutpostStructure extends Structure {
         int max = Integer.MIN_VALUE;
         int validSamples = 0;
         int rejectedSamples = 0;
-        for (int dx = -45; dx <= 45; dx += 15) {
-            for (int dz = -45; dz <= 45; dz += 15) {
+        for (int dx = -80; dx <= 80; dx += 20) {
+            for (int dz = -80; dz <= 80; dz += 20) {
                 int x = centerX + dx;
                 int z = centerZ + dz;
                 int height = context.chunkGenerator().getFirstOccupiedHeight(
@@ -76,7 +76,7 @@ public final class MarketOutpostStructure extends Structure {
         // The old check rejected almost every village as soon as the town grew
         // past 100 blocks. Keep a dry, buildable sample majority and allow the
         // foundation/terrain adaptation to handle ordinary hills.
-        if (validSamples < 24 || rejectedSamples > 25 || max - min > 64) {
+        if (validSamples < 55 || rejectedSamples > 26 || max - min > 72) {
             return null;
         }
         return max;

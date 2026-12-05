@@ -86,7 +86,7 @@ final class MarketOutpostDecorations {
 
     private static boolean isDecorationAreaLoaded(ServerLevel level, BlockPos origin) {
         int[][] corners = {
-                {-60, -60}, {60, -60}, {-60, 60}, {60, 60}
+                {-90, -90}, {90, -90}, {-90, 90}, {90, 90}
         };
         for (int[] corner : corners) {
             int chunkX = (origin.getX() + corner[0]) >> 4;
@@ -100,8 +100,8 @@ final class MarketOutpostDecorations {
     }
 
     static void repair(ServerLevel level, BlockPos origin) {
-        MarketOutpostBuilder.decorateBanners(level, origin);
-        MarketOutpostBuilder.populateChests(level, origin);
+        TownMarketTownBuilder.decorateBanners(level, origin);
+        TownMarketTownBuilder.populateChests(level, origin);
         VillageMarketStall.rememberPlacement(level, origin);
         TownNpcLoader.register(level, origin);
     }

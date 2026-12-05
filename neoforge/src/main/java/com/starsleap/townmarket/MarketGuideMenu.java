@@ -502,6 +502,18 @@ public final class MarketGuideMenu extends TownMarketMenu {
                             Items.COMPASS
                     ),
                     adminEntry(
+                            "admin:outposts:locate-structure",
+                            "结构罗盘定位",
+                            "按原版结构查询方式寻找最近的 910 城镇，不强制加载区块。",
+                            Items.SPYGLASS
+                    ),
+                    adminEntry(
+                            "admin:outposts:tp-structure",
+                            "传送到最近城镇",
+                            "查询最近的 910 城镇，并传送到北门外 50 格集合点。",
+                            Items.ENDER_PEARL
+                    ),
+                    adminEntry(
                             "admin:outposts:refresh",
                             "强制刷新结构",
                             "只重载已生成结构的旗帜、库存和 NPC，不会新增建筑。",
@@ -1101,6 +1113,18 @@ public final class MarketGuideMenu extends TownMarketMenu {
             );
             case "admin:outposts:select" ->
                     switchAdminView(AdminView.OUTPOST_LIST, "");
+            case "admin:outposts:locate-structure" -> executeAdminCommand(
+                    actor,
+                    "910 admin stall locate",
+                    AdminView.OUTPOSTS,
+                    ""
+            );
+            case "admin:outposts:tp-structure" -> executeAdminCommand(
+                    actor,
+                    "910 admin stall tp-structure",
+                    AdminView.OUTPOSTS,
+                    ""
+            );
             case "admin:outposts:refresh" -> executeAdminCommand(
                     actor,
                     "910 admin stall refresh",

@@ -1,6 +1,10 @@
 {
   "placement": {
-    "type": "townmarket910:village_market"
+    "type": "minecraft:random_spread",
+    "salt": 910910,
+    "spacing": 48,
+    "separation": 16,
+    "spread_type": "linear"
   },
   "structures": [
     {

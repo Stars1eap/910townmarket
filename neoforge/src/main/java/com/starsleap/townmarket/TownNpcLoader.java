@@ -75,7 +75,7 @@ final class TownNpcLoader {
         int remaining = budget;
         int attempts = center.tasks.size();
         while (remaining > 0 && attempts-- > 0) {
-            MarketOutpostBuilder.PopulationTask task =
+            TownMarketTownBuilder.PopulationTask task =
                     center.tasks.get(center.cursor);
             center.cursor = (center.cursor + 1) % center.tasks.size();
             double visibleDistance = 96.0 * 96.0;
@@ -87,11 +87,11 @@ final class TownNpcLoader {
                     ) <= visibleDistance)) {
                 continue;
             }
-            if (MarketOutpostBuilder.populationTaskExists(level, task)
-                    || !MarketOutpostBuilder.hasSpawnRoom(level, task.pos())) {
+            if (TownMarketTownBuilder.populationTaskExists(level, task)
+                    || !TownMarketTownBuilder.hasSpawnRoom(level, task.pos())) {
                 continue;
             }
-            if (MarketOutpostBuilder.spawnPopulationTask(level, task)) {
+            if (TownMarketTownBuilder.spawnPopulationTask(level, task)) {
                 remaining--;
             }
         }
@@ -160,14 +160,14 @@ final class TownNpcLoader {
     private static final class TownCenter {
         private final ResourceKey<Level> dimension;
         private final BlockPos origin;
-        private final List<MarketOutpostBuilder.PopulationTask> tasks;
+        private final List<TownMarketTownBuilder.PopulationTask> tasks;
         private int cursor;
         private long nextScanTick;
 
         private TownCenter(ResourceKey<Level> dimension, BlockPos origin) {
             this.dimension = dimension;
             this.origin = origin;
-            this.tasks = MarketOutpostBuilder.populationTasks(origin);
+            this.tasks = TownMarketTownBuilder.populationTasks(origin);
         }
 
         private ResourceKey<Level> dimension() {

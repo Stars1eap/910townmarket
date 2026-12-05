@@ -54,48 +54,8 @@ public final class ModItems {
     );
     public static final DeferredItem<net.minecraft.world.item.BlockItem> MARKET_CRATE =
             ITEMS.registerSimpleBlockItem("market_crate", ModBlocks.MARKET_CRATE);
-    public static final DeferredItem<net.minecraft.world.item.BlockItem> MARKET_PEDESTAL =
-            ITEMS.registerSimpleBlockItem("market_pedestal", ModBlocks.MARKET_PEDESTAL);
     public static final DeferredItem<net.minecraft.world.item.BlockItem> MARKET_STOCK_CHEST =
             ITEMS.registerSimpleBlockItem("market_stock_chest", ModBlocks.MARKET_STOCK_CHEST);
-    public static final DeferredItem<net.minecraft.world.item.BlockItem> MARKET_TILE =
-            ITEMS.registerSimpleBlockItem("market_tile", ModBlocks.MARKET_TILE);
-    public static final DeferredItem<net.minecraft.world.item.BlockItem> MARKET_BEAM =
-            ITEMS.registerSimpleBlockItem("market_beam", ModBlocks.MARKET_BEAM);
-    public static final DeferredItem<net.minecraft.world.item.BlockItem> MARKET_LAMP =
-            ITEMS.registerSimpleBlockItem("market_lamp", ModBlocks.MARKET_LAMP);
-    public static final DeferredItem<net.minecraft.world.item.BlockItem> MARKET_PLASTER =
-            ITEMS.registerSimpleBlockItem("market_plaster", ModBlocks.MARKET_PLASTER);
-    public static final DeferredItem<net.minecraft.world.item.BlockItem> MARKET_BRICK =
-            ITEMS.registerSimpleBlockItem("market_brick", ModBlocks.MARKET_BRICK);
-    public static final DeferredItem<net.minecraft.world.item.BlockItem> MARKET_WALL =
-            ITEMS.registerSimpleBlockItem("market_wall", ModBlocks.MARKET_WALL);
-    public static final DeferredItem<net.minecraft.world.item.BlockItem> MARKET_ROOF_BLUE =
-            ITEMS.registerSimpleBlockItem("market_roof_blue", ModBlocks.MARKET_ROOF_BLUE);
-    public static final DeferredItem<net.minecraft.world.item.BlockItem> MARKET_ROOF_BLACK =
-            ITEMS.registerSimpleBlockItem("market_roof_black", ModBlocks.MARKET_ROOF_BLACK);
-    public static final DeferredItem<net.minecraft.world.item.BlockItem> MARKET_ROAD =
-            ITEMS.registerSimpleBlockItem("market_road", ModBlocks.MARKET_ROAD);
-    public static final DeferredItem<net.minecraft.world.item.BlockItem> MARKET_AWNING_BLUE =
-            ITEMS.registerSimpleBlockItem("market_awning_blue", ModBlocks.MARKET_AWNING_BLUE);
-    public static final DeferredItem<net.minecraft.world.item.BlockItem> MARKET_AWNING_GOLD =
-            ITEMS.registerSimpleBlockItem("market_awning_gold", ModBlocks.MARKET_AWNING_GOLD);
-    public static final DeferredItem<net.minecraft.world.item.BlockItem> MARKET_WOOD_FRAME =
-            ITEMS.registerSimpleBlockItem("market_wood_frame", ModBlocks.MARKET_WOOD_FRAME);
-    public static final DeferredItem<net.minecraft.world.item.BlockItem> MARKET_FLOOR =
-            ITEMS.registerSimpleBlockItem("market_floor", ModBlocks.MARKET_FLOOR);
-    public static final DeferredItem<net.minecraft.world.item.BlockItem> MARKET_GRATE =
-            ITEMS.registerSimpleBlockItem("market_grate", ModBlocks.MARKET_GRATE);
-    public static final DeferredItem<net.minecraft.world.item.BlockItem> MARKET_PLANTER =
-            ITEMS.registerSimpleBlockItem("market_planter", ModBlocks.MARKET_PLANTER);
-    public static final DeferredItem<net.minecraft.world.item.BlockItem> MARKET_BOOKSHELF =
-            ITEMS.registerSimpleBlockItem("market_bookshelf", ModBlocks.MARKET_BOOKSHELF);
-    public static final DeferredItem<net.minecraft.world.item.BlockItem> MARKET_STORAGE =
-            ITEMS.registerSimpleBlockItem("market_storage", ModBlocks.MARKET_STORAGE);
-    public static final DeferredItem<net.minecraft.world.item.BlockItem> MARKET_GOLD_TRIM =
-            ITEMS.registerSimpleBlockItem("market_gold_trim", ModBlocks.MARKET_GOLD_TRIM);
-    public static final DeferredItem<net.minecraft.world.item.BlockItem> MARKET_DRAWBRIDGE =
-            ITEMS.registerSimpleBlockItem("market_drawbridge", ModBlocks.MARKET_DRAWBRIDGE);
     public static final DeferredItem<net.minecraft.world.item.BlockItem> MARKET_BANNER =
             ITEMS.registerSimpleBlockItem("market_banner", ModBlocks.MARKET_BANNER);
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> TOWN_MARKET_TAB =
@@ -113,27 +73,7 @@ public final class ModItems {
                                 output.accept(GUARD_BLADE.get());
                                 output.accept(GUARD_BOW.get());
                                 output.accept(MARKET_CRATE.get());
-                                output.accept(MARKET_PEDESTAL.get());
                                 output.accept(MARKET_STOCK_CHEST.get());
-                                output.accept(MARKET_TILE.get());
-                                output.accept(MARKET_BEAM.get());
-                                output.accept(MARKET_LAMP.get());
-                                output.accept(MARKET_PLASTER.get());
-                                output.accept(MARKET_BRICK.get());
-                                output.accept(MARKET_WALL.get());
-                                output.accept(MARKET_ROOF_BLUE.get());
-                                output.accept(MARKET_ROOF_BLACK.get());
-                                output.accept(MARKET_ROAD.get());
-                                output.accept(MARKET_AWNING_BLUE.get());
-                                output.accept(MARKET_AWNING_GOLD.get());
-                                output.accept(MARKET_WOOD_FRAME.get());
-                                output.accept(MARKET_FLOOR.get());
-                                output.accept(MARKET_GRATE.get());
-                                output.accept(MARKET_PLANTER.get());
-                                output.accept(MARKET_BOOKSHELF.get());
-                                output.accept(MARKET_STORAGE.get());
-                                output.accept(MARKET_GOLD_TRIM.get());
-                                output.accept(MARKET_DRAWBRIDGE.get());
                                 output.accept(MARKET_BANNER.get());
                             })
                             .build()

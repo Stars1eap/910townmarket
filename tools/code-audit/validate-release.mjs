@@ -48,59 +48,20 @@ for (const block of blocks) {
   }
 }
 
-const animated = [
-  "market_plaster", "market_brick", "market_wall", "market_roof_blue",
-  "market_roof_black", "market_road", "market_awning_blue",
-  "market_awning_gold", "market_wood_frame", "market_floor",
-  "market_grate", "market_planter", "market_bookshelf", "market_storage",
-  "market_gold_trim"
-];
-for (const name of animated) {
-  const png = readFileSync(join(
-    resources, "assets", "townmarket910", "textures", "block", `${name}.png`
-  ));
-  if (png.toString("ascii", 1, 4) !== "PNG") {
-    fail(`Not a PNG: ${name}`);
-    continue;
-  }
-  const width = png.readUInt32BE(16);
-  const height = png.readUInt32BE(20);
-  if (width !== 32 || height !== 256) {
-    fail(`Expected 32x256 animated texture, got ${width}x${height}: ${name}`);
-  }
-  const meta = JSON.parse(readFileSync(join(
-    resources, "assets", "townmarket910", "textures", "block", `${name}.png.mcmeta`
-  ), "utf8"));
-  if (!meta.animation) {
-    fail(`Missing animation metadata: ${name}`);
-  }
-}
-
-const town = readFileSync(join(javaRoot, "MarketOutpostBuilder.java"), "utf8");
+const town = readFileSync(join(javaRoot, "TownMarketTownBuilder.java"), "utf8");
 const loader = readFileSync(join(javaRoot, "TownNpcLoader.java"), "utf8");
 const main = readFileSync(join(javaRoot, "TownMarketMod.java"), "utf8");
 const commands = readFileSync(join(javaRoot, "VillageMarketCommands.java"), "utf8");
 const policy = readFileSync(join(javaRoot, "MarketPolicy.java"), "utf8");
 
-if (!town.includes("new int[]{-44, -32, -20, -8, 8, 32, 44}")) {
-  fail("Expected 22 authored residences");
+if (!town.includes("new int[]{-44, -30, -16, 16, 30, 44}")) {
+  fail("Expected 24 authored residences");
 }
-if ((town.match(/"市场守卫"/g) ?? []).length < 20) {
-  fail("Central market guard roles were not expanded");
+if (!town.includes('"城墙巡逻"')) {
+  fail("Wall patrol guard role is missing");
 }
-const guardRolesStart = town.indexOf("static List<String> guardRoles()");
-const guardPositionsStart = town.indexOf("static List<BlockPos> guardPositions", guardRolesStart);
-const guardRoles = town.slice(guardRolesStart, guardPositionsStart);
-const specialRoleStart = guardRoles.indexOf("roles.addAll(List.of(");
-const specialRoleEnd = guardRoles.indexOf("));", specialRoleStart);
-const specialRoleCount = (guardRoles.slice(specialRoleStart, specialRoleEnd)
-  .match(/"[^"]+"/g) ?? []).length;
-const specialPositionStart = town.indexOf("positions.addAll(List.of(", guardPositionsStart);
-const specialPositionEnd = town.indexOf("));", specialPositionStart);
-const specialPositionCount = (town.slice(specialPositionStart, specialPositionEnd)
-  .match(/floor\.offset\(/g) ?? []).length;
-if (40 + specialRoleCount !== 40 + specialPositionCount) {
-  fail(`Guard role/position mismatch: ${40 + specialRoleCount} roles, ${40 + specialPositionCount} positions`);
+if (!town.includes("for (int guard = 0; guard < 6; guard++)")) {
+  fail("Wall guard role allocation is missing");
 }
 if (!loader.includes("int budget = 5")) {
   fail("NPC batch budget must remain hard-capped at five");
@@ -149,4 +110,4 @@ if (failures.length > 0) {
   console.error(failures.join("\n"));
   process.exit(1);
 }
-console.log(`Release audit passed: ${blocks.length} town blocks, ${animated.length} animated 32px textures`);
+console.log(`Release audit passed: ${blocks.length} functional/vanilla-backed blocks, no animated town materials`);

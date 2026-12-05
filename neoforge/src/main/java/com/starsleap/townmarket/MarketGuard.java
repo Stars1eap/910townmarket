@@ -22,6 +22,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.Level;
 
 public final class MarketGuard extends PathfinderMob implements RangedAttackMob {
@@ -293,19 +294,19 @@ public final class MarketGuard extends PathfinderMob implements RangedAttackMob 
         for (int offset = 1; offset <= 4; offset++) {
             for (int y = -5; y <= -2; y++) {
                 if (guard.level().getBlockState(guard.blockPosition().offset(offset, y, 0))
-                        .is(ModBlocks.MARKET_WALL.get())) {
+                        .is(Blocks.DEEPSLATE_BRICKS)) {
                     xBricks++;
                 }
                 if (guard.level().getBlockState(guard.blockPosition().offset(-offset, y, 0))
-                        .is(ModBlocks.MARKET_WALL.get())) {
+                        .is(Blocks.DEEPSLATE_BRICKS)) {
                     xBricks++;
                 }
                 if (guard.level().getBlockState(guard.blockPosition().offset(0, y, offset))
-                        .is(ModBlocks.MARKET_WALL.get())) {
+                        .is(Blocks.DEEPSLATE_BRICKS)) {
                     zBricks++;
                 }
                 if (guard.level().getBlockState(guard.blockPosition().offset(0, y, -offset))
-                        .is(ModBlocks.MARKET_WALL.get())) {
+                        .is(Blocks.DEEPSLATE_BRICKS)) {
                     zBricks++;
                 }
             }

@@ -38,7 +38,6 @@ public final class MarketBanners {
                     ModBlocks.MARKET_BANNER.get().defaultBlockState()
                             .setValue(BannerBlock.ROTATION, state.getValue(BannerBlock.ROTATION))
             );
-            state = level.getBlockState(pos);
         }
         if (!(level.getBlockEntity(pos) instanceof BannerBlockEntity banner)) {
             return;
