@@ -17,11 +17,13 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
 public final class TeamStore {
     public static final String DEFAULT_TEAM_ID = "default";
+    public static final int MAX_TEAM_MEMBERS = 6;
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     public long revision = 1L;
@@ -31,10 +33,14 @@ public final class TeamStore {
     public Map<String, String> pendingInvites = new HashMap<>();
     public Set<String> globalUnlockedChannels = new LinkedHashSet<>();
     public Set<String> authorizedPlayers = new LinkedHashSet<>();
+    public Map<String, String> authorizedTeams = new HashMap<>();
     public Set<String> guideDeliveredPlayers = new LinkedHashSet<>();
     public Map<String, Double> vendorContributions = new LinkedHashMap<>();
+    public Map<String, Long> guardGiftDays = new LinkedHashMap<>();
     public Set<String> vendorRewardedPlayers = new LinkedHashSet<>();
     public Set<String> marketStalls = new LinkedHashSet<>();
+    public Set<String> marketVillages = new LinkedHashSet<>();
+    public Set<String> occupiedVillageCells = new LinkedHashSet<>();
 
     public static TeamStore load(Path file) {
         return load(file, null);
@@ -120,17 +126,29 @@ public final class TeamStore {
 
     public boolean isAuthorized(UUID playerId) {
         ensureLoaded();
-        return authorizedPlayers.contains(playerId.toString());
+        String key = playerId.toString();
+        String teamId = playerTeams.get(key);
+        if (teamId == null) {
+            MarketState recovered = teamFor(playerId);
+            teamId = recovered == null ? DEFAULT_TEAM_ID : recovered.id;
+        }
+        return authorizedPlayers.contains(key)
+                && Objects.equals(authorizedTeams.get(key), teamId);
     }
 
     public void authorize(UUID playerId) {
         ensureLoaded();
-        authorizedPlayers.add(playerId.toString());
+        String key = playerId.toString();
+        MarketState team = teamFor(playerId);
+        authorizedPlayers.add(key);
+        authorizedTeams.put(key, team == null ? DEFAULT_TEAM_ID : team.id);
     }
 
     public void revokeAuthorization(UUID playerId) {
         ensureLoaded();
-        authorizedPlayers.remove(playerId.toString());
+        String key = playerId.toString();
+        authorizedPlayers.remove(key);
+        authorizedTeams.remove(key);
     }
 
     public MarketState defaultTeam() {
@@ -190,6 +208,8 @@ public final class TeamStore {
     }
 
     public MarketState createTeam(UUID founderId, String name) {
+        String playerId = founderId.toString();
+        TransferState transfer = captureTransferState(playerId);
         leaveCurrentTeam(founderId);
         String teamId = UUID.randomUUID().toString();
         MarketState team = new MarketState();
@@ -199,17 +219,27 @@ public final class TeamStore {
         team.createdAt = System.currentTimeMillis();
         team.memberRoles.put(founderId.toString(), MarketState.FOUNDER);
         teams.put(teamId, team);
-        playerTeams.put(founderId.toString(), teamId);
+        playerTeams.put(playerId, teamId);
         pendingInvites.remove(founderId.toString());
         applyGlobalChannels(team);
+        restoreTransferState(playerId, team, transfer);
         return team;
     }
 
-    public void joinTeam(UUID playerId, MarketState team) {
+    public boolean joinTeam(UUID playerId, MarketState team) {
+        ensureLoaded();
+        String key = playerId.toString();
+        if (!team.isMember(key)
+                && team.memberRoles.size() >= MAX_TEAM_MEMBERS) {
+            return false;
+        }
+        TransferState transfer = captureTransferState(key);
         leaveCurrentTeam(playerId);
-        playerTeams.put(playerId.toString(), team.id);
-        team.memberRoles.put(playerId.toString(), MarketState.MEMBER);
-        pendingInvites.remove(playerId.toString());
+        playerTeams.put(key, team.id);
+        team.memberRoles.put(key, MarketState.MEMBER);
+        pendingInvites.remove(key);
+        restoreTransferState(key, team, transfer);
+        return true;
     }
 
     public void leaveCurrentTeam(UUID playerId) {
@@ -220,6 +250,43 @@ public final class TeamStore {
             old.memberRoles.remove(key);
         }
         playerTeams.remove(key);
+        resetTeamBoundPlayerState(key);
+    }
+
+    public void clearTeamBoundPlayerState(UUID playerId) {
+        ensureLoaded();
+        resetTeamBoundPlayerState(playerId.toString());
+    }
+
+    private void resetTeamBoundPlayerState(String playerId) {
+        authorizedPlayers.remove(playerId);
+        authorizedTeams.remove(playerId);
+        vendorContributions.remove(playerId);
+        for (MarketState team : teams.values()) {
+            team.marketCrafters.remove(playerId);
+        }
+    }
+
+    private TransferState captureTransferState(String playerId) {
+        return new TransferState(
+                authorizedPlayers.contains(playerId),
+                vendorContributions.getOrDefault(playerId, 0.0)
+        );
+    }
+
+    private void restoreTransferState(
+            String playerId,
+            MarketState team,
+            TransferState transfer
+    ) {
+        if (transfer.authorized()) {
+            authorizedPlayers.add(playerId);
+            authorizedTeams.put(playerId, team.id);
+            team.marketCrafters.add(playerId);
+        }
+        if (transfer.contribution() > 0.0) {
+            vendorContributions.put(playerId, transfer.contribution());
+        }
     }
 
     public void assignDefault(UUID playerId) {
@@ -261,6 +328,12 @@ public final class TeamStore {
             authorizedPlayers = new LinkedHashSet<>();
         }
         authorizedPlayers.removeIf(value -> value == null || value.isBlank());
+        if (authorizedTeams == null) {
+            authorizedTeams = new HashMap<>();
+        }
+        authorizedTeams.entrySet().removeIf(
+                entry -> entry.getKey() == null || entry.getValue() == null
+        );
         if (guideDeliveredPlayers == null) {
             guideDeliveredPlayers = new LinkedHashSet<>();
         }
@@ -280,6 +353,14 @@ public final class TeamStore {
             marketStalls = new LinkedHashSet<>();
         }
         marketStalls.removeIf(value -> value == null || value.isBlank());
+        if (marketVillages == null) {
+            marketVillages = new LinkedHashSet<>();
+        }
+        if (occupiedVillageCells == null) {
+            occupiedVillageCells = new LinkedHashSet<>();
+        }
+        marketVillages.removeIf(value -> value == null || value.isBlank());
+        occupiedVillageCells.removeIf(value -> value == null || value.isBlank());
         authorizedPlayers.removeIf(value -> value == null || value.isBlank());
         MarketState defaults = teams.get(DEFAULT_TEAM_ID);
         if (defaults == null) {
@@ -318,6 +399,12 @@ public final class TeamStore {
             applyGlobalChannels(team);
         }
         rebuildPlayerTeamIndex();
+        for (String playerId : authorizedPlayers) {
+            authorizedTeams.putIfAbsent(
+                    playerId,
+                    playerTeams.getOrDefault(playerId, DEFAULT_TEAM_ID)
+            );
+        }
     }
 
     private void rebuildPlayerTeamIndex() {
@@ -364,6 +451,9 @@ public final class TeamStore {
             playerTeams.put(playerId, found.id);
         }
         return found;
+    }
+
+    private record TransferState(boolean authorized, double contribution) {
     }
 
     public void applyGlobalChannels(MarketState team) {

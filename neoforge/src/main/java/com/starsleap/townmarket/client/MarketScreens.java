@@ -94,10 +94,20 @@ public final class MarketScreens {
         if (value.startsWith("910菜市场 · 欢迎")) {
             return new TeamSetupScreen(menu, inventory, title);
         }
+        if (value.startsWith("910管理员 · 团队余额输入")) {
+            return new AdminAmountScreen(menu, inventory, title);
+        }
         if (value.startsWith("910菜市场使用指南")) {
             return new GuideScreen(menu, inventory, title);
         }
-        if (value.startsWith("910菜市场 · 黑市估价")) {
+        if (value.startsWith("townmarket910:dialogue_guard")
+                || value.startsWith("townmarket910:dialogue_vendor")
+                || value.startsWith("townmarket910:dialogue_resident")) {
+            return new GuardDialogueScreen(menu, inventory, title);
+        }
+        if (value.startsWith("townmarket910:vendor_shop")
+                || value.startsWith("townmarket910:vendor_contribute")
+                || value.startsWith("townmarket910:vendor_salvage")) {
             return new VendorScreen(menu, inventory, title);
         }
         if (value.startsWith("910菜市场 · 阶段任务")

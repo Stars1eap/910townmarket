@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>910 Market Texture Generator</title>
+  <style>
+    body { margin: 20px; background: #1b2524; color: #f5edde; font: 14px Consolas, monospace; }
+    .row { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; }
+    .asset { padding: 12px; background: #2a3735; border: 1px solid #4e7770; }
+    canvas.preview { image-rendering: pixelated; display: block; margin-top: 10px; }
+    #vendor { width: 64px; height: 64px; }
+    #vendorPreview { width: 384px; height: 384px; }
+    #banner { width: 64px; height: 64px; }
+    #bannerPreview { width: 384px; height: 384px; }
+  </style>
+</head>
+<body>
+  <h1>910 Market Assets</h1>
+  <div class="row">
+    <div class="asset">
+      <div>NPC skin · 64×64</div>
+      <canvas id="vendor" width="64" height="64"></canvas>
+      <canvas id="vendorPreview" class="preview" width="384" height="384"></canvas>
+    </div>
+    <div class="asset">
+      <div>910 banner · 64×64</div>
+      <canvas id="banner" width="64" height="64"></canvas>
+      <canvas id="bannerPreview" class="preview" width="384" height="384"></canvas>
+    </div>
+  </div>
+  <pre id="asset-data" hidden></pre>
+  <script>
+    const GLYPHS = {
+      "0": ["111", "101", "101", "101", "111"],
+      "1": ["010", "110", "010", "010", "111"],
+      "9": ["111", "101", "111", "001", "111"]
+    };
+
+    function drawPixelText(ctx, text, x, y, scale, color) {
+      ctx.fillStyle = color;
+      let cursor = x;
+      for (const char of text) {
+        const glyph = GLYPHS[char];
+        for (let row = 0; row < glyph.length; row++) {
+          for (let col = 0; col < glyph[row].length; col++) {
+            if (glyph[row][col] === "1") {
+              ctx.fillRect(cursor + col * scale, y + row * scale, scale, scale);
+            }
+          }
+        }
+        cursor += 4 * scale;
+      }
+    }
+
+    function scaledPreview(source, target) {
+      const ctx = target.getContext("2d");
+      ctx.imageSmoothingEnabled = false;
+      ctx.clearRect(0, 0, target.width, target.height);
+      ctx.drawImage(source, 0, 0, target.width, target.height);
+    }
+
+    window.ASSET_READY = (async () => {
+      const template = new Image();
+      template.src = "villager-template/assets/minecraft/textures/entity/villager/villager.png";
+      await template.decode();
+
+      const vendor = document.querySelector("#vendor");
+      const ctx = vendor.getContext("2d");
+      ctx.imageSmoothingEnabled = false;
+      ctx.clearRect(0, 0, 64, 64);
+      ctx.drawImage(template, 0, 0);
+
+      // Tint only the existing villager surfaces so the model silhouette stays valid.
+      ctx.save();
+      ctx.globalCompositeOperation = "source-atop";
+      ctx.fillStyle = "#173f3b";
+      ctx.fillRect(16, 20, 28, 22);
+      ctx.fillRect(44, 22, 20, 22);
+      ctx.fillStyle = "#102d2b";
+      ctx.fillRect(0, 22, 16, 22);
+      ctx.fillStyle = "#214f49";
+      ctx.fillRect(22, 26, 8, 12);
+      ctx.fillRect(30, 26, 12, 12);
+
+      // Dark teal market cap with gold trim.
+      ctx.fillStyle = "#123b38";
+      ctx.fillRect(32, 0, 32, 18);
+      ctx.fillStyle = "#d7a94a";
+      ctx.fillRect(32, 16, 32, 2);
+
+      // Uniform trim and chest emblem.
+      ctx.fillStyle = "#d7a94a";
+      ctx.fillRect(16, 36, 28, 2);
+      ctx.fillRect(22, 33, 8, 1);
+      ctx.fillStyle = "#f0d181";
+      ctx.fillRect(24, 29, 4, 4);
+      ctx.fillStyle = "#173f3b";
+      ctx.fillRect(25, 30, 2, 2);
+
+      // Back-facing cloak panel, with a compact 910 mark that remains legible
+      // on the villager body's 6-pixel-wide rear UV face.
+      ctx.fillStyle = "#080e0f";
+      ctx.fillRect(36, 26, 6, 12);
+      ctx.fillStyle = "#b68a35";
+      ctx.fillRect(36, 26, 6, 1);
+      ctx.fillRect(36, 37, 6, 1);
+      ctx.fillRect(37, 30, 1, 1);
+      ctx.fillRect(38, 31, 1, 1);
+      ctx.fillRect(37, 32, 1, 1);
+      ctx.fillRect(39, 30, 1, 3);
+      ctx.fillRect(40, 30, 2, 1);
+      ctx.fillRect(40, 31, 2, 1);
+      ctx.fillRect(40, 32, 2, 1);
+
+      // A small monocle gives the broker a recognizable silhouette.
+      ctx.fillStyle = "#e7c15d";
+      ctx.fillRect(12, 10, 4, 1);
+      ctx.fillRect(12, 11, 1, 3);
+      ctx.fillRect(15, 11, 1, 3);
+      ctx.fillRect(13, 14, 2, 1);
+      ctx.restore();
+
+      // 910 on the front face of the hat overlay.
+      drawPixelText(ctx, "910", 40, 10, 1, "#f5e6a8");
+      // Gold buckle under the number.
+      ctx.fillStyle = "#f0c55d";
+      ctx.fillRect(40, 16, 8, 1);
+
+      const cloth = document.createElement("canvas");
+      cloth.width = 32;
+      cloth.height = 64;
+      const bctx = cloth.getContext("2d");
+      bctx.clearRect(0, 0, 32, 64);
+      bctx.fillStyle = "#f3e4bd";
+      bctx.fillRect(2, 0, 28, 62);
+      bctx.fillStyle = "#176b63";
+      bctx.fillRect(4, 3, 24, 56);
+      bctx.fillStyle = "#a63831";
+      bctx.fillRect(6, 5, 20, 50);
+
+      // Swallow-tail cut makes the flag read as cloth rather than a sign.
+      bctx.clearRect(9, 53, 5, 9);
+      bctx.clearRect(18, 53, 5, 9);
+      bctx.fillStyle = "#f0c55d";
+      bctx.fillRect(6, 5, 20, 2);
+      bctx.fillRect(6, 15, 20, 2);
+      bctx.fillRect(6, 25, 20, 2);
+      drawPixelText(bctx, "910", 5, 32, 2, "#fff3cf");
+
+      // Small pixel highlights for a woven texture.
+      bctx.fillStyle = "rgba(255,255,255,0.12)";
+      for (let y = 8; y < 50; y += 6) {
+        bctx.fillRect(7, y, 18, 1);
+      }
+
+      const banner = document.querySelector("#banner");
+      const bannerContext = banner.getContext("2d");
+      bannerContext.clearRect(0, 0, 64, 64);
+      bannerContext.imageSmoothingEnabled = false;
+      bannerContext.drawImage(cloth, 16, 0);
+
+      scaledPreview(vendor, document.querySelector("#vendorPreview"));
+      scaledPreview(banner, document.querySelector("#bannerPreview"));
+      document.querySelector("#asset-data").textContent =
+        vendor.toDataURL("image/png") + "\n" + banner.toDataURL("image/png");
+      return true;
+    })();
+  </script>
+</body>
+</html>

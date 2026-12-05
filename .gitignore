@@ -49,6 +49,17 @@ removed-command-stack-*/
 deployment-backups/
 dist/
 
+# temporary vanilla resource extraction used during texture work
+
+/assets/
+/data/
+
+# local-only notes and deployment helpers
+
+/910-lifechain-implementation-prompt.md
+/tools/deploy-after-minecraft-exit.ps1
+/tools/deploy-latest-test.ps1
+
 # unrelated template remnants kept outside the public project
 
 fabric/

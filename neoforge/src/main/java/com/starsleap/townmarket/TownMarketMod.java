@@ -93,8 +93,12 @@ public final class TownMarketMod {
 
     public TownMarketMod(IEventBus modBus) {
         ModBlocks.register(modBus);
+        ModBlockEntities.register(modBus);
+        ModEntities.register(modBus);
+        ModStructures.register(modBus);
         ModItems.register(modBus);
         ModMenus.register(modBus);
+        ModNetwork.register(modBus);
         marketFile = FMLPaths.CONFIGDIR.get().resolve("townmarket910").resolve("market.json");
         configDirectory = FMLPaths.CONFIGDIR.get().resolve("910");
         legacyTeamFile = configDirectory.resolve("data").resolve("teams.json");
@@ -1168,13 +1172,13 @@ public final class TownMarketMod {
     private static int tickCounter;
 
     private static void onServerTick(ServerTickEvent.Post event) {
+        MarketOutpostDecorations.tick(event.getServer());
         tickCounter++;
         if (tickCounter < 100) {
             return;
         }
         tickCounter = 0;
         MinecraftServer server = event.getServer();
-        VillageMarketStall.tick(server);
         long day = server.overworld().getGameTime() / 24000L;
         for (MarketState team : store.teams.values()) {
             if (day != team.currentDay) {
@@ -2216,7 +2220,8 @@ public final class TownMarketMod {
     }
 
     static boolean isVendorDonatable(String itemId) {
-        return isTradableId(itemId) && !itemId.toLowerCase(Locale.ROOT).contains("creative_");
+        return MarketPolicy.isVendorContributionItem(itemId)
+                && !itemId.toLowerCase(Locale.ROOT).contains("creative_");
     }
 
     static double vendorProgress(ServerPlayer player) {
@@ -2594,6 +2599,9 @@ public final class TownMarketMod {
         if (!isTradableId(itemId)) {
             return false;
         }
+        if (MarketPolicy.isUnrefinedMineral(itemId)) {
+            return false;
+        }
         EconomyConfig config = economyConfig();
         String freeChannel = config.freeBuyChannel(itemId);
         if ("ae2:creative_energy_cell".equals(itemId)) {
@@ -2625,7 +2633,7 @@ public final class TownMarketMod {
     }
 
     static boolean canSellItem(ServerPlayer player, String itemId) {
-        if (!isTradableId(itemId) || itemId.contains("creative_")) {
+        if (!MarketPolicy.isSellable(itemId) || itemId.contains("creative_")) {
             return false;
         }
         String category = categoryOf(itemId);

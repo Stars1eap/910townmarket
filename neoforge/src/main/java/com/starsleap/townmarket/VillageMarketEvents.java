@@ -13,6 +13,39 @@ public final class VillageMarketEvents {
     @SubscribeEvent
     public static void onEntityInteract(PlayerInteractEvent.EntityInteract event) {
         Entity target = event.getTarget();
+        if (target.entityTags().contains(ResidentDialogueMenu.RESIDENT_TAG)) {
+            if (event.getLevel().isClientSide()) {
+                return;
+            }
+            event.setCanceled(true);
+            event.setCancellationResult(InteractionResult.SUCCESS_SERVER);
+            if (event.getEntity() instanceof ServerPlayer player
+                    && !(player.containerMenu instanceof ResidentDialogueMenu)) {
+                String name = target.getCustomName() == null
+                        ? "910城镇居民"
+                        : target.getCustomName().getString();
+                TownMarketMod.runNextTick(
+                        player,
+                        () -> ResidentDialogueMenu.open(player, name)
+                );
+            }
+            return;
+        }
+        if (target.entityTags().contains(MarketGuard.GUARD_TAG)) {
+            if (event.getLevel().isClientSide()) {
+                return;
+            }
+            event.setCanceled(true);
+            event.setCancellationResult(InteractionResult.SUCCESS_SERVER);
+            if (event.getEntity() instanceof ServerPlayer player
+                    && !(player.containerMenu instanceof GuardDialogueMenu)) {
+                TownMarketMod.runNextTick(
+                        player,
+                        () -> GuardDialogueMenu.open(player)
+                );
+            }
+            return;
+        }
         if (!target.entityTags().contains(VillageMarketStall.VENDOR_TAG)) {
             return;
         }
@@ -24,6 +57,12 @@ public final class VillageMarketEvents {
         if (!(event.getEntity() instanceof ServerPlayer player)
                 || player.containerMenu instanceof VendorMenu) {
             return;
+        }
+        if (player.level() instanceof net.minecraft.server.level.ServerLevel level) {
+            VillageMarketStall.rememberPlacement(
+                    level,
+                    target.blockPosition().below().offset(0, 0, -2)
+            );
         }
         TownMarketMod.runNextTick(
                 player,

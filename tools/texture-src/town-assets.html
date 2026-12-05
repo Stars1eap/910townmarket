@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>910 Town Block Textures</title>
+  <style>
+    body { background:#111817; color:#f2e9d4; font:14px Consolas, monospace; }
+    canvas { width:256px; height:256px; image-rendering:pixelated; margin:12px; }
+  </style>
+</head>
+<body>
+  <canvas id="tile" width="16" height="16"></canvas>
+  <canvas id="beam" width="16" height="16"></canvas>
+  <canvas id="lamp" width="16" height="16"></canvas>
+  <pre id="asset-data" hidden></pre>
+  <script>
+    const outputs = {};
+
+    function rng(seed) {
+      let value = seed >>> 0;
+      return () => {
+        value = Math.imul(value ^ (value >>> 15), 1 | value);
+        value ^= value + Math.imul(value ^ (value >>> 7), 61 | value);
+        return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function texture(id, draw) {
+      const canvas = document.getElementById(id);
+      const ctx = canvas.getContext("2d");
+      ctx.imageSmoothingEnabled = false;
+      draw(ctx, rng(id.length * 910 + id.charCodeAt(0)));
+      outputs[id] = canvas.toDataURL("image/png");
+    }
+
+    texture("tile", (ctx, random) => {
+      ctx.fillStyle = "#25282d";
+      ctx.fillRect(0, 0, 16, 16);
+      for (let y = 0; y < 16; y++) {
+        for (let x = 0; x < 16; x++) {
+          const n = random();
+          ctx.fillStyle = n > 0.72 ? "#343941" : n < 0.2 ? "#1d2024" : "#2b3036";
+          ctx.fillRect(x, y, 1, 1);
+        }
+      }
+      ctx.fillStyle = "#4b4330";
+      ctx.fillRect(0, 0, 16, 1);
+      ctx.fillRect(0, 15, 16, 1);
+      ctx.fillRect(0, 0, 1, 16);
+      ctx.fillRect(15, 0, 1, 16);
+      ctx.fillStyle = "#b9913f";
+      ctx.fillRect(2, 2, 12, 1);
+      ctx.fillRect(2, 13, 12, 1);
+      ctx.fillStyle = "#d9bb68";
+      ctx.fillRect(2, 2, 5, 1);
+      ctx.fillRect(2, 2, 1, 5);
+      ctx.fillStyle = "#6d5728";
+      ctx.fillRect(9, 13, 5, 1);
+      ctx.fillRect(13, 9, 1, 5);
+      ctx.fillStyle = "#1a1c1f";
+      ctx.fillRect(7, 7, 2, 2);
+    });
+
+    texture("beam", (ctx, random) => {
+      for (let y = 0; y < 16; y++) {
+        for (let x = 0; x < 16; x++) {
+          const n = random();
+          ctx.fillStyle = x < 2 || x > 13
+            ? (n > 0.5 ? "#172834" : "#1c3343")
+            : (n > 0.7 ? "#294e69" : n < 0.25 ? "#153347" : "#1e4058");
+          ctx.fillRect(x, y, 1, 1);
+        }
+      }
+      ctx.fillStyle = "#b88e3d";
+      ctx.fillRect(2, 0, 1, 16);
+      ctx.fillRect(13, 0, 1, 16);
+      ctx.fillStyle = "#e4c56e";
+      ctx.fillRect(2, 0, 1, 4);
+      ctx.fillRect(13, 11, 1, 5);
+      ctx.fillStyle = "#704f22";
+      ctx.fillRect(0, 0, 2, 16);
+      ctx.fillRect(14, 0, 2, 16);
+      ctx.fillStyle = "#10222e";
+      ctx.fillRect(7, 0, 2, 16);
+      ctx.fillStyle = "#d7b35d";
+      ctx.fillRect(5, 7, 6, 1);
+    });
+
+    texture("lamp", (ctx, random) => {
+      ctx.fillStyle = "#0d1417";
+      ctx.fillRect(0, 0, 16, 16);
+      ctx.fillStyle = "#28343a";
+      ctx.fillRect(1, 1, 14, 14);
+      ctx.fillStyle = "#a97e2f";
+      ctx.fillRect(2, 2, 12, 12);
+      ctx.fillStyle = "#f7e6a2";
+      ctx.fillRect(4, 4, 8, 8);
+      ctx.fillStyle = "#fffbe3";
+      ctx.fillRect(6, 5, 4, 6);
+      ctx.fillStyle = "#ffe57d";
+      ctx.fillRect(5, 6, 1, 4);
+      ctx.fillRect(10, 5, 1, 4);
+      ctx.fillStyle = "#37515c";
+      ctx.fillRect(2, 2, 12, 1);
+      ctx.fillRect(2, 13, 12, 1);
+      ctx.fillRect(2, 2, 1, 12);
+      ctx.fillRect(13, 2, 1, 12);
+      for (let i = 0; i < 8; i++) {
+        ctx.fillStyle = random() > 0.5 ? "#fff9cf" : "#ead06b";
+        ctx.fillRect(5 + Math.floor(random() * 6), 5 + Math.floor(random() * 6), 1, 1);
+      }
+    });
+
+    document.querySelector("#asset-data").textContent = JSON.stringify(outputs);
+  </script>
+</body>
+</html>

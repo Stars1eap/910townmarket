@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>910 Banner Pattern</title>
+  <style>
+    body { margin: 20px; background: #16201e; color: #f4ead2; font: 14px Consolas, monospace; }
+    canvas { image-rendering: pixelated; background: #fff; border: 1px solid #c9a650; }
+    #mask { width: 64px; height: 64px; }
+    #preview { width: 384px; height: 384px; }
+  </style>
+</head>
+<body>
+  <h1>910 Banner Pattern Mask</h1>
+  <canvas id="mask" width="64" height="64"></canvas>
+  <canvas id="preview" width="384" height="384"></canvas>
+  <pre id="asset-data" hidden></pre>
+  <script>
+    const GLYPHS = {
+      "0": ["111", "101", "101", "101", "111"],
+      "1": ["010", "110", "010", "010", "111"],
+      "9": ["111", "101", "111", "001", "111"]
+    };
+    const mask = document.querySelector("#mask");
+    const ctx = mask.getContext("2d");
+    ctx.clearRect(0, 0, 64, 64);
+    ctx.fillStyle = "#ffffff";
+    let index = 0;
+    for (const char of "910") {
+      const glyph = GLYPHS[char];
+      for (let row = 0; row < glyph.length; row++) {
+        for (let col = 0; col < glyph[row].length; col++) {
+          if (glyph[row][col] === "1") {
+            ctx.fillRect(27 + col * 3, 4 + index * 14 + row * 3, 3, 3);
+          }
+        }
+      }
+      index++;
+    }
+    const preview = document.querySelector("#preview");
+    const pctx = preview.getContext("2d");
+    pctx.imageSmoothingEnabled = false;
+    pctx.fillStyle = "#8d2929";
+    pctx.fillRect(0, 0, 384, 384);
+    pctx.drawImage(mask, 0, 0, 384, 384);
+    document.querySelector("#asset-data").textContent = mask.toDataURL("image/png");
+  </script>
+</body>
+</html>

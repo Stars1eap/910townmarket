@@ -8,11 +8,28 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 
 @EventBusSubscriber(modid = TownMarketMod.MOD_ID, value = Dist.CLIENT)
 public final class MarketScreenEvents {
     private MarketScreenEvents() {
+    }
+
+    @SubscribeEvent
+    public static void onMousePressed(ScreenEvent.MouseButtonPressed.Pre event) {
+        if (UiCursor.isMarketScreen(event.getScreen())) {
+            UiCursor.remember(
+                    event.getScreen(),
+                    event.getMouseX(),
+                    event.getMouseY()
+            );
+        }
+    }
+
+    @SubscribeEvent
+    public static void onClientTick(ClientTickEvent.Post event) {
+        UiCursor.restoreAfterScreenChange();
     }
 
     @SubscribeEvent

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "DDD",
+    "DCD",
+    "DDD"
+  ],
+  "key": {
+    "D": "minecraft:dark_oak_planks",
+    "C": "minecraft:chest"
+  },
+  "result": {
+    "id": "townmarket910:market_stock_chest",
+    "count": 1
+  }
+}

@@ -65,7 +65,7 @@ public final class GuideScreen extends AbstractContainerScreen<TownMarketMenu> {
                 ? ""
                 : chapterCard.getHoverName().getString();
         text(graphics, font, "910菜市场手册", 12, 11, 0xFFFFFFFF);
-        text(graphics, font, trim(font, chapter, 240), 100, 11, 0xFFE7F7F3);
+        text(graphics, font, trim(font, chapter, 215), 100, 11, 0xFFE7F7F3);
         String page = pageText();
         text(graphics, font, page, 330, 11, 0xFFD8F1EC);
         drawActionButton(graphics, font, 53, VIRTUAL_WIDTH - 66, 5, 58, 20,
@@ -251,7 +251,11 @@ public final class GuideScreen extends AbstractContainerScreen<TownMarketMenu> {
         graphics.item(stack, x + 4, y + (height - 16) / 2);
         String label = stack.getHoverName().getString();
         if (index == 49) {
-            label = label.contains("返回") ? "返回" : "管理员";
+            if (label.contains("玩家指南")) {
+                label = "玩家指南";
+            } else if (label.contains("管理员")) {
+                label = "管理员";
+            }
         } else if (index == 51) {
             label = "任务";
         }
@@ -260,27 +264,27 @@ public final class GuideScreen extends AbstractContainerScreen<TownMarketMenu> {
     }
 
     private float uiScale() {
-        float widthScale = Math.max(0.1F, (width - 12.0F) / VIRTUAL_WIDTH);
-        float heightScale = Math.max(0.1F, (height - 12.0F) / VIRTUAL_HEIGHT);
-        return Math.min(1.35F, Math.min(widthScale, heightScale));
+        return viewport().scale();
     }
 
     private float originX(float scale) {
-        return (width - VIRTUAL_WIDTH * scale) / 2.0F;
+        return viewport().originX();
     }
 
     private float originY(float scale) {
-        return (height - VIRTUAL_HEIGHT * scale) / 2.0F;
+        return viewport().originY();
     }
 
     private double inverseX(double mouseX) {
-        float scale = uiScale();
-        return (mouseX - originX(scale)) / scale;
+        return viewport().toVirtualX(mouseX);
     }
 
     private double inverseY(double mouseY) {
-        float scale = uiScale();
-        return (mouseY - originY(scale)) / scale;
+        return viewport().toVirtualY(mouseY);
+    }
+
+    private UiViewport viewport() {
+        return UiViewport.fit(width, height, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
     }
 
     private static List<Component> lore(ItemStack stack) {

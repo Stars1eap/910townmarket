@@ -3,7 +3,6 @@ package com.starsleap.townmarket.client;
 import com.starsleap.townmarket.TownMarketMenu;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.CharacterEvent;
@@ -23,14 +22,16 @@ public final class TeamSetupScreen extends AbstractContainerScreen<TownMarketMen
                 menu,
                 inventory,
                 title,
-                fitWidth(BASE_WIDTH, 16),
-                fitHeight(BASE_HEIGHT, 16)
+                BASE_WIDTH,
+                BASE_HEIGHT
         );
     }
 
     @Override
     protected void init() {
         super.init();
+        leftPos = 0;
+        topPos = 0;
         teamName = new EditBox(
                 minecraft.font,
                 formX(),
@@ -43,6 +44,7 @@ public final class TeamSetupScreen extends AbstractContainerScreen<TownMarketMen
         teamName.setMaxLength(16);
         teamName.setBordered(false);
         teamName.setTextColor(0xFF2E3F39);
+        teamName.setTextShadow(false);
         teamName.setCanLoseFocus(false);
         addRenderableWidget(teamName);
         teamName.setFocused(true);
@@ -54,13 +56,21 @@ public final class TeamSetupScreen extends AbstractContainerScreen<TownMarketMen
 
     @Override
     public void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        UiViewport viewport = viewport();
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(viewport.originX(), viewport.originY());
+        graphics.pose().scale(viewport.scale(), viewport.scale());
+        int virtualMouseX = (int) viewport.toVirtualX(mouseX);
+        int virtualMouseY = (int) viewport.toVirtualY(mouseY);
         int x = leftPos;
         int y = topPos;
         graphics.fill(x, y, x + imageWidth, y + imageHeight, 0xFFF5EDDE);
         graphics.fill(x, y, x + imageWidth, y + 30, 0xFF176B63);
         graphics.fill(x + 10, y + 40, x + imageWidth - 10, y + 72, 0xFFFFFCF5);
-        graphics.fill(formX() - 4, fieldY() - 4,
-                formX() + fieldWidth() + 4, fieldY() + 22, 0xFFE5DAC5);
+        graphics.fill(formX() - 5, fieldY() - 5,
+                formX() + fieldWidth() + 5, fieldY() + 23, 0xFFB8A98E);
+        graphics.fill(formX() - 3, fieldY() - 3,
+                formX() + fieldWidth() + 3, fieldY() + 21, 0xFFFFFCF7);
 
         Font font = minecraft.font;
         text(graphics, font, "欢迎使用 910 菜市场", x + 12, y + 7, 0xFFFFFFFF);
@@ -71,14 +81,15 @@ public final class TeamSetupScreen extends AbstractContainerScreen<TownMarketMen
                 trim(font, "创建后你将自动成为创始人。", imageWidth - 28),
                 x + 14, y + 59, 0xFF8A7C68);
         text(graphics, font, "团队名称", formX(), fieldY() - 12, 0xFF7A6B53);
-        teamName.extractRenderState(graphics, mouseX, mouseY, partialTick);
-        drawCreateButton(graphics, font, mouseX, mouseY);
+        teamName.extractRenderState(graphics, virtualMouseX, virtualMouseY, partialTick);
+        drawCreateButton(graphics, font, virtualMouseX, virtualMouseY);
         if (createY() + 42 <= y + imageHeight) {
             text(graphics, font, "按 Enter 或点击创建",
                     x + (imageWidth - font.width("按 Enter 或点击创建")) / 2,
                     createY() + 27, 0xFF7D705B);
         }
-        drawCloseButton(graphics, font, mouseX, mouseY);
+        drawCloseButton(graphics, font, virtualMouseX, virtualMouseY);
+        graphics.pose().popMatrix();
     }
 
     private void drawCreateButton(GuiGraphicsExtractor graphics, Font font, int mouseX, int mouseY) {
@@ -105,21 +116,23 @@ public final class TeamSetupScreen extends AbstractContainerScreen<TownMarketMen
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        double mouseX = inverseX(event.x());
+        double mouseY = inverseY(event.y());
         int createX = createX();
         int createY = createY();
-        if (inside(event.x(), event.y(), createX, createY, 66, 18)) {
+        if (inside(mouseX, mouseY, createX, createY, 66, 18)) {
             submit();
             return true;
         }
-        if (inside(event.x(), event.y(), leftPos + imageWidth - 60,
+        if (inside(mouseX, mouseY, leftPos + imageWidth - 60,
                 topPos + 5, 52, 18)) {
             onClose();
             return true;
         }
-        if (inside(event.x(), event.y(), formX() - 4, fieldY() - 4,
+        if (inside(mouseX, mouseY, formX() - 4, fieldY() - 4,
                 fieldWidth() + 8, 26)) {
             teamName.setFocused(true);
-            return teamName.mouseClicked(event, doubleClick);
+            return teamName.mouseClicked(viewport().toVirtual(event), doubleClick);
         }
         return false;
     }
@@ -218,24 +231,16 @@ public final class TeamSetupScreen extends AbstractContainerScreen<TownMarketMen
         return font.plainSubstrByWidth(text, Math.max(8, width));
     }
 
-    private static int fitWidth(int preferred, int margin) {
-        var window = Minecraft.getInstance().getWindow();
-        return ResponsiveLayout.size(
-                window.getGuiScaledWidth() - margin,
-                preferred,
-                440,
-                70
-        );
+    private UiViewport viewport() {
+        return UiViewport.fit(width, height, BASE_WIDTH, BASE_HEIGHT);
     }
 
-    private static int fitHeight(int preferred, int margin) {
-        var window = Minecraft.getInstance().getWindow();
-        return ResponsiveLayout.size(
-                window.getGuiScaledHeight() - margin,
-                preferred,
-                230,
-                54
-        );
+    private double inverseX(double screenX) {
+        return viewport().toVirtualX(screenX);
+    }
+
+    private double inverseY(double screenY) {
+        return viewport().toVirtualY(screenY);
     }
 
     private static boolean inside(double x, double y, int rx, int ry, int rw, int rh) {

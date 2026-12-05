@@ -155,7 +155,8 @@ final class MarketClassifier {
                 "stairs", "slab", "wall", "fence", "door", "roof", "window",
                 "cobble", "terracotta", "concrete", "wool", "grate", "bars",
                 "block", "dirt", "sand", "gravel", "clay", "snow", "ice",
-                "soil", "mud", "thatch", "peat");
+                "soil", "mud", "thatch", "peat", "sapling")
+                || path.equals("mangrove_propagule");
     }
 
     private static boolean isUtilityStation(String path) {

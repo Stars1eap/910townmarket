@@ -27,7 +27,7 @@ import java.util.Optional;
 
 public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> {
     private static final int HEADER = 32;
-    private static final int BASE_WIDTH = 500;
+    private static final int BASE_WIDTH = 520;
     private static final int BASE_HEIGHT = 300;
     private static final String[] CATEGORY_IDS = {
             "all", "building", "materials", "furniture", "fish",
@@ -55,14 +55,15 @@ public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> 
     private int tradeQuantity = 1;
     private int tradeMaxQuantity = 256;
     private int lastLayoutHeight = -1;
+    private long openedAt;
 
     public MarketScreen(TownMarketMenu menu, Inventory inventory, Component title) {
         super(
                 menu,
                 inventory,
                 title,
-                fitWidth(BASE_WIDTH, 12),
-                fitHeight(BASE_HEIGHT, 12)
+                BASE_WIDTH,
+                BASE_HEIGHT
         );
         this.sellMode = title.getString().contains(" · 出售");
         this.focusSearchOnInit = title.getString().contains("|focusSearch");
@@ -71,6 +72,9 @@ public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> 
     @Override
     protected void init() {
         super.init();
+        leftPos = 0;
+        topPos = 0;
+        openedAt = System.currentTimeMillis();
         if (sellMode) {
             return;
         }
@@ -88,6 +92,9 @@ public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> 
         );
         searchBox.setHint(Component.literal("搜索 / 拼音"));
         searchBox.setMaxLength(40);
+        searchBox.setBordered(false);
+        searchBox.setTextColor(0xFF2E3F39);
+        searchBox.setTextShadow(false);
         String existingQuery = titleQuery(title.getString());
         if (!existingQuery.isBlank()) {
             searchBox.setValue(existingQuery);
@@ -113,7 +120,7 @@ public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> 
             searchBox.setY(layoutY() + 8);
             lastLayoutHeight = currentLayoutHeight;
         }
-        if (searchDirty && Util.getMillis() - searchChangedAt >= 450L) {
+        if (searchDirty && Util.getMillis() - searchChangedAt >= 220L) {
             submitSearch();
         }
     }
@@ -124,9 +131,16 @@ public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> 
 
     @Override
     public void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        UiViewport viewport = viewport();
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(viewport.originX(), viewport.originY());
+        graphics.pose().scale(viewport.scale(), viewport.scale());
+        float reveal = UiMotion.fadeIn(openedAt, 220L);
+        graphics.pose().translate(0.0F, (1.0F - reveal) * 6.0F);
         if (sellMode) {
             extractSellContents(graphics, mouseX, mouseY, partialTick);
             extractTradeConfirmation(graphics, mouseX, mouseY);
+            graphics.pose().popMatrix();
             return;
         }
         int x = leftPos;
@@ -140,8 +154,10 @@ public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> 
         int cardWidth = cardWidth();
         int cardHeight = cardHeight();
 
-        graphics.fill(x, y, x + imageWidth, y + layoutHeight, 0xFFF4ECDD);
-        graphics.fill(x, y, x + imageWidth, y + HEADER, 0xFF176B63);
+        graphics.fill(x, y, x + imageWidth, y + layoutHeight,
+                UiMotion.alpha(0xFFF4ECDD, reveal));
+        graphics.fill(x, y, x + imageWidth, y + HEADER,
+                UiMotion.alpha(0xFF176B63, reveal));
         graphics.fill(x, y + HEADER, x + sidebar, y + layoutHeight - 30, 0xFFEDE2CB);
         graphics.fill(rightX - 4, y + HEADER + 4, x + imageWidth - 4,
                 y + layoutHeight - 31, 0xFFFBF8F0);
@@ -151,8 +167,14 @@ public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> 
         int fieldX = x + sidebar + 20;
         int fieldY = y + 8;
         int fieldWidth = Math.max(72, rightX - fieldX - 12);
-        graphics.fill(fieldX - 4, fieldY - 3, fieldX + fieldWidth + 4, fieldY + 19, 0xFFE5DAC5);
-        searchBox.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        graphics.fill(fieldX - 5, fieldY - 4, fieldX + fieldWidth + 5, fieldY + 20, 0xFFB8A98E);
+        graphics.fill(fieldX - 3, fieldY - 2, fieldX + fieldWidth + 3, fieldY + 18, 0xFFFFFCF7);
+        searchBox.extractRenderState(
+                graphics,
+                (int) viewport.toVirtualX(mouseX),
+                (int) viewport.toVirtualY(mouseY),
+                partialTick
+        );
 
         Font font = minecraft.font;
         text(graphics, font, "910菜市场", x + 10, y + 11, 0xFFFFFFFF);
@@ -243,7 +265,10 @@ public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> 
             boolean locked = rawName.startsWith("[锁]") || rawName.startsWith("▶ [锁]");
             String name = rawName.replace("▶", "").replace("[锁]", "").trim();
             graphics.fill(x + 5, tabY - 3, x + sidebar - 6, tabY + tabHeight - 2,
-                    selected ? 0x30518F83 : 0x00000000);
+                    selected
+                            ? UiMotion.blend(0x20518F83, 0x60518F83,
+                            UiMotion.pulse(1800L))
+                            : 0x00000000);
             graphics.item(tab.getItem().getDefaultInstance(), x + 8, tabY);
             text(graphics, font, trim(font, name, sidebar - 36), x + 30, tabY + 4,
                     locked ? 0xFF8D8980 : (selected ? 0xFF155A52 : 0xFF514536));
@@ -311,6 +336,7 @@ public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> 
         drawActionButton(graphics, font, 46, x + 8, buttonY, 52, 20, mouseX, mouseY);
         drawActionButton(graphics, font, 50, x + 66, buttonY, 52, 20, mouseX, mouseY);
         drawActionButton(graphics, font, 51, x + 124, buttonY, 52, 20, mouseX, mouseY);
+        drawActionButton(graphics, font, 30, x + 182, buttonY, 64, 20, mouseX, mouseY);
         drawActionButton(graphics, font, 45, rightX + 2, buttonY,
                 pageButtonWidth - 4, 20, mouseX, mouseY);
         drawActionButton(graphics, font, 47, rightX + pageButtonWidth + 2, buttonY,
@@ -318,6 +344,7 @@ public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> 
         drawActionButton(graphics, font, 53, x + imageWidth - 66, y + 6, 58, 20,
                 mouseX, mouseY);
         extractTradeConfirmation(graphics, mouseX, mouseY);
+        graphics.pose().popMatrix();
     }
 
     private void extractSellContents(
@@ -615,7 +642,7 @@ public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> 
         return "交付：以服务器订单信息为准";
     }
 
-    private static void drawDialogButton(
+    private void drawDialogButton(
             GuiGraphicsExtractor graphics,
             Font font,
             String label,
@@ -767,7 +794,7 @@ public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> 
         int fieldWidth = Math.max(72, rightX - fieldX - 12);
         if (inside(event.x(), event.y(), fieldX - 4, fieldY - 3, fieldWidth + 8, 22)) {
             searchBox.setFocused(true);
-            return searchBox.mouseClicked(event, doubleClick);
+            return searchBox.mouseClicked(viewport().toVirtual(event), doubleClick);
         }
         int panelTop = layoutY() + HEADER + 8;
         if (inside(event.x(), event.y(), rightX + 1, panelTop, right - 10, 40)) {
@@ -822,6 +849,10 @@ public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> 
         }
         if (inside(event.x(), event.y(), leftPos + 124, buttonY, 52, 20)) {
             clickButton(51);
+            return true;
+        }
+        if (inside(event.x(), event.y(), leftPos + 182, buttonY, 64, 20)) {
+            clickButton(30);
             return true;
         }
         if (inside(event.x(), event.y(), rightX + 2, buttonY,
@@ -982,26 +1013,6 @@ public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> 
         return Math.max(28, (imageWidth - sidebarWidth() - rightWidth() - 12) / 3);
     }
 
-    private static int fitWidth(int preferred, int margin) {
-        var window = Minecraft.getInstance().getWindow();
-        return ResponsiveLayout.size(
-                window.getGuiScaledWidth() - margin,
-                preferred,
-                820,
-                88
-        );
-    }
-
-    private static int fitHeight(int preferred, int margin) {
-        var window = Minecraft.getInstance().getWindow();
-        return ResponsiveLayout.size(
-                window.getGuiScaledHeight() - margin,
-                preferred,
-                480,
-                82
-        );
-    }
-
     private int cardHeight() {
         return Math.max(18, (imageHeight - HEADER - 38) / 5);
     }
@@ -1086,7 +1097,7 @@ public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> 
         return index < 0 ? "" : title.substring(index + marker.length()).trim();
     }
 
-    private static void drawCompactButton(
+    private void drawCompactButton(
             GuiGraphicsExtractor graphics,
             Font font,
             ItemStack stack,
@@ -1140,7 +1151,9 @@ public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> 
         } else if (!sellMode && index == 50) {
             label = "出售";
         } else if (!sellMode && index == 51) {
-            label = "指南";
+            label = "手册";
+        } else if (!sellMode && index == 30) {
+            label = "管理";
         } else if (!sellMode && index == 53) {
             label = "关闭";
         } else if (!sellMode && index == 45) {
@@ -1267,8 +1280,12 @@ public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> 
         graphics.text(font, value, x, y, color, false);
     }
 
-    private static boolean inside(double x, double y, int rx, int ry, int rw, int rh) {
-        return x >= rx && x < rx + rw && y >= ry && y < ry + rh;
+    private UiViewport viewport() {
+        return UiViewport.fit(width, height, BASE_WIDTH, BASE_HEIGHT);
+    }
+
+    private boolean inside(double x, double y, int rx, int ry, int rw, int rh) {
+        return viewport().inside(x, y, rx, ry, rw, rh);
     }
 }
 

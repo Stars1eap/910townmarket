@@ -20,51 +20,74 @@ import java.util.List;
 import java.util.Locale;
 
 public final class VendorMenu extends TownMarketMenu {
+    public enum Mode {
+        CONTRIBUTE,
+        SALVAGE,
+        SHOP
+    }
+
     private VendorMenu(int id, Inventory inventory, SimpleContainer container) {
         super(id, inventory, container);
     }
 
-    public static void open(ServerPlayer player) {
+    public static void open(ServerPlayer player, Mode mode) {
         SimpleContainer container = new SimpleContainer(54);
         Inventory inventory = player.getInventory();
         for (int slot = 0; slot < 36; slot++) {
             ItemStack stack = inventory.getItem(slot);
-            container.setItem(slot, stack.isEmpty()
-                    ? ItemStack.EMPTY
-                    : appraisalStack(player, stack));
+            Identifier id = stack.isEmpty()
+                    ? null
+                    : BuiltInRegistries.ITEM.getKey(stack.getItem());
+            boolean visible = !stack.isEmpty() && (mode == Mode.SHOP
+                    || (id != null && (mode == Mode.CONTRIBUTE
+                    ? TownMarketMod.isVendorDonatable(id.toString())
+                    : MarketPolicy.isSellable(id.toString())
+                    && !TownMarketMod.isVendorDonatable(id.toString()))));
+            container.setItem(slot, visible
+                    ? appraisalStack(player, stack, mode)
+                    : ItemStack.EMPTY);
         }
-        for (int index = 0; index < VendorShop.size(); index++) {
+        for (int index = 0; index < VendorShop.available(player).size(); index++) {
             container.setItem(36 + index, shopStack(player, index));
         }
 
         double progress = TownMarketMod.vendorProgress(player);
         boolean rewarded = TownMarketMod.vendorRewarded(player);
-        container.setItem(45, named(
+        container.setItem(51, named(
                 Items.EMERALD,
-                "黑市贡献：" + money(progress) + " / 100",
+                "菜市场贡献：" + money(progress) + " / 100",
                 rewarded
                         ? "你已经领取过黑市终端"
-                        : "累计达到 100 后赠送并授权 910菜市场终端",
-                "只接收基础物资、家具和装饰",
-                "估价使用当前团队市场的实时卖出价"
+                        : "达到 100 后赠送并授权 910菜市场终端",
+                "关系阶段：" + VendorReputation.tierName(progress),
+                "20 / 60 / 90 会提升回收价与货架规模"
         ));
-        container.setItem(46, named(
+        container.setItem(52, named(
                 Items.BOOK,
                 "掮客说明",
-                "点击背包物品查看估价",
+                "贡献只收高价值物资",
+                "普通回收按低价折算余额",
                 "调整数量后再次确认才会交付",
-                "交付的物品会从背包扣除"
+                "贡献物品会从背包扣除"
         ));
         container.setItem(53, named(Items.BARRIER, "关闭", "退出黑市估价"));
 
         player.openMenu(new SimpleMenuProvider(
                 (id, playerInventory, ignored) ->
                         new VendorMenu(id, playerInventory, container),
-                Component.literal("910菜市场 · 黑市估价")
+                Component.literal(switch (mode) {
+                    case SHOP -> "townmarket910:vendor_shop";
+                    case SALVAGE -> "townmarket910:vendor_salvage";
+                    default -> "townmarket910:vendor_contribute";
+                })
         ));
     }
 
-    private static ItemStack appraisalStack(ServerPlayer player, ItemStack source) {
+    private static ItemStack appraisalStack(
+            ServerPlayer player,
+            ItemStack source,
+            Mode mode
+    ) {
         ItemStack stack = source.copy();
         Identifier id = BuiltInRegistries.ITEM.getKey(stack.getItem());
         List<Component> lore = new ArrayList<>();
@@ -76,19 +99,34 @@ public final class VendorMenu extends TownMarketMenu {
                     stack.getMaxStackSize(),
                     1
             );
-            lore.add(line("910 黑市价：" + money(unit), ChatFormatting.GREEN));
-            lore.add(line("当前估值按市场卖出价实时计算", ChatFormatting.GRAY));
+            lore.add(line("910 菜市场价：" + money(unit), ChatFormatting.GREEN));
+            if (mode == Mode.SALVAGE) {
+                lore.add(line("高价值物资请交给阿玖做贡献", ChatFormatting.AQUA));
+            }
         } else {
-            lore.add(line("黑市不接收这种物品", ChatFormatting.RED));
-            lore.add(line("只接收允许交易的基础物资和装饰", ChatFormatting.GRAY));
+            double unit = PreparedFoodRecipes.sellValue(
+                    player,
+                    TownMarketMod.marketState(player),
+                    id == null ? "" : id.toString(),
+                    stack.getMaxStackSize(),
+                    1
+            );
+            double multiplier = VendorReputation.salvageMultiplier(
+                    TownMarketMod.vendorProgress(player)
+            );
+            lore.add(line(
+                    "普通回收：" + money(unit * multiplier),
+                    ChatFormatting.YELLOW
+            ));
+            lore.add(line("不增加菜市场贡献", ChatFormatting.GRAY));
         }
         stack.set(DataComponents.LORE, new ItemLore(lore));
         return stack;
     }
 
     private static ItemStack shopStack(ServerPlayer player, int index) {
-        ItemStack stack = VendorShop.stack(index);
-        String itemId = VendorShop.id(index);
+        ItemStack stack = VendorShop.stack(player, index);
+        String itemId = VendorShop.id(player, index);
         if (stack.isEmpty() || itemId.isBlank() || !TownMarketMod.canBuyItem(player, itemId)) {
             return ItemStack.EMPTY;
         }

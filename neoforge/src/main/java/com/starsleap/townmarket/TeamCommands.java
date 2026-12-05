@@ -15,6 +15,7 @@ import net.minecraft.server.level.ServerPlayer;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
 
 public final class TeamCommands {
     private TeamCommands() {
@@ -359,11 +360,15 @@ public final class TeamCommands {
 
     private static int invite(ServerPlayer player, ServerPlayer target) {
         MarketState team = TownMarketMod.marketFor(player);
-        if (!requireTeamManager(player, team)) {
+        if (!requireTeamRecruiter(player, team)) {
             return 0;
         }
         if (team.isMember(target.getUUID().toString())) {
             fail(player, "对方已经在你的团队中。");
+            return 0;
+        }
+        if (team.memberRoles.size() >= TeamStore.MAX_TEAM_MEMBERS) {
+            fail(player, "团队人数已满（最多 " + TeamStore.MAX_TEAM_MEMBERS + " 人）。");
             return 0;
         }
         TeamStore store = TownMarketMod.teamStore();
@@ -388,11 +393,15 @@ public final class TeamCommands {
             return 0;
         }
         MarketState current = TownMarketMod.marketFor(player);
-        if (!current.id.equals(TeamStore.DEFAULT_TEAM_ID)) {
-            fail(player, "请先退出当前团队“" + current.name + "”，再接受邀请。");
+        if (!current.id.equals(TeamStore.DEFAULT_TEAM_ID)
+                && current.isFounder(player.getUUID().toString())) {
+            fail(player, "你是当前团队创始人，请先转移创始人身份再转入其他团队。");
             return 0;
         }
-        store.joinTeam(player.getUUID(), team);
+        if (!store.joinTeam(player.getUUID(), team)) {
+            fail(player, "团队人数已满（最多 " + TeamStore.MAX_TEAM_MEMBERS + " 人）。");
+            return 0;
+        }
         team.memberNames.put(player.getUUID().toString(), player.getGameProfile().name());
         TownMarketMod.saveTeamData();
         player.sendSystemMessage(Component.literal(
@@ -425,7 +434,10 @@ public final class TeamCommands {
             fail(player, "你已经属于团队“" + current.name + "”，不能直接切换。");
             return 0;
         }
-        store.joinTeam(player.getUUID(), target);
+        if (!store.joinTeam(player.getUUID(), target)) {
+            fail(player, "团队人数已满（最多 " + TeamStore.MAX_TEAM_MEMBERS + " 人）。");
+            return 0;
+        }
         target.memberNames.put(player.getUUID().toString(), player.getGameProfile().name());
         TownMarketMod.saveTeamData();
         player.sendSystemMessage(Component.literal(
@@ -438,7 +450,7 @@ public final class TeamCommands {
 
     private static int giveTeamBook(ServerPlayer player, ServerPlayer target) {
         MarketState team = TownMarketMod.marketFor(player);
-        if (!requireTeamManager(player, team)) {
+        if (!requireTeamRecruiter(player, team)) {
             return 0;
         }
         if (!team.isMember(target.getUUID().toString())) {
@@ -477,7 +489,8 @@ public final class TeamCommands {
         team.memberNames.remove(targetId);
         TownMarketMod.saveTeamData();
         target.sendSystemMessage(Component.literal(
-                "你已被移出团队“" + team.name + "”，当前回到默认小镇。"
+                "你已被移出团队“" + team.name
+                        + "”，市场权限和黑市贡献已重置，当前回到默认小镇。"
         ).withStyle(ChatFormatting.YELLOW));
         player.sendSystemMessage(Component.literal("已将 " + target.getGameProfile().name() + " 移出团队。")
                 .withStyle(ChatFormatting.GREEN));
@@ -565,7 +578,10 @@ public final class TeamCommands {
         store.assignDefault(player.getUUID());
         team.memberNames.remove(player.getUUID().toString());
         TownMarketMod.saveTeamData();
-        player.sendSystemMessage(Component.literal("已退出团队“" + team.name + "”，回到默认小镇。")
+        player.sendSystemMessage(Component.literal(
+                        "已退出团队“" + team.name
+                                + "”，市场权限和黑市贡献已重置，回到默认小镇。"
+                )
                 .withStyle(ChatFormatting.YELLOW));
         return 1;
     }
@@ -679,6 +695,14 @@ public final class TeamCommands {
         }
         int count = 0;
         for (ServerPlayer target : players) {
+            if (team.memberRoles.size() >= TeamStore.MAX_TEAM_MEMBERS
+                    && !team.isMember(target.getUUID().toString())) {
+                source.sendFailure(Component.literal(
+                        "团队“" + team.name + "”人数已满（最多 "
+                                + TeamStore.MAX_TEAM_MEMBERS + " 人）。"
+                ));
+                continue;
+            }
             MarketState current = TownMarketMod.marketFor(target);
             if (current.isFounder(target.getUUID().toString())) {
                 source.sendFailure(Component.literal(
@@ -686,9 +710,13 @@ public final class TeamCommands {
                 ));
                 continue;
             }
-            TownMarketMod.teamStore().leaveCurrentTeam(target.getUUID());
-            TownMarketMod.teamStore().playerTeams.put(target.getUUID().toString(), team.id);
-            team.memberRoles.put(target.getUUID().toString(), MarketState.MEMBER);
+            if (!TownMarketMod.teamStore().joinTeam(target.getUUID(), team)) {
+                source.sendFailure(Component.literal(
+                        "团队“" + team.name + "”人数已满（最多 "
+                                + TeamStore.MAX_TEAM_MEMBERS + " 人）。"
+                ));
+                continue;
+            }
             team.memberNames.put(target.getUUID().toString(), target.getGameProfile().name());
             count++;
         }
@@ -923,6 +951,11 @@ public final class TeamCommands {
         TeamStore store = TownMarketMod.teamStore();
         MarketState defaults = store.defaultTeam();
         for (String playerId : List.copyOf(team.memberRoles.keySet())) {
+            try {
+                store.clearTeamBoundPlayerState(UUID.fromString(playerId));
+            } catch (IllegalArgumentException ignored) {
+                // Legacy non-UUID member records are still removed below.
+            }
             store.playerTeams.remove(playerId);
             defaults.memberRoles.put(playerId, MarketState.MEMBER);
             defaults.memberNames.put(playerId, team.memberNames.getOrDefault(playerId, playerId));
@@ -942,6 +975,35 @@ public final class TeamCommands {
             return false;
         }
         return true;
+    }
+
+    private static boolean requireTeamRecruiter(ServerPlayer player, MarketState team) {
+        if (team.id.equals(TeamStore.DEFAULT_TEAM_ID)) {
+            fail(player, "请先创建或加入一个 910 团队。");
+            return false;
+        }
+        if (!team.isMember(player.getUUID().toString())) {
+            fail(player, "你不属于这个团队。");
+            return false;
+        }
+        if (!hasGuideOrMarketAccess(player)) {
+            fail(player, "需要持有 910 菜市场指南或有效的市场权限，才能邀请、发放终端。");
+            return false;
+        }
+        return true;
+    }
+
+    static boolean hasGuideOrMarketAccess(ServerPlayer player) {
+        if (TownMarketMod.teamStore().isAuthorized(player.getUUID())
+                && TownMarketMod.hasMarketTerminal(player)) {
+            return true;
+        }
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            if (player.getInventory().getItem(slot).is(ModItems.GUIDE_BOOK.get())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean isAdministrator(CommandSourceStack source) {

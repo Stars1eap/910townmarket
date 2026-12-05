@@ -33,6 +33,14 @@ public final class VendorService {
             return;
         }
         root.addChild(Commands.literal("vendor")
+                .then(Commands.literal("dialogue").executes(context -> {
+                    ServerPlayer player = context.getSource().getPlayerOrException();
+                    if (validSession(player) != null) {
+                        VendorDialogueMenu.open(player);
+                        return 1;
+                    }
+                    return 0;
+                }))
                 .then(Commands.literal("prepare")
                         .then(Commands.argument("slot", IntegerArgumentType.integer(0, 35))
                                 .executes(context -> prepare(
@@ -78,12 +86,25 @@ public final class VendorService {
                 playerId,
                 new VendorSession(
                         pos.immutable(),
-                        player.level().dimension().identifier().toString()
+                        player.level().dimension().identifier().toString(),
+                        null
                 )
         );
         PREPARED.remove(playerId);
         PREPARED_PURCHASES.remove(playerId);
-        VendorMenu.open(player);
+        VendorDialogueMenu.open(player);
+    }
+
+    static void openMarketMode(ServerPlayer player, VendorMenu.Mode mode) {
+        VendorSession session = validSession(player);
+        if (session == null) {
+            return;
+        }
+        SESSIONS.put(
+                player.getUUID().toString(),
+                new VendorSession(session.pos(), session.dimension(), mode)
+        );
+        VendorMenu.open(player, mode);
     }
 
     private static boolean prepare(ServerPlayer player, int slot) {
@@ -91,7 +112,8 @@ public final class VendorService {
         if (session == null) {
             return false;
         }
-        if (TownMarketMod.vendorRewarded(player)) {
+        if (session.mode() == VendorMenu.Mode.CONTRIBUTE
+                && TownMarketMod.vendorRewarded(player)) {
             player.sendSystemMessage(Component.literal(
                     "你已经从黑市掮客处领取过终端，不再需要继续贡献。"
             ).withStyle(ChatFormatting.YELLOW));
@@ -99,8 +121,16 @@ public final class VendorService {
         }
         ItemStack stack = player.getInventory().getItem(slot);
         Identifier id = stack.isEmpty() ? null : BuiltInRegistries.ITEM.getKey(stack.getItem());
-        if (id == null || !TownMarketMod.isVendorDonatable(id.toString())) {
-            player.sendSystemMessage(Component.literal("黑市不接收这个背包物品。")
+        boolean accepted = id != null && (session.mode() == VendorMenu.Mode.CONTRIBUTE
+                ? TownMarketMod.isVendorDonatable(id.toString())
+                : MarketPolicy.isSellable(id.toString())
+                && !TownMarketMod.isVendorDonatable(id.toString()));
+        if (!accepted) {
+            player.sendSystemMessage(Component.literal(
+                    session.mode() == VendorMenu.Mode.SALVAGE
+                            ? "普通回收不接收这个物品。"
+                            : "菜市场贡献只收钻石、绿宝石、下界合金等高价值物资。"
+            )
                     .withStyle(ChatFormatting.RED));
             return false;
         }
@@ -115,13 +145,7 @@ public final class VendorService {
         if (validSession(player) == null) {
             return false;
         }
-        if (!TownMarketMod.teamStore().hasTeam(player.getUUID())) {
-            player.sendSystemMessage(Component.literal(
-                    "黑市货架使用团队共享余额，请先创建或加入团队。"
-            ).withStyle(ChatFormatting.RED));
-            return false;
-        }
-        String itemId = VendorShop.id(index);
+        String itemId = VendorShop.id(player, index);
         if (itemId.isBlank() || !TownMarketMod.canBuyItem(player, itemId)) {
             player.sendSystemMessage(Component.literal("这个货架商品当前不能购买。")
                     .withStyle(ChatFormatting.RED));
@@ -155,7 +179,7 @@ public final class VendorService {
             ).withStyle(ChatFormatting.RED));
             return false;
         }
-        String itemId = VendorShop.id(index);
+        String itemId = VendorShop.id(player, index);
         if (itemId.isBlank() || !TownMarketMod.canBuyItem(player, itemId)) {
             return false;
         }
@@ -166,7 +190,7 @@ public final class VendorService {
                     .withStyle(ChatFormatting.RED));
             return false;
         }
-        ItemStack prototype = VendorShop.stack(index);
+        ItemStack prototype = VendorShop.stack(player, index);
         double cost = TownMarketMod.buyCost(
                 player,
                 itemId,
@@ -204,7 +228,7 @@ public final class VendorService {
         TownMarketMod.runNextTick(player, () -> {
             VendorSession current = validSession(player);
             if (current != null) {
-                VendorMenu.open(player);
+                VendorMenu.open(player, VendorMenu.Mode.SHOP);
             }
         });
         return true;
@@ -224,7 +248,11 @@ public final class VendorService {
             ).withStyle(ChatFormatting.RED));
             return false;
         }
-        if (!TownMarketMod.isVendorDonatable(id.toString())) {
+        boolean accepted = session.mode() == VendorMenu.Mode.CONTRIBUTE
+                ? TownMarketMod.isVendorDonatable(id.toString())
+                : MarketPolicy.isSellable(id.toString())
+                && !TownMarketMod.isVendorDonatable(id.toString());
+        if (!accepted) {
             return false;
         }
 
@@ -235,42 +263,58 @@ public final class VendorService {
                 stack.getMaxStackSize(),
                 count
         );
-        double currentProgress = TownMarketMod.vendorProgress(player);
-        boolean alreadyRewarded = TownMarketMod.vendorRewarded(player);
-        VendorContribution.Result result = VendorContribution.apply(
-                currentProgress,
-                value,
-                alreadyRewarded
-        );
         TeamStore store = TownMarketMod.teamStore();
-        store.vendorContributions.put(playerId, result.progress());
         stack.shrink(count);
         if (stack.isEmpty()) {
             player.getInventory().setItem(slot, ItemStack.EMPTY);
         }
-        TownMarketMod.marketState(player).recordSale(id.toString(), count);
-        TownMarketMod.saveTeamData();
-
-        player.sendSystemMessage(Component.literal(
-                "黑市收下 " + stackName(id.toString()) + " ×" + count
-                        + "，按市场价计入 " + money(value) + "。当前进度："
-                        + money(result.progress()) + " / 100"
-        ).withStyle(ChatFormatting.GOLD));
-
-        if (result.reward()) {
-            store.vendorRewardedPlayers.add(playerId);
-            TownMarketMod.grantMarketBook(player);
-            TownMarketMod.saveTeamData();
+        MarketState market = TownMarketMod.marketState(player);
+        market.recordSale(id.toString(), count);
+        VendorMenu.Mode reopenMode;
+        if (session.mode() == VendorMenu.Mode.SALVAGE) {
+            double currentProgress = TownMarketMod.vendorProgress(player);
+            double payout = roundTwo(
+                    value * VendorReputation.salvageMultiplier(currentProgress)
+            );
+            market.addBalance(payout);
+            reopenMode = VendorMenu.Mode.SALVAGE;
             player.sendSystemMessage(Component.literal(
-                    "黑市掮客认可了你的贡献，赠送并授权了 910菜市场终端。"
-            ).withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD));
+                    "普通回收 " + stackName(id.toString()) + " ×" + count
+                            + "，获得团队余额 " + money(payout)
+                            + "。本次不增加菜市场贡献。"
+            ).withStyle(ChatFormatting.YELLOW));
+        } else {
+            double currentProgress = TownMarketMod.vendorProgress(player);
+            boolean alreadyRewarded = TownMarketMod.vendorRewarded(player);
+            double gain = VendorReputation.contributionGain(value, count);
+            VendorContribution.Result result = VendorContribution.apply(
+                    currentProgress,
+                    gain,
+                    alreadyRewarded
+            );
+            store.vendorContributions.put(playerId, result.progress());
+            reopenMode = VendorMenu.Mode.CONTRIBUTE;
+            player.sendSystemMessage(Component.literal(
+                    "菜市场收下 " + stackName(id.toString()) + " ×" + count
+                            + "，贡献 +" + money(gain) + "。当前进度："
+                            + money(result.progress()) + " / 100"
+            ).withStyle(ChatFormatting.GOLD));
+
+            if (result.reward()) {
+                store.vendorRewardedPlayers.add(playerId);
+                TownMarketMod.grantMarketBook(player);
+                player.sendSystemMessage(Component.literal(
+                        "阿玖认可了你的长期往来，赠送并授权了 910菜市场终端。"
+                ).withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD));
+            }
         }
+        TownMarketMod.saveTeamData();
 
         player.closeContainer();
         TownMarketMod.runNextTick(player, () -> {
             VendorSession current = validSession(player);
             if (current != null) {
-                VendorMenu.open(player);
+                VendorMenu.open(player, reopenMode);
             }
         });
         return true;
@@ -312,7 +356,7 @@ public final class VendorService {
         return Math.round(value * 100.0) / 100.0;
     }
 
-    private record VendorSession(BlockPos pos, String dimension) {
+    private record VendorSession(BlockPos pos, String dimension, VendorMenu.Mode mode) {
     }
 
     private record PreparedDonation(String itemId, int slot, int maxCount) {

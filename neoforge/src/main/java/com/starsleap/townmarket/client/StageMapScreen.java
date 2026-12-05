@@ -1,7 +1,6 @@
 package com.starsleap.townmarket.client;
 
 import com.starsleap.townmarket.TownMarketMenu;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -35,14 +34,16 @@ public final class StageMapScreen extends AbstractContainerScreen<TownMarketMenu
                 menu,
                 inventory,
                 title,
-                fitWidth(BASE_WIDTH, 18),
-                fitHeight(BASE_HEIGHT, 18)
+                BASE_WIDTH,
+                BASE_HEIGHT
         );
     }
 
     @Override
     protected void init() {
         super.init();
+        leftPos = 0;
+        topPos = 0;
         if (selectedSlot < 0 || menu.getSlot(selectedSlot).getItem().isEmpty()) {
             selectedSlot = currentTaskSlot();
         }
@@ -54,6 +55,12 @@ public final class StageMapScreen extends AbstractContainerScreen<TownMarketMenu
 
     @Override
     public void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        UiViewport viewport = viewport();
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(viewport.originX(), viewport.originY());
+        graphics.pose().scale(viewport.scale(), viewport.scale());
+        int virtualMouseX = (int) viewport.toVirtualX(mouseX);
+        int virtualMouseY = (int) viewport.toVirtualY(mouseY);
         int x = leftPos;
         int y = topPos;
         graphics.fill(x, y, x + imageWidth, y + imageHeight, 0xFFF4ECDD);
@@ -70,14 +77,32 @@ public final class StageMapScreen extends AbstractContainerScreen<TownMarketMenu
 
         List<Integer> slots = channelSlots();
         Layout layout = layout(slots.size());
-        drawQuestList(graphics, font, slots, layout, mouseX, mouseY);
+        drawQuestList(
+                graphics,
+                font,
+                slots,
+                layout,
+                virtualMouseX,
+                virtualMouseY,
+                mouseX,
+                mouseY
+        );
         drawQuestDetail(graphics, font, layout, imageWidth < 560);
 
         int buttonY = y + imageHeight - 26;
-        drawButton(graphics, font, 49, x + 8, buttonY, 74, 20, mouseX, mouseY);
-        drawTextButton(graphics, font, "上一任务", x + 88, buttonY, 52, 20, mouseX, mouseY);
-        drawTextButton(graphics, font, "下一任务", x + 142, buttonY, 52, 20, mouseX, mouseY);
-        drawButton(graphics, font, 53, x + imageWidth - 66, y + 5, 58, 20, mouseX, mouseY);
+        drawButton(
+                graphics, font, 49, x + 8, buttonY, 74, 20,
+                virtualMouseX, virtualMouseY, mouseX, mouseY
+        );
+        drawTextButton(graphics, font, "上一任务", x + 88, buttonY, 52, 20,
+                virtualMouseX, virtualMouseY);
+        drawTextButton(graphics, font, "下一任务", x + 142, buttonY, 52, 20,
+                virtualMouseX, virtualMouseY);
+        drawButton(
+                graphics, font, 53, x + imageWidth - 66, y + 5, 58, 20,
+                virtualMouseX, virtualMouseY, mouseX, mouseY
+        );
+        graphics.pose().popMatrix();
     }
 
     private void drawStageProgress(
@@ -110,7 +135,9 @@ public final class StageMapScreen extends AbstractContainerScreen<TownMarketMenu
             List<Integer> slots,
             Layout layout,
             int mouseX,
-            int mouseY
+            int mouseY,
+            int tooltipX,
+            int tooltipY
     ) {
         graphics.fill(layout.x(), layout.y(), layout.x() + layout.width(),
                 layout.y() + layout.height(), 0xFFF4EBDD);
@@ -147,12 +174,12 @@ public final class StageMapScreen extends AbstractContainerScreen<TownMarketMenu
             graphics.item(stack, iconX, rowY + 11);
             String title = stack.getHoverName().getString().replace("[锁]", "").trim();
             text(graphics, font, trim(font, title, layout.width() - 126),
-                    layout.x() + 78, rowY + 9, unlocked ? 0xFF245D54 : 0xFF514536);
+                    layout.x() + 78, rowY + 6, unlocked ? 0xFF245D54 : 0xFF514536);
             text(graphics, font, unlocked ? "已完成" : "进行中",
-                    layout.x() + 78, rowY + 23,
+                    layout.x() + 78, rowY + 18,
                     unlocked ? 0xFF36795F : 0xFF9A6E27);
             text(graphics, font, trim(font, firstCondition(stack), layout.width() - 86),
-                    layout.x() + 78, rowY + 34, 0xFF8A7C68);
+                    layout.x() + 78, rowY + 30, 0xFF8A7C68);
 
             if (row > 0) {
                 graphics.fill(nodeX, rowY - 5, nodeX + 1,
@@ -160,7 +187,7 @@ public final class StageMapScreen extends AbstractContainerScreen<TownMarketMenu
             }
             if (inside(mouseX, mouseY, layout.x() + 7, rowY,
                     layout.width() - 14, layout.rowHeight() - 5)) {
-                graphics.setTooltipForNextFrame(font, stack, mouseX, mouseY);
+                graphics.setTooltipForNextFrame(font, stack, tooltipX, tooltipY);
             }
         }
     }
@@ -223,30 +250,32 @@ public final class StageMapScreen extends AbstractContainerScreen<TownMarketMenu
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        double mouseX = inverseX(event.x());
+        double mouseY = inverseY(event.y());
         List<Integer> slots = channelSlots();
         Layout layout = layout(slots.size());
         for (int row = 0; row < Math.min(layout.capacity(), slots.size() - scroll); row++) {
             int rowY = layout.rowY(row);
-            if (inside(event.x(), event.y(), layout.x() + 7, rowY,
+            if (inside(mouseX, mouseY, layout.x() + 7, rowY,
                     layout.width() - 14, layout.rowHeight() - 5)) {
                 selectedSlot = slots.get(scroll + row);
                 return true;
             }
         }
         int buttonY = topPos + imageHeight - 26;
-        if (inside(event.x(), event.y(), leftPos + 8, buttonY, 74, 20)) {
+        if (inside(mouseX, mouseY, leftPos + 8, buttonY, 74, 20)) {
             clickButton(49);
             return true;
         }
-        if (inside(event.x(), event.y(), leftPos + 88, buttonY, 52, 20)) {
+        if (inside(mouseX, mouseY, leftPos + 88, buttonY, 52, 20)) {
             selectRelative(-1);
             return true;
         }
-        if (inside(event.x(), event.y(), leftPos + 142, buttonY, 52, 20)) {
+        if (inside(mouseX, mouseY, leftPos + 142, buttonY, 52, 20)) {
             selectRelative(1);
             return true;
         }
-        if (inside(event.x(), event.y(), leftPos + imageWidth - 66,
+        if (inside(mouseX, mouseY, leftPos + imageWidth - 66,
                 topPos + 5, 58, 20)) {
             clickButton(53);
             return true;
@@ -257,9 +286,11 @@ public final class StageMapScreen extends AbstractContainerScreen<TownMarketMenu
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY,
                                  double scrollX, double scrollY) {
+        double virtualMouseX = inverseX(mouseX);
+        double virtualMouseY = inverseY(mouseY);
         List<Integer> slots = channelSlots();
         Layout layout = layout(slots.size());
-        if (inside(mouseX, mouseY, layout.x(), layout.y(),
+        if (inside(virtualMouseX, virtualMouseY, layout.x(), layout.y(),
                 layout.width(), layout.height()) && slots.size() > layout.capacity()) {
             scroll -= (int) Math.signum(scrollY);
             clampScroll(slots.size(), layout.capacity());
@@ -390,7 +421,9 @@ public final class StageMapScreen extends AbstractContainerScreen<TownMarketMenu
             int width,
             int height,
             int mouseX,
-            int mouseY
+            int mouseY,
+            int tooltipX,
+            int tooltipY
     ) {
         ItemStack stack = menu.getSlot(index).getItem();
         if (stack.isEmpty()) {
@@ -402,7 +435,7 @@ public final class StageMapScreen extends AbstractContainerScreen<TownMarketMenu
         text(graphics, font, trim(font, stack.getHoverName().getString(), width - 25),
                 x + 23, y + 6, 0xFFFFFFFF);
         if (hover) {
-            graphics.setTooltipForNextFrame(font, stack, mouseX, mouseY);
+            graphics.setTooltipForNextFrame(font, stack, tooltipX, tooltipY);
         }
     }
 
@@ -474,24 +507,16 @@ public final class StageMapScreen extends AbstractContainerScreen<TownMarketMenu
         return x >= rx && x < rx + rw && y >= ry && y < ry + rh;
     }
 
-    private static int fitWidth(int preferred, int margin) {
-        var window = Minecraft.getInstance().getWindow();
-        return ResponsiveLayout.size(
-                window.getGuiScaledWidth() - margin,
-                preferred,
-                900,
-                90
-        );
+    private UiViewport viewport() {
+        return UiViewport.fit(width, height, BASE_WIDTH, BASE_HEIGHT);
     }
 
-    private static int fitHeight(int preferred, int margin) {
-        var window = Minecraft.getInstance().getWindow();
-        return ResponsiveLayout.size(
-                window.getGuiScaledHeight() - margin,
-                preferred,
-                560,
-                88
-        );
+    private double inverseX(double screenX) {
+        return viewport().toVirtualX(screenX);
+    }
+
+    private double inverseY(double screenY) {
+        return viewport().toVirtualY(screenY);
     }
 
     private record Layout(

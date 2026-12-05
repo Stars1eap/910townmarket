@@ -1,0 +1,11 @@
+{
+  "placement": {
+    "type": "townmarket910:village_market"
+  },
+  "structures": [
+    {
+      "structure": "townmarket910:market_town",
+      "weight": 1
+    }
+  ]
+}

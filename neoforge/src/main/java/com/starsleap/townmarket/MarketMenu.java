@@ -7,6 +7,7 @@ import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.Permissions;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Inventory;
@@ -315,8 +316,15 @@ public final class MarketMenu extends TownMarketMenu {
         container.setItem(51, named(
                 Items.WRITABLE_BOOK,
                 "910菜市场使用指南",
-                "查看命令、合成方式和 OP 命令。"
+                "查看完整游玩流程、合成方式、阶段和团队操作。"
         ));
+        if (player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) {
+            container.setItem(30, named(
+                    Items.COMMAND_BLOCK,
+                    "管理员操作中心",
+                    "玩家、团队、阶段、余额、前哨、配置和危险操作。"
+            ));
+        }
         container.setItem(52, named(
                 Items.HOPPER,
                 hideLocked ? "筛选：仅显示已解锁" : "筛选：显示全部",
@@ -564,6 +572,19 @@ public final class MarketMenu extends TownMarketMenu {
                 };
                 page = 1;
                 rebuild();
+            }
+            case 30 -> {
+                if (!serverPlayer.permissions().hasPermission(
+                        Permissions.COMMANDS_GAMEMASTER
+                )) {
+                    return;
+                }
+                rememberCurrentView();
+                serverPlayer.closeContainer();
+                TownMarketMod.runNextTick(
+                        serverPlayer,
+                        () -> MarketGuideMenu.openAdmin(serverPlayer)
+                );
             }
             case 48, 49 -> {
                 rememberCurrentView();

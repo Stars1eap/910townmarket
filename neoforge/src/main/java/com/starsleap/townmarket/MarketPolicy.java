@@ -15,8 +15,34 @@ final class MarketPolicy {
             "feather", "leather", "rabbit_hide", "ink_sac", "glow_ink_sac",
             "nautilus_shell", "shulker_shell",
             "chorus_fruit", "popped_chorus_fruit", "honeycomb",
-            "stick", "bowl", "paper", "book", "flint", "glass_bottle",
+            "flint", "glass_bottle",
             "dragon_breath", "ender_eye", "magma_cream"
+    );
+    private static final Set<String> HIGH_VALUE_CONTRIBUTION = Set.of(
+            "diamond",
+            "diamond_block",
+            "emerald",
+            "emerald_block",
+            "netherite_scrap",
+            "netherite_ingot",
+            "netherite_block",
+            "ancient_debris",
+            "nether_star",
+            "dragon_egg",
+            "dragon_breath",
+            "shulker_shell",
+            "echo_shard",
+            "heart_of_the_sea",
+            "ender_eye",
+            "ender_pearl",
+            "blaze_rod",
+            "ghast_tear",
+            "nautilus_shell",
+            "gold_block",
+            "gold_ingot",
+            "lapis_lazuli",
+            "amethyst_shard",
+            "redstone_block"
     );
 
     private MarketPolicy() {
@@ -39,8 +65,10 @@ final class MarketPolicy {
         boolean stackableMaterial = stack.getMaxStackSize() > 1 && stack.getMaxDamage() <= 0;
 
         if (path.contains("creative_")
+                || isVanillaDisplayOrUtility(path)
                 || isToolOrCombat(namespace, path)
-                || isFinishedDevice(namespace, path)) {
+                || isFinishedDevice(namespace, path)
+                || isCraftedBuildingPart(path)) {
             return false;
         }
         if (isLateResource(path)) {
@@ -48,7 +76,7 @@ final class MarketPolicy {
         }
 
         return switch (category) {
-            case "building" -> stackableMaterial;
+            case "building" -> stackableMaterial && isRawBuildingMaterial(path);
             case "materials" -> stackableMaterial && isBasicMaterial(path);
             case "fish" -> stackableMaterial && isFishIngredient(path);
             case "food", "beekeeping" -> stackableMaterial && isFoodProduct(path);
@@ -65,7 +93,7 @@ final class MarketPolicy {
         }
         String path = id.getPath().toLowerCase(Locale.ROOT);
         return path.endsWith("_log")
-                || path.endsWith("_wood")
+                || path.endsWith("_stem")
                 || path.endsWith("_planks")
                 || path.equals("cobblestone")
                 || path.equals("stone")
@@ -76,6 +104,8 @@ final class MarketPolicy {
                 || path.equals("gravel")
                 || path.equals("clay")
                 || path.equals("glass")
+                || path.endsWith("_sapling")
+                || path.equals("mangrove_propagule")
                 || path.endsWith("_glass")
                 || path.equals("bricks")
                 || path.endsWith("_wool")
@@ -99,6 +129,145 @@ final class MarketPolicy {
                 || path.equals("feather")
                 || path.equals("bone")
                 || path.equals("flint");
+    }
+
+    static boolean isSellable(String itemId) {
+        Identifier id = Identifier.tryParse(itemId);
+        if (id == null || !isListed(itemId)) {
+            return false;
+        }
+        Item item = BuiltInRegistries.ITEM.getValue(id);
+        if (item == null) {
+            return false;
+        }
+        String path = id.getPath().toLowerCase(Locale.ROOT);
+        if (isCraftedBuildingPart(path)
+                || path.endsWith("_nugget")
+                || path.startsWith("raw_")
+                || (path.endsWith("_block") && isBasicMaterial(path))
+                || path.equals("charcoal")) {
+            return false;
+        }
+        String category = MarketClassifier.classify(item);
+        return switch (category) {
+            case "building" -> isRawBuildingMaterial(path);
+            case "materials" -> isSellableMineral(path);
+            case "fish" -> isFishIngredient(path);
+            case "food", "beekeeping" -> isRawFoodProduct(path);
+            case "general" -> isGeneralGood(path);
+            default -> false;
+        };
+    }
+
+    static boolean isVendorContributionItem(String itemId) {
+        Identifier id = Identifier.tryParse(itemId);
+        if (id == null || !isListed(itemId)) {
+            return false;
+        }
+        String path = id.getPath().toLowerCase(Locale.ROOT);
+        return HIGH_VALUE_CONTRIBUTION.contains(path)
+                || path.endsWith("_star")
+                || path.endsWith("_artifact");
+    }
+
+    static boolean isFortuneSensitiveOre(String itemId) {
+        Identifier id = Identifier.tryParse(itemId);
+        if (id == null) {
+            return false;
+        }
+        String path = id.getPath().toLowerCase(Locale.ROOT);
+        return path.endsWith("_ore")
+                || path.equals("ancient_debris");
+    }
+
+    static boolean isUnrefinedMineral(String itemId) {
+        Identifier id = Identifier.tryParse(itemId);
+        if (id == null) {
+            return false;
+        }
+        String path = id.getPath().toLowerCase(Locale.ROOT);
+        return isFortuneSensitiveOre(itemId)
+                || path.startsWith("raw_")
+                || path.endsWith("_nugget");
+    }
+
+    private static boolean isCraftedBuildingPart(String path) {
+        return containsAny(
+                path,
+                "_planks",
+                "_stairs",
+                "_slab",
+                "_fence",
+                "_wall",
+                "_door",
+                "_trapdoor",
+                "_button",
+                "_pressure_plate",
+                "_sign",
+                "_boat",
+                "_polished_",
+                "polished_",
+                "chiseled_",
+                "cut_",
+                "smooth_",
+                "_bricks",
+                "bricks",
+                "_tiles",
+                "tiles",
+                "glass_pane",
+                "bookshelf",
+                "crafting_table",
+                "chest",
+                "barrel",
+                "ladder",
+                "scaffolding"
+        );
+    }
+
+    private static boolean isRawBuildingMaterial(String path) {
+        return path.endsWith("_log")
+                || path.endsWith("_wood")
+                || path.equals("cobblestone")
+                || path.equals("dirt")
+                || path.equals("grass_block")
+                || path.equals("sand")
+                || path.equals("red_sand")
+                || path.equals("gravel")
+                || path.equals("clay")
+                || path.equals("deepslate")
+                || path.equals("cobbled_deepslate")
+                || path.equals("tuff")
+                || path.equals("andesite")
+                || path.equals("diorite")
+                || path.equals("granite")
+                || path.equals("calcite")
+                || path.equals("basalt")
+                || path.equals("blackstone")
+                || path.equals("netherrack")
+                || path.equals("soul_sand")
+                || path.equals("soul_soil")
+                || path.equals("end_stone")
+                || path.equals("moss_block")
+                || path.equals("mud")
+                || path.endsWith("_sapling")
+                || path.equals("mangrove_propagule");
+    }
+
+    private static boolean isRawFoodProduct(String path) {
+        if (containsAny(path, "cake", "cookie", "pie", "stew", "soup",
+                "sandwich", "burger", "pizza", "salad", "juice", "wine",
+                "tea", "coffee", "candy", "chocolate", "dough", "cooked_",
+                "bread", "toast", "jam", "syrup")) {
+            return false;
+        }
+        return isFoodProduct(path);
+    }
+
+    private static boolean isSellableMineral(String path) {
+        return (isBasicMaterial(path) || isLateResource(path))
+                && !path.startsWith("raw_")
+                && !path.endsWith("_nugget")
+                && !path.endsWith("_ore");
     }
 
     private static boolean isBasicMaterial(String path) {
@@ -168,6 +337,34 @@ final class MarketPolicy {
                 "interface", "pattern", "crafting_cpu", "spatial", "quantum",
                 "dimension_card", "infinity_card", "conduit", "beacon",
                 "end_crystal", "spawner", "shulker_box", "backpack", "toolbox");
+    }
+
+    private static boolean isVanillaDisplayOrUtility(String path) {
+        return path.equals("item_frame")
+                || path.equals("glow_item_frame")
+                || path.endsWith("_item_frame")
+                || path.contains("display_case")
+                || path.contains("display_stand")
+                || path.contains("display_shelf")
+                || path.contains("display_rack")
+                || path.contains("showcase")
+                || path.contains("display")
+                || path.endsWith("_shelf")
+                || path.equals("painting")
+                || path.equals("armor_stand")
+                || path.equals("flower_pot")
+                || path.equals("decorated_pot")
+                || path.equals("lectern")
+                || path.equals("cartography_table")
+                || path.equals("smithing_table")
+                || path.equals("fletching_table")
+                || path.equals("loom")
+                || path.equals("stonecutter")
+                || path.equals("grindstone")
+                || path.equals("composter")
+                || path.equals("cauldron")
+                || path.equals("anvil")
+                || path.equals("enchanting_table");
     }
 
     private static boolean isToolOrCombat(String namespace, String path) {

@@ -7,7 +7,23 @@
   "item.townmarket910.emerald_bundle": "翡翠能源模块",
   "item.townmarket910.iron_bundle": "精铁结构框架",
   "block.townmarket910.market_crate": "910黑市木箱",
-  "item.townmarket910.market_crate": "910黑市木箱"
+  "item.townmarket910.market_crate": "910黑市木箱",
+  "block.townmarket910.market_pedestal": "910黑金基座",
+  "item.townmarket910.market_pedestal": "910黑金基座",
+  "block.townmarket910.market_stock_chest": "910商人库存箱",
+  "item.townmarket910.market_stock_chest": "910商人库存箱",
+  "block.townmarket910.market_tile": "910黑金地砖",
+  "item.townmarket910.market_tile": "910黑金地砖",
+  "block.townmarket910.market_beam": "910蓝金结构梁",
+  "item.townmarket910.market_beam": "910蓝金结构梁",
+  "block.townmarket910.market_lamp": "910城镇灯箱",
+  "item.townmarket910.market_lamp": "910城镇灯箱",
+  "block.townmarket910.market_banner": "910菜市场旗帜",
+  "item.townmarket910.market_banner": "910菜市场旗帜",
+  "entity.townmarket910.market_vendor": "黑市掮客",
+  "entity.townmarket910.market_guard": "910 黑市守卫",
+  "entity.townmarket910.town_resident": "910 城镇居民",
+  "block.townmarket910.banner.market_910": "910 菜市街"
 }
 
 

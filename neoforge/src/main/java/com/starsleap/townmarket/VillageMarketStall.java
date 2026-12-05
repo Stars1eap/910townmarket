@@ -8,9 +8,9 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.BannerBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -22,46 +22,15 @@ import java.util.Map;
 public final class VillageMarketStall {
     public static final String VENDOR_TAG = "townmarket910_vendor";
     private static final Map<Long, Long> LAST_ATTEMPT = new HashMap<>();
+    private static final int[][] LEGACY_FLAG_POSITIONS = {
+            {-6, -6}, {0, -6}, {6, -6},
+            {-6, 0}, {6, 0},
+            {-6, 6}, {0, 6}, {6, 6},
+            {-4, -6}, {4, -6}, {-6, -4}, {6, -4},
+            {-6, 4}, {6, 4}, {-4, 6}, {4, 6}
+    };
 
     private VillageMarketStall() {
-    }
-
-    static void tick(MinecraftServer server) {
-        ServerLevel level = server.overworld();
-        long gameTime = level.getGameTime();
-        if (LAST_ATTEMPT.size() > 256) {
-            LAST_ATTEMPT.clear();
-        }
-        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            if (player.level() != level || !level.isCloseToVillage(player.blockPosition(), 3)) {
-                continue;
-            }
-            List<Villager> villagers = level.getEntitiesOfClass(
-                    Villager.class,
-                    player.getBoundingBox().inflate(48.0),
-                    villager -> !villager.entityTags().contains(VENDOR_TAG)
-            );
-            if (villagers.isEmpty()) {
-                continue;
-            }
-            BlockPos villagePos = villagers.getFirst().blockPosition();
-            long key = new BlockPos(
-                    villagePos.getX() >> 4,
-                    0,
-                    villagePos.getZ() >> 4
-            ).asLong();
-            long previous = LAST_ATTEMPT.getOrDefault(key, Long.MIN_VALUE);
-            if (previous != Long.MIN_VALUE && gameTime - previous < 1200L) {
-                continue;
-            }
-            LAST_ATTEMPT.put(key, gameTime);
-            BlockPos existing = findStallNear(level, villagePos, 20);
-            if (existing != null) {
-                remember(level, existing.below(2).offset(0, 0, -1));
-                continue;
-            }
-            placeStallNear(level, villagePos);
-        }
     }
 
     private static BlockPos findStallNear(ServerLevel level, BlockPos center, int radius) {
@@ -99,6 +68,51 @@ public final class VillageMarketStall {
             }
         }
         return false;
+    }
+
+    static boolean ensureAtVillage(ServerLevel level, BlockPos villagePos) {
+        level.getChunk(villagePos);
+        BlockPos existing = findStallNear(level, villagePos, 24);
+        if (existing != null) {
+            remember(level, existing.below(2).offset(0, 0, -1));
+            return true;
+        }
+        return placeStallNear(level, villagePos);
+    }
+
+    static void rememberPlacement(ServerLevel level, BlockPos floor) {
+        remember(level, floor);
+    }
+
+    static MarketVendor spawnConfiguredVendor(
+            ServerLevel level,
+            BlockPos pos,
+            float yRot
+    ) {
+        List<MarketVendor> existingVendors = level.getEntitiesOfClass(
+                MarketVendor.class,
+                new net.minecraft.world.phys.AABB(pos).inflate(96.0)
+        );
+        MarketVendor existing = existingVendors.stream().findFirst().orElse(null);
+        if (existing != null) {
+            for (int index = 1; index < existingVendors.size(); index++) {
+                existingVendors.get(index).discard();
+            }
+            configureVendor(existing);
+            return existing;
+        }
+        MarketVendor vendor = ModEntities.MARKET_VENDOR.get().spawn(
+                level,
+                pos,
+                EntitySpawnReason.STRUCTURE
+        );
+        if (vendor != null) {
+            configureVendor(vendor);
+            vendor.setYRot(yRot);
+            vendor.setYHeadRot(yRot);
+            vendor.setYBodyRot(yRot);
+        }
+        return vendor;
     }
 
     private static boolean canPlace(ServerLevel level, BlockPos floor) {
@@ -160,13 +174,14 @@ public final class VillageMarketStall {
         level.setBlockAndUpdate(floor.offset(-2, 2, 1), ModBlocks.MARKET_CRATE.get().defaultBlockState());
         level.setBlockAndUpdate(floor.offset(2, 2, 1), ModBlocks.MARKET_CRATE.get().defaultBlockState());
         level.setBlockAndUpdate(floor.offset(0, 2, 1), Blocks.LANTERN.defaultBlockState());
+        ensureBanner(level, floor);
 
         for (int z = -1; z <= 1; z++) {
             level.setBlockAndUpdate(floor.offset(-3, 1, z), Blocks.DARK_OAK_FENCE.defaultBlockState());
             level.setBlockAndUpdate(floor.offset(3, 1, z), Blocks.DARK_OAK_FENCE.defaultBlockState());
         }
 
-        Villager vendor = EntityTypes.VILLAGER.spawn(
+        MarketVendor vendor = ModEntities.MARKET_VENDOR.get().spawn(
                 level,
                 floor.offset(0, 1, 2),
                 EntitySpawnReason.STRUCTURE
@@ -174,17 +189,82 @@ public final class VillageMarketStall {
         if (vendor == null) {
             return;
         }
+        configureVendor(vendor);
+        vendor.setYRot(180.0F);
+        vendor.setYHeadRot(180.0F);
+        vendor.setYBodyRot(180.0F);
+    }
+
+    static void configureVendor(MarketVendor vendor) {
         vendor.setCustomName(Component.literal("黑市掮客 · 阿玖")
                 .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
         vendor.setCustomNameVisible(true);
         vendor.setPersistenceRequired();
         vendor.setPermanentlyInvulnerable(true);
-        vendor.setNoAi(true);
+        vendor.setNoAi(false);
         vendor.setSilent(true);
         vendor.addTag(VENDOR_TAG);
-        vendor.setYRot(180.0F);
-        vendor.setYHeadRot(180.0F);
-        vendor.setYBodyRot(180.0F);
+        vendor.getPersistentData().putLong(
+                "townmarket910_vendor_home",
+                vendor.blockPosition().asLong()
+        );
+    }
+
+    private static void ensureBanner(ServerLevel level, BlockPos floor) {
+        replaceLegacyBanners(level, floor);
+        BlockPos bannerPos = floor.offset(0, 0, -3);
+        if (!(level.getBlockState(bannerPos).getBlock() instanceof BannerBlock)) {
+            level.setBlockAndUpdate(
+                    bannerPos,
+                    ModBlocks.MARKET_BANNER.get().defaultBlockState()
+            );
+        }
+        MarketBanners.decorate(level, bannerPos);
+        MarketOutpostBuilder.decorateBanners(level, floor);
+    }
+
+    private static void upgradeVendor(ServerLevel level, Villager legacy) {
+        MarketVendor upgraded = ModEntities.MARKET_VENDOR.get().spawn(
+                level,
+                legacy.blockPosition(),
+                EntitySpawnReason.STRUCTURE
+        );
+        if (upgraded == null) {
+            return;
+        }
+        configureVendor(upgraded);
+        upgraded.setYRot(legacy.getYRot());
+        upgraded.setYHeadRot(legacy.getYHeadRot());
+        upgraded.setYBodyRot(legacy.yBodyRot);
+        legacy.discard();
+    }
+
+    private static void replaceLegacyBanners(ServerLevel level, BlockPos floor) {
+        BlockPos legacyCenter = floor.offset(0, 2, -2);
+        if (level.getBlockState(legacyCenter).is(ModBlocks.MARKET_BANNER.get())) {
+            level.setBlockAndUpdate(legacyCenter, Blocks.AIR.defaultBlockState());
+        }
+        for (int[] position : LEGACY_FLAG_POSITIONS) {
+            BlockPos legacy = floor.offset(position[0], 2, position[1]);
+            if (!level.getBlockState(legacy).is(ModBlocks.MARKET_BANNER.get())) {
+                continue;
+            }
+            level.setBlockAndUpdate(legacy, Blocks.AIR.defaultBlockState());
+            BlockPos replacement = floor.offset(position[0], 0, position[1]);
+            BlockPos support = replacement.below();
+            if (level.getBlockState(replacement).isAir()
+                    && level.getBlockState(support).isFaceSturdy(
+                    level,
+                    support,
+                    Direction.UP
+            )) {
+                level.setBlockAndUpdate(
+                        replacement,
+                        ModBlocks.MARKET_BANNER.get().defaultBlockState()
+                );
+                MarketBanners.decorate(level, replacement);
+            }
+        }
     }
 
     private static void remember(ServerLevel level, BlockPos floor) {

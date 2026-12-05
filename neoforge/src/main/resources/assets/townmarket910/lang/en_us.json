@@ -7,7 +7,23 @@
   "item.townmarket910.emerald_bundle": "Emerald Energy Module",
   "item.townmarket910.iron_bundle": "Reinforced Iron Frame",
   "block.townmarket910.market_crate": "910 Black Market Crate",
-  "item.townmarket910.market_crate": "910 Black Market Crate"
+  "item.townmarket910.market_crate": "910 Black Market Crate",
+  "block.townmarket910.market_pedestal": "910 Black-Gold Pedestal",
+  "item.townmarket910.market_pedestal": "910 Black-Gold Pedestal",
+  "block.townmarket910.market_stock_chest": "910 Merchant Stock Chest",
+  "item.townmarket910.market_stock_chest": "910 Merchant Stock Chest",
+  "block.townmarket910.market_tile": "910 Market Tile",
+  "item.townmarket910.market_tile": "910 Market Tile",
+  "block.townmarket910.market_beam": "910 Market Beam",
+  "item.townmarket910.market_beam": "910 Market Beam",
+  "block.townmarket910.market_lamp": "910 Town Lamp",
+  "item.townmarket910.market_lamp": "910 Town Lamp",
+  "block.townmarket910.market_banner": "910 Market Banner",
+  "item.townmarket910.market_banner": "910 Market Banner",
+  "entity.townmarket910.market_vendor": "Black Market Broker",
+  "entity.townmarket910.market_guard": "910 Market Guard",
+  "entity.townmarket910.town_resident": "910 Town Resident",
+  "block.townmarket910.banner.market_910": "910 Market Street"
 }
 
 

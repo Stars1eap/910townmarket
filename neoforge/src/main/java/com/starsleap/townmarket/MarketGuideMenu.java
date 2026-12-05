@@ -15,16 +15,44 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemLore;
+import net.minecraft.world.level.block.Blocks;
 
 import java.util.ArrayList;
 import java.util.List;
 
 public final class MarketGuideMenu extends TownMarketMenu {
+    private enum AdminView {
+        OVERVIEW,
+        PLAYERS,
+        PLAYER_ACTIONS,
+        PLAYER_GLOBAL,
+        PLAYER_CHANNELS,
+        PLAYER_CHANNEL_ACTIONS,
+        CHANNELS,
+        CHANNEL_ACTIONS,
+        TEAMS,
+        TEAM_ACTIONS,
+        TEAM_MEMBERS,
+        TEAM_MEMBER_ACTIONS,
+        TEAM_CHANNELS,
+        TEAM_CHANNEL_ACTIONS,
+        TEAM_DISBAND,
+        TEAM_AMOUNT,
+        OUTPOSTS,
+        OUTPOST_LIST,
+        OUTPOST_ACTIONS,
+        MAINTENANCE,
+        CONFIG_PACKS,
+        CONFIG_PACK_ACTIONS,
+        DANGER
+    }
+
     private static final int[] ENTRY_SLOTS = {
             10, 11, 12, 13, 14, 15, 16,
             19, 20, 21, 22, 23, 24, 25,
             28, 29, 30, 31, 32, 33, 34
     };
+    private static final int ADMIN_LIST_LIMIT = 10;
 
     private static final List<Page> PLAYER_PAGES = List.of(
             new Page(
@@ -44,7 +72,7 @@ public final class MarketGuideMenu extends TownMarketMenu {
                     "黑市掮客路线",
                     "如果暂时不想收集完整终端材料，可以寻找村庄中的 910 黑市小摊，通过物品估价换取终端。",
                     List.of(
-                            new Entry("info:vendor-find", "在村庄附近寻找红白雨棚、深色木柱和灯笼组成的小摊", Items.LANTERN),
+                            new Entry("info:vendor-find", "隐蔽的 910 前哨不会直接标记；需要探索村庄并寻找红白雨棚与 910 旗帜", Items.LANTERN),
                             new Entry("info:vendor-npc", "右键摊位中的掮客“阿玖”，打开黑市估价界面", ModItems.MARKET_CRATE.get()),
                             new Entry("info:vendor-shop", "上方货架出售第一阶段基础物资，使用团队余额按市场价购买", Items.EMERALD),
                             new Entry("info:vendor-price", "界面中的每件物品都按当前团队市场卖出价实时估价", Items.EMERALD),
@@ -93,7 +121,7 @@ public final class MarketGuideMenu extends TownMarketMenu {
                             new Entry("info:world-data", "团队和授权只属于当前世界存档，不会跟随物品跨存档继承", Items.MAP),
                             new Entry("info:terminal-auth", "实体终端、当前世界授权和团队成员身份必须同时满足", Items.ENDER_EYE),
                             new Entry("action:guide", "返回指南首页时可继续下一篇", Items.WRITABLE_BOOK),
-                            new Entry("info:team-permissions", "普通成员可以交易；改名、邀请和发放终端等操作由创始人或管理员执行", Items.SHIELD)
+                            new Entry("info:team-permissions", "团队最多 6 人；持有指南或市场权限的成员可邀请并给队友授权；离队后授权和黑市贡献会重置", Items.SHIELD)
                     )
             ),
             new Page(
@@ -176,27 +204,12 @@ public final class MarketGuideMenu extends TownMarketMenu {
             )
     );
 
-    private static final Page ADMIN_PAGE = new Page(
-            "管理员命令",
-            "本页仅对服务器管理员开放。普通玩家请返回线性指南。",
-            List.of(
-            new Entry("/910 admin status", "查看市场状态、渠道和订单数", Items.COMMAND_BLOCK),
-            new Entry("/910 admin access grant <玩家>", "授予当前存档访问权；撤销时把 grant 改为 revoke", Items.EMERALD_BLOCK),
-            new Entry("/910 admin guide <玩家>", "向指定在线玩家打开管理员指南", Items.WRITABLE_BOOK),
-            new Entry("/910 admin unlock <渠道>", "解锁全服团队渠道", Items.EMERALD),
-            new Entry("/910 admin relock <渠道>", "撤销全服团队渠道", Items.COAL),
-            new Entry("/910 admin balance set <数值>", "设置默认团队共享余额", Items.GOLD_INGOT),
-            new Entry("/910 admin balance <团队> set <数值>", "设置指定团队共享余额", Items.GOLD_BLOCK),
-            new Entry("/910 admin resetprices", "重置价格与供需基线", Items.REPEATER),
-            new Entry("/910 admin catalog sync", "同步新安装模组的商品目录", Items.BOOKSHELF),
-                    new Entry("/910 admin config reload", "重载阶段、经济与商品配置", Items.REDSTONE_LAMP)
-            )
-    );
-
     private final ServerPlayer player;
     private final SimpleContainer container;
-    private final int page;
-    private final boolean adminPage;
+    private int page;
+    private boolean adminPage;
+    private AdminView adminView;
+    private String adminTarget;
 
     private MarketGuideMenu(
             int id,
@@ -204,12 +217,15 @@ public final class MarketGuideMenu extends TownMarketMenu {
             SimpleContainer container,
             ServerPlayer player,
             int page,
-            boolean adminPage
+            AdminView adminView,
+            String adminTarget
     ) {
         super(id, inventory, container);
         this.player = player;
         this.container = container;
-        this.adminPage = adminPage;
+        this.adminView = adminView;
+        this.adminPage = adminView != null;
+        this.adminTarget = adminTarget == null ? "" : adminTarget;
         this.page = adminPage ? 0 : Math.max(0, Math.min(page, PLAYER_PAGES.size() - 1));
         rebuild();
     }
@@ -223,7 +239,8 @@ public final class MarketGuideMenu extends TownMarketMenu {
                         container,
                         player,
                         page,
-                        false
+                        null,
+                        ""
                 ),
                 Component.literal(
                         "910菜市场使用指南|rows=" + PLAYER_PAGES.get(
@@ -234,12 +251,22 @@ public final class MarketGuideMenu extends TownMarketMenu {
     }
 
     static void openAdmin(ServerPlayer player) {
-        if (!player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) {
-            player.sendSystemMessage(Component.literal("只有服务器管理员可以查看 OP 命令指南。")
+        openAdmin(player, AdminView.OVERVIEW, "");
+    }
+
+    private static void openAdmin(ServerPlayer player, AdminView view, String target) {
+        if (!canManage(player)) {
+            player.sendSystemMessage(Component.literal("只有服务器管理员可以打开管理操作中心。")
                     .withStyle(ChatFormatting.RED));
             return;
         }
         SimpleContainer container = new SimpleContainer(54);
+        AdminView safeView = view == null ? AdminView.OVERVIEW : view;
+        String normalizedTarget = target == null ? "" : target;
+        String title = safeView == AdminView.TEAM_AMOUNT
+                ? "910管理员 · 团队余额输入|"
+                        + normalizedTarget
+                : "910菜市场使用指南 · " + adminTitle(safeView);
         player.openMenu(new SimpleMenuProvider(
                 (id, inventory, ignored) -> new MarketGuideMenu(
                         id,
@@ -247,11 +274,10 @@ public final class MarketGuideMenu extends TownMarketMenu {
                         container,
                         player,
                         0,
-                        true
+                        safeView,
+                        normalizedTarget
                 ),
-                Component.literal(
-                        "910菜市场使用指南 · 管理员|rows=" + ADMIN_PAGE.entries.size()
-                )
+                Component.literal(title)
         ));
     }
 
@@ -260,33 +286,37 @@ public final class MarketGuideMenu extends TownMarketMenu {
             container.setItem(slot, ItemStack.EMPTY);
         }
 
-        Page current = adminPage ? ADMIN_PAGE : PLAYER_PAGES.get(page);
-        for (int index = 0; index < current.entries.size() && index < ENTRY_SLOTS.length; index++) {
-            Entry entry = current.entries.get(index);
+        Page current = adminPage ? null : PLAYER_PAGES.get(page);
+        List<Entry> entries = adminPage ? adminEntries() : current.entries;
+        for (int index = 0; index < entries.size() && index < ENTRY_SLOTS.length; index++) {
+            Entry entry = entries.get(index);
             container.setItem(ENTRY_SLOTS[index], card(entry));
         }
 
         container.setItem(4, named(
                 Items.KNOWLEDGE_BOOK,
-                adminPage ? "管理员命令" : current.title,
+                adminPage ? adminTitle(adminView) : current.title,
                 adminPage
-                        ? "仅服务器 OP 可用"
+                        ? "按钮式管理操作 · 仅服务器管理员可用"
                         : "第 " + (page + 1) + "/" + PLAYER_PAGES.size() + " 章",
-                adminPage ? "管理员功能页" : "线性游玩手册"
+                adminPage ? "逐项选择，无需输入命令" : "线性游玩手册"
         ));
 
         if (!adminPage && page > 0) {
             container.setItem(45, named(Items.ARROW, "上一页", "返回上一页"));
         }
         if (!adminPage && page + 1 < PLAYER_PAGES.size()) {
-            container.setItem(47, named(Items.SPECTRAL_ARROW, "下一页", "查看后续命令"));
+            container.setItem(47, named(Items.SPECTRAL_ARROW, "下一页", "查看后续内容"));
         }
         if (!adminPage
-                && player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) {
-            container.setItem(49, named(Items.COMMAND_BLOCK, "管理员命令", "查看 OP 专用命令"));
+                && canManage(player)) {
+            container.setItem(49, named(Items.COMMAND_BLOCK, "管理员中心", "打开按钮式管理操作"));
         }
         if (adminPage) {
-            container.setItem(49, named(Items.ARROW, "返回玩家指南", "退出管理员命令页"));
+            if (adminView != AdminView.OVERVIEW) {
+                container.setItem(45, named(Items.ARROW, "返回上级", "回到上一级管理菜单"));
+            }
+            container.setItem(49, named(Items.WRITABLE_BOOK, "玩家指南", "返回普通玩家线性指南"));
         }
         container.setItem(51, named(Items.CLOCK, "团队阶段", "查看阶段条件与当前进度"));
         container.setItem(53, named(Items.BARRIER, "关闭", "退出指南"));
@@ -294,15 +324,679 @@ public final class MarketGuideMenu extends TownMarketMenu {
         broadcastChanges();
     }
 
+    private void switchPlayerPage(int nextPage) {
+        adminPage = false;
+        adminView = null;
+        adminTarget = "";
+        page = Math.max(0, Math.min(nextPage, PLAYER_PAGES.size() - 1));
+        rebuild();
+    }
+
+    private void switchAdminView(AdminView nextView, String nextTarget) {
+        if (!canManage(player)) {
+            player.closeContainer();
+            return;
+        }
+        adminPage = true;
+        adminView = nextView == null ? AdminView.OVERVIEW : nextView;
+        adminTarget = nextTarget == null ? "" : nextTarget;
+        page = 0;
+        rebuild();
+    }
+
+    private List<Entry> adminEntries() {
+        return switch (adminView) {
+            case OVERVIEW -> List.of(
+                    adminEntry("admin:status", "市场状态",
+                            "查看团队数、成员、商品、全服渠道和待送达订单。只读，不会修改数据。",
+                            Items.COMPARATOR),
+                    adminEntry("admin:players", "玩家与权限",
+                            "从在线玩家列表中选择一名玩家，再授予访问权、撤销权限或发放终端。",
+                            Items.PLAYER_HEAD),
+                    adminEntry("admin:channels", "阶段与渠道",
+                            "选择阶段渠道后，可以开放或暂停该渠道。每次操作都有独立确认页面。",
+                            Items.EMERALD),
+                    adminEntry("admin:teams", "团队余额",
+                            "从服务器团队列表中选择团队，再用界面输入框设置或增加共享余额。",
+                            Items.GOLD_BLOCK),
+                    adminEntry("admin:outposts", "黑市前哨",
+                            "在脚下生成 910 黑市结构，或为旧存档随机补种被 910 占领的村庄。",
+                            ModBlocks.MARKET_BANNER.get().asItem()),
+                    adminEntry("admin:maintenance", "价格与配置维护",
+                            "重置行情、同步商品目录或重新载入阶段和经济配置。",
+                            Items.REDSTONE),
+                    adminEntry("admin:danger", "危险操作",
+                            "清空当前世界的团队、余额、订单和终端授权。必须再次确认并需要管理员权限。",
+                            Items.BARRIER)
+            );
+            case PLAYERS -> {
+                List<ServerPlayer> online = onlinePlayers();
+                if (online.isEmpty()) {
+                    yield List.of(adminEntry(
+                            "admin:noop",
+                            "暂无在线玩家",
+                            "当前没有可以选择的目标，返回上一级等待玩家上线。",
+                            Items.BARRIER
+                    ));
+                }
+                List<Entry> result = new ArrayList<>();
+                result.add(adminEntry(
+                        "admin:players-global",
+                        "全体在线玩家",
+                        "对服务器所有在线玩家执行终端、完整授权或管理员指南操作。",
+                        Items.PLAYER_HEAD
+                ));
+                result.addAll(online.stream()
+                        .limit(ADMIN_LIST_LIMIT - 1)
+                        .map(target -> {
+                            MarketState team = TownMarketMod.teamStore().teamFor(target.getUUID());
+                            boolean authorized = TownMarketMod.teamStore()
+                                    .isAuthorized(target.getUUID());
+                            return adminEntry(
+                                    "admin:player:" + target.getUUID(),
+                                    target.getGameProfile().name(),
+                                    "团队：" + team.name + " · 市场权限："
+                                            + (authorized ? "已授权" : "未授权")
+                                            + "。点击进入该玩家的操作菜单。",
+                                    authorized ? Items.EMERALD : Items.PLAYER_HEAD
+                            );
+                        })
+                        .toList());
+                yield result;
+            }
+            case PLAYER_ACTIONS -> playerActionEntries();
+            case PLAYER_GLOBAL -> List.of(
+                    adminEntry(
+                            "admin:players-global:bookall",
+                            "给全体玩家发放终端",
+                            "为所有在线玩家发放并授权 910 菜市场终端。",
+                            ModItems.MARKET_TERMINAL.get()
+                    ),
+                    adminEntry(
+                            "admin:players-global:grantall",
+                            "全体完整授权",
+                            "给所有在线玩家终端和指南，并解锁全服全部阶段。",
+                            Items.NETHER_STAR
+                    ),
+                    adminEntry(
+                            "admin:players-global:guide",
+                            "向全体打开管理员指南",
+                            "让所有在线玩家打开当前管理员操作中心。",
+                            ModItems.GUIDE_BOOK.get()
+                    )
+            );
+            case PLAYER_CHANNELS -> channelEntries("admin:player-channel:");
+            case PLAYER_CHANNEL_ACTIONS -> playerChannelActionEntries();
+            case CHANNELS -> {
+                List<Entry> result = new ArrayList<>();
+                result.add(adminEntry(
+                        "admin:channel:all",
+                        "全部阶段",
+                        "一次处理所有渠道；开放后全部阶段可用，暂停后仅保留基础阶段。",
+                        Items.NETHER_STAR
+                ));
+                for (String channel : TownMarketMod.allChannels()) {
+                    if (channel.equals("basic")) {
+                        continue;
+                    }
+                    boolean unlocked = TownMarketMod.teamStore()
+                            .globalUnlockedChannels.contains(channel);
+                    result.add(adminEntry(
+                            "admin:channel:" + channel,
+                            TownMarketMod.displayChannelName(channel),
+                            (unlocked ? "当前状态：全服已开放。" : "当前状态：尚未开放。")
+                                    + "点击后可选择开放或暂停。",
+                            unlocked ? Items.EMERALD : Items.COAL
+                    ));
+                }
+                yield result;
+            }
+            case CHANNEL_ACTIONS -> channelActionEntries();
+            case TEAMS -> TownMarketMod.teamStore().sortedTeams().stream()
+                    .limit(ADMIN_LIST_LIMIT)
+                    .map(team -> adminEntry(
+                            "admin:team:" + team.id,
+                            team.name,
+                            "成员：" + team.memberRoles.size()
+                                    + " · 共享余额：" + TownMarketMod.formatMoney(team.balance)
+                                    + "。点击进入余额操作。",
+                            TeamStore.DEFAULT_TEAM_ID.equals(team.id)
+                                    ? Items.GOLD_INGOT
+                                    : Items.GOLD_BLOCK
+                    ))
+                    .toList();
+            case TEAM_ACTIONS -> teamActionEntries();
+            case TEAM_MEMBERS -> teamMemberEntries();
+            case TEAM_MEMBER_ACTIONS -> teamMemberActionEntries();
+            case TEAM_CHANNELS -> channelEntries("admin:team-channel:");
+            case TEAM_CHANNEL_ACTIONS -> teamChannelActionEntries();
+            case TEAM_DISBAND -> List.of(adminEntry(
+                    "admin:team-disband:confirm",
+                    "确认强制解散",
+                    "把团队全部成员移回默认小镇，并删除该团队的余额、订单和阶段数据。",
+                    Items.TNT
+            ));
+            case TEAM_AMOUNT -> List.of();
+            case OUTPOSTS -> List.of(
+                    adminEntry(
+                            "admin:outposts:list",
+                            "列出全部前哨",
+                            "在聊天栏输出当前存档记录的全部黑市前哨、坐标和距离。",
+                            Items.MAP
+                    ),
+                    adminEntry(
+                            "admin:outposts:nearest",
+                            "查询最近前哨",
+                            "只显示当前维度最近已记录前哨的坐标和距离。",
+                            Items.COMPASS
+                    ),
+                    adminEntry(
+                            "admin:outposts:tp-nearest",
+                            "传送到最近前哨",
+                            "管理员专用；直接传送到距离最近的已记录前哨。",
+                            Items.ENDER_PEARL
+                    ),
+                    adminEntry(
+                            "admin:outposts:select",
+                            "按编号传送",
+                            "打开前哨列表，选择具体编号后确认传送。",
+                            Items.COMPASS
+                    ),
+                    adminEntry(
+                            "admin:outposts:locate-structure",
+                            "定位未探索摊位",
+                            "显示最近结构的方向和地表 X/Z 坐标；Y 坐标会在传送时自动落到安全地面。",
+                            Items.SPYGLASS
+                    ),
+                    adminEntry(
+                            "admin:outposts:tp-structure",
+                            "传送到未探索摊位",
+                            "先由服务器生成目标区域并确认安全落点，再执行传送；过程中终端会自动关闭。",
+                            Items.ENDER_PEARL
+                    ),
+                    adminEntry(
+                            "admin:outposts:refresh",
+                            "强制刷新结构",
+                            "只重载已生成结构的旗帜、库存和 NPC，不会新增建筑。",
+                            Items.REDSTONE_LAMP
+                    )
+            );
+            case OUTPOST_LIST -> outpostEntries();
+            case OUTPOST_ACTIONS -> List.of(adminEntry(
+                    "admin:outpost-teleport",
+                    "传送到该前哨",
+                    "传送至当前选择的前哨记录。编号：" + adminTarget,
+                    Items.ENDER_PEARL
+            ));
+            case MAINTENANCE -> List.of(
+                    adminEntry(
+                            "admin:maintenance:configpacks",
+                            "配置包管理",
+                            "查看、启用、停用或重载 910 阶段与经济配置包。",
+                            Items.BOOKSHELF
+                    ),
+                    adminEntry("admin:maintenance:prices", "重置商品行情",
+                            "把所有团队的价格、买卖次数和供需状态恢复为基础值。不会删除团队余额。",
+                            Items.REPEATER),
+                    adminEntry("admin:maintenance:catalog", "同步商品目录",
+                            "扫描当前整合包，把新安装模组中的基础物资同步到商品目录。",
+                            Items.BOOKSHELF),
+                    adminEntry("admin:maintenance:reload", "重载配置",
+                            "重新读取阶段、经济和商品白名单配置，随后自动检查阶段解锁。",
+                            Items.REDSTONE_LAMP),
+                    adminEntry("admin:maintenance:rules", "只重载阶段规则",
+                            "重新读取所有 910 阶段渠道配置，并重新评估团队解锁。",
+                            Items.REPEATER),
+                    adminEntry("admin:maintenance:configpath", "查看配置目录",
+                            "在聊天栏显示当前世界使用的 910 配置目录路径。",
+                            Items.NAME_TAG)
+            );
+            case CONFIG_PACKS -> configPackEntries();
+            case CONFIG_PACK_ACTIONS -> configPackActionEntries();
+            case DANGER -> List.of(
+                    adminEntry("admin:danger:reset", "确认清空当前世界数据",
+                            "会备份原数据，然后清空全部团队、余额、订单和终端授权。此操作影响所有玩家。",
+                            Items.TNT)
+            );
+        };
+    }
+
+    private List<Entry> playerActionEntries() {
+        ServerPlayer target = onlinePlayer(adminTarget);
+        if (target == null) {
+            return List.of(adminEntry(
+                    "admin:noop",
+                    "玩家已离线",
+                    "返回玩家列表重新选择。",
+                    Items.BARRIER
+            ));
+        }
+        boolean authorized = TownMarketMod.teamStore().isAuthorized(target.getUUID());
+        return List.of(
+                adminEntry(
+                        "admin:player:" + target.getUUID() + ":grant",
+                        authorized ? "刷新访问权限" : "授予访问权限",
+                        authorized
+                                ? "重新确认该玩家在当前存档中的市场访问权，并补发缺失的终端。"
+                                : "授予当前存档的市场访问权，并发放一个 910 菜市场终端。",
+                        Items.EMERALD_BLOCK
+                ),
+                adminEntry(
+                        "admin:player:" + target.getUUID() + ":revoke",
+                        "撤销访问权限",
+                        "立即撤销该玩家在当前存档的访问权。已有终端不会因此消失，但无法打开市场。",
+                        Items.BARRIER
+                ),
+                adminEntry(
+                        "admin:player:" + target.getUUID() + ":terminal",
+                        "发放终端",
+                        "向该玩家发放一个新的 910 菜市场终端，不改变其他团队或阶段数据。",
+                        ModItems.MARKET_TERMINAL.get()
+                ),
+                adminEntry(
+                        "admin:player:" + target.getUUID() + ":guide",
+                        "打开管理员指南",
+                        "让该玩家直接打开按钮式管理员操作中心，便于现场处理问题。",
+                        ModItems.GUIDE_BOOK.get()
+                ),
+                adminEntry(
+                        "admin:player:" + target.getUUID() + ":grantall",
+                        "完整授权",
+                        "发放终端和指南，并解锁全服全部阶段渠道。",
+                        Items.NETHER_STAR
+                ),
+                adminEntry(
+                        "admin:player:" + target.getUUID() + ":channels",
+                        "单独开放渠道",
+                        "选择某个阶段渠道，仅向该玩家授予对应访问渠道。",
+                        Items.EMERALD
+                )
+        );
+    }
+
+    private List<Entry> channelActionEntries() {
+        String channel = adminTarget;
+        if (channel.isBlank()) {
+            return List.of();
+        }
+        return List.of(
+                adminEntry(
+                        "admin:channel:" + channel + ":unlock",
+                        "开放渠道",
+                        "向所有团队开放“" + channelLabel(channel)
+                                + "”，并取消该渠道的手动暂停状态。",
+                        Items.EMERALD_BLOCK
+                ),
+                adminEntry(
+                        "admin:channel:" + channel + ":relock",
+                        "暂停渠道",
+                        "从所有团队撤销“" + channelLabel(channel)
+                                + "”，并把该渠道标记为管理员暂停。基础阶段不能暂停。",
+                        Items.COAL_BLOCK
+                )
+        );
+    }
+
+    private List<Entry> teamActionEntries() {
+        MarketState team = TownMarketMod.teamStore().teams.get(adminTarget);
+        if (team == null) {
+            return List.of(adminEntry(
+                    "admin:noop",
+                    "团队不存在",
+                    "返回团队列表重新选择。",
+                    Items.BARRIER
+            ));
+        }
+        return List.of(
+                adminEntry(
+                        "admin:team:" + team.id + ":info",
+                        "查看团队详情",
+                        "查看团队 ID、成员、余额、订单和已解锁渠道。",
+                        Items.WRITABLE_BOOK
+                ),
+                adminEntry(
+                        "admin:team:" + team.id + ":amount:set",
+                        "设置共享余额",
+                        "打开金额输入框，把团队余额直接设为指定数值。当前余额："
+                                + TownMarketMod.formatMoney(team.balance),
+                        Items.GOLD_BLOCK
+                ),
+                adminEntry(
+                        "admin:team:" + team.id + ":amount:add",
+                        "增加共享余额",
+                        "打开金额输入框，在现有余额上增加指定数值。允许输入负数用于扣减。",
+                        Items.GOLD_INGOT
+                ),
+                adminEntry(
+                        "admin:team:" + team.id + ":members",
+                        "成员与角色",
+                        "选择在线玩家，加入团队、移回默认小镇或调整成员身份。",
+                        Items.PLAYER_HEAD
+                ),
+                adminEntry(
+                        "admin:team:" + team.id + ":book",
+                        "给全队发放终端",
+                        "向该团队全部在线成员发放并授权 910 菜市场终端。",
+                        ModItems.MARKET_TERMINAL.get()
+                ),
+                adminEntry(
+                        "admin:team:" + team.id + ":channels",
+                        "团队阶段渠道",
+                        "单独开放或暂停该团队的某个阶段渠道。",
+                        Items.EMERALD
+                ),
+                adminEntry(
+                        "admin:team:" + team.id + ":resetprices",
+                        "重置团队行情",
+                        "只重置该团队的市场价格、分类指数和当日成交统计。",
+                        Items.REPEATER
+                ),
+                adminEntry(
+                        "admin:team:" + team.id + ":disband",
+                        "强制解散团队",
+                        "把成员移回默认小镇并删除团队数据；需要在确认页面再次操作。",
+                        Items.TNT
+                )
+        );
+    }
+
+    private List<Entry> channelEntries(String commandPrefix) {
+        List<Entry> result = new ArrayList<>();
+        result.add(adminEntry(
+                commandPrefix + adminTarget + ":all",
+                "全部阶段",
+                "一次性处理全部阶段渠道。",
+                Items.NETHER_STAR
+        ));
+        for (String channel : TownMarketMod.allChannels()) {
+            if (channel.equals("basic")) {
+                continue;
+            }
+            result.add(adminEntry(
+                    commandPrefix + adminTarget + ":" + channel,
+                    TownMarketMod.displayChannelName(channel),
+                    "选择后查看该渠道的开放或暂停操作。",
+                    Items.EMERALD
+            ));
+        }
+        return result;
+    }
+
+    private List<Entry> playerChannelActionEntries() {
+        String[] parts = adminTarget.split("\\|", 2);
+        if (parts.length != 2 || onlinePlayer(parts[0]) == null) {
+            return List.of();
+        }
+        return List.of(
+                adminEntry(
+                        "admin:player-channel-grant",
+                        "授予该渠道",
+                        "向该玩家发放终端和指南，并开放“" + channelLabel(parts[1]) + "”。",
+                        Items.EMERALD_BLOCK
+                )
+        );
+    }
+
+    private List<Entry> teamMemberEntries() {
+        MarketState team = TownMarketMod.teamStore().teams.get(adminTarget);
+        if (team == null) {
+            return List.of();
+        }
+        return onlinePlayers().stream()
+                .limit(ADMIN_LIST_LIMIT)
+                .map(target -> adminEntry(
+                        "admin:team-member:" + team.id + ":" + target.getUUID(),
+                        target.getGameProfile().name(),
+                        "当前身份：" + TownMarketMod.roleDisplayName(
+                                team.roleOf(target.getUUID().toString())
+                        ),
+                        team.isMember(target.getUUID().toString())
+                                ? Items.PLAYER_HEAD
+                                : Items.NAME_TAG
+                ))
+                .toList();
+    }
+
+    private List<Entry> teamMemberActionEntries() {
+        String[] parts = adminTarget.split("\\|", 2);
+        if (parts.length != 2) {
+            return List.of();
+        }
+        MarketState team = TownMarketMod.teamStore().teams.get(parts[0]);
+        ServerPlayer target = onlinePlayer(parts[1]);
+        if (team == null || target == null) {
+            return List.of();
+        }
+        return List.of(
+                adminEntry(
+                        "admin:team-member-add",
+                        "加入 / 移入团队",
+                        "把该玩家加入所选团队；若已有普通成员身份，会先离开原团队。",
+                        Items.EMERALD
+                ),
+                adminEntry(
+                        "admin:team-member-remove",
+                        "移回默认小镇",
+                        "从该团队移除并放回默认小镇。创始人必须先转移身份。",
+                        Items.BARRIER
+                ),
+                adminEntry(
+                        "admin:team-member-promote",
+                        "设为团队管理员",
+                        "把该成员身份调整为管理员，可邀请和管理成员。",
+                        Items.SHIELD
+                ),
+                adminEntry(
+                        "admin:team-member-demote",
+                        "降为普通成员",
+                        "把该成员身份调整为普通成员。",
+                        Items.NAME_TAG
+                ),
+                adminEntry(
+                        "admin:team-member-founder",
+                        "转移创始人",
+                        "把创始人身份转移给该成员，原创始人降为管理员。",
+                        Items.GOLDEN_HELMET
+                )
+        );
+    }
+
+    private List<Entry> teamChannelActionEntries() {
+        String[] parts = adminTarget.split("\\|", 2);
+        if (parts.length != 2 || !TownMarketMod.teamStore().teams.containsKey(parts[0])) {
+            return List.of();
+        }
+        return List.of(
+                adminEntry(
+                        "admin:team-channel-unlock",
+                        "开放渠道",
+                        "为该团队开放“" + channelLabel(parts[1]) + "”。",
+                        Items.EMERALD_BLOCK
+                ),
+                adminEntry(
+                        "admin:team-channel-relock",
+                        "暂停渠道",
+                        "暂停该团队的“" + channelLabel(parts[1]) + "”。",
+                        Items.COAL_BLOCK
+                )
+        );
+    }
+
+    private List<Entry> configPackEntries() {
+        List<String> names = ConfigPacks.names(TownMarketMod.configDirectory());
+        if (names.isEmpty()) {
+            return List.of(adminEntry(
+                    "admin:noop",
+                    "没有配置包",
+                    "当前配置目录中没有可管理的 JSON 配置包。",
+                    Items.BARRIER
+            ));
+        }
+        return names.stream()
+                .limit(ADMIN_LIST_LIMIT)
+                .map(name -> adminEntry(
+                        "admin:config-pack:" + name,
+                        name,
+                        "选择后可以启用、停用或重载这个配置包。",
+                        Items.BOOK
+                ))
+                .toList();
+    }
+
+    private List<Entry> configPackActionEntries() {
+        if (adminTarget.isBlank()) {
+            return List.of();
+        }
+        return List.of(
+                adminEntry(
+                        "admin:config-pack-enable",
+                        "启用配置包",
+                        "启用“" + adminTarget + "”并立即重载阶段规则。",
+                        Items.DYE.lime()
+                ),
+                adminEntry(
+                        "admin:config-pack-disable",
+                        "停用配置包",
+                        "停用“" + adminTarget + "”并立即重载阶段规则。",
+                        Items.DYE.gray()
+                )
+        );
+    }
+
+    private List<Entry> outpostEntries() {
+        List<VillageMarketCommands.StallSummary> stalls =
+                VillageMarketCommands.summaries(player);
+        if (stalls.isEmpty()) {
+            return List.of(adminEntry(
+                    "admin:noop",
+                    "没有已记录前哨",
+                    "先探索或使用旧存档补种功能。",
+                    Items.BARRIER
+            ));
+        }
+        return stalls.stream()
+                .limit(ADMIN_LIST_LIMIT)
+                .map(stall -> adminEntry(
+                        "admin:outpost:" + stall.index(),
+                        "前哨 " + stall.index(),
+                        stall.dimension() + " · 地表坐标 "
+                                + stall.pos().getX() + ", " + stall.pos().getZ()
+                                + " · 距离 " + (int) stall.distance() + " 格",
+                        Items.LANTERN
+                ))
+                .toList();
+    }
+
+    private static Entry adminEntry(String command, String label, String description, Item icon) {
+        return new Entry(command, description, icon, label);
+    }
+
+    private List<ServerPlayer> onlinePlayers() {
+        var server = player.level().getServer();
+        if (server == null) {
+            return List.of();
+        }
+        return server.getPlayerList().getPlayers().stream()
+                .sorted((left, right) -> String.CASE_INSENSITIVE_ORDER.compare(
+                        left.getGameProfile().name(),
+                        right.getGameProfile().name()
+                ))
+                .toList();
+    }
+
+    private ServerPlayer onlinePlayer(String playerId) {
+        var server = player.level().getServer();
+        if (server == null) {
+            return null;
+        }
+        for (ServerPlayer online : server.getPlayerList().getPlayers()) {
+            if (online.getUUID().toString().equals(playerId)) {
+                return online;
+            }
+        }
+        return null;
+    }
+
+    private static String channelLabel(String channel) {
+        return "all".equals(channel)
+                ? "全部阶段"
+                : TownMarketMod.displayChannelName(channel);
+    }
+
+    private static String adminTitle(AdminView view) {
+        return switch (view) {
+            case OVERVIEW -> "管理员操作中心";
+            case PLAYERS -> "选择在线玩家";
+            case PLAYER_ACTIONS -> "玩家权限操作";
+            case CHANNELS -> "选择阶段渠道";
+            case CHANNEL_ACTIONS -> "渠道开放与暂停";
+            case TEAMS -> "选择团队";
+            case TEAM_ACTIONS -> "团队余额操作";
+            case TEAM_AMOUNT -> "输入团队余额";
+            case OUTPOSTS -> "黑市前哨与旧存档补种";
+            case MAINTENANCE -> "价格与配置维护";
+            case PLAYER_GLOBAL -> "全体在线玩家操作";
+            case PLAYER_CHANNELS -> "选择要授予玩家的渠道";
+            case PLAYER_CHANNEL_ACTIONS -> "玩家渠道授权";
+            case TEAM_MEMBERS -> "选择团队成员或玩家";
+            case TEAM_MEMBER_ACTIONS -> "团队成员与角色";
+            case TEAM_CHANNELS -> "选择团队渠道";
+            case TEAM_CHANNEL_ACTIONS -> "团队渠道操作";
+            case TEAM_DISBAND -> "确认强制解散团队";
+            case OUTPOST_LIST -> "选择要传送的前哨";
+            case OUTPOST_ACTIONS -> "前哨传送操作";
+            case CONFIG_PACKS -> "选择 910 配置包";
+            case CONFIG_PACK_ACTIONS -> "配置包操作";
+            case DANGER -> "危险操作确认";
+        };
+    }
+
+    private static AdminView adminParent(AdminView view) {
+        return switch (view) {
+            case PLAYERS, CHANNELS, TEAMS, OUTPOSTS, MAINTENANCE, DANGER ->
+                    AdminView.OVERVIEW;
+            case PLAYER_ACTIONS, PLAYER_GLOBAL -> AdminView.PLAYERS;
+            case PLAYER_CHANNELS -> AdminView.PLAYER_ACTIONS;
+            case PLAYER_CHANNEL_ACTIONS -> AdminView.PLAYER_CHANNELS;
+            case CHANNEL_ACTIONS -> AdminView.CHANNELS;
+            case TEAM_ACTIONS, TEAM_AMOUNT -> AdminView.TEAMS;
+            case TEAM_MEMBERS, TEAM_CHANNELS, TEAM_DISBAND -> AdminView.TEAM_ACTIONS;
+            case TEAM_MEMBER_ACTIONS -> AdminView.TEAM_MEMBERS;
+            case TEAM_CHANNEL_ACTIONS -> AdminView.TEAM_CHANNELS;
+            case OUTPOST_LIST, OUTPOST_ACTIONS -> AdminView.OUTPOSTS;
+            case CONFIG_PACKS -> AdminView.MAINTENANCE;
+            case CONFIG_PACK_ACTIONS -> AdminView.CONFIG_PACKS;
+            case OVERVIEW -> AdminView.OVERVIEW;
+        };
+    }
+
+    private static boolean canManage(ServerPlayer player) {
+        return player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER);
+    }
+
+    private static boolean canDestructivelyManage(ServerPlayer player) {
+        return player.permissions().hasPermission(Permissions.COMMANDS_ADMIN);
+    }
+
     @Override
     public void clicked(int slotId, int button, ContainerInput input, Player clickedPlayer) {
         if (!(clickedPlayer instanceof ServerPlayer serverPlayer)) {
             return;
         }
-        Page current = adminPage ? ADMIN_PAGE : PLAYER_PAGES.get(page);
+        if (adminPage && !canManage(serverPlayer)) {
+            serverPlayer.closeContainer();
+            serverPlayer.sendSystemMessage(Component.literal("管理员权限已失效，操作中心已关闭。")
+                    .withStyle(ChatFormatting.RED));
+            return;
+        }
+        List<Entry> entries = adminPage ? adminEntries() : PLAYER_PAGES.get(page).entries;
         int entryIndex = entryIndex(slotId);
-        if (entryIndex >= 0 && entryIndex < current.entries.size()) {
-            Entry entry = current.entries.get(entryIndex);
+        if (entryIndex >= 0 && entryIndex < entries.size()) {
+            Entry entry = entries.get(entryIndex);
+            if (adminPage) {
+                handleAdminEntry(serverPlayer, entry.command);
+                return;
+            }
             if (handleEntryAction(serverPlayer, entry)) {
                 return;
             }
@@ -313,18 +1007,19 @@ public final class MarketGuideMenu extends TownMarketMenu {
                             .withClickEvent(new ClickEvent.SuggestCommand(entry.command))));
             return;
         }
+        if (adminPage && slotId == 45 && adminView != AdminView.OVERVIEW) {
+            switchAdminView(adminParent(adminView), "");
+            return;
+        }
         if (!adminPage && slotId == 45 && page > 0) {
-            serverPlayer.closeContainer();
-            TownMarketMod.runNextTick(serverPlayer, () -> open(serverPlayer, page - 1));
+            switchPlayerPage(page - 1);
         } else if (!adminPage && slotId == 47 && page + 1 < PLAYER_PAGES.size()) {
-            serverPlayer.closeContainer();
-            TownMarketMod.runNextTick(serverPlayer, () -> open(serverPlayer, page + 1));
+            switchPlayerPage(page + 1);
         } else if (slotId == 49) {
-            serverPlayer.closeContainer();
             if (adminPage) {
-                TownMarketMod.runNextTick(serverPlayer, () -> open(serverPlayer, 0));
+                switchPlayerPage(0);
             } else {
-                TownMarketMod.runNextTick(serverPlayer, () -> openAdmin(serverPlayer));
+                switchAdminView(AdminView.OVERVIEW, "");
             }
         } else if (slotId == 51) {
             serverPlayer.closeContainer();
@@ -332,6 +1027,452 @@ public final class MarketGuideMenu extends TownMarketMenu {
         } else if (slotId == 53) {
             serverPlayer.closeContainer();
         }
+    }
+
+    private void handleAdminEntry(ServerPlayer actor, String command) {
+        if (!canManage(actor)) {
+            actor.closeContainer();
+            actor.sendSystemMessage(Component.literal("管理员权限已失效，操作已取消。")
+                    .withStyle(ChatFormatting.RED));
+            return;
+        }
+        switch (command) {
+            case "admin:status" -> executeAdminCommand(
+                    actor,
+                    "910 admin status",
+                    AdminView.OVERVIEW,
+                    ""
+            );
+            case "admin:players" -> switchAdminView(AdminView.PLAYERS, "");
+            case "admin:players-global" -> switchAdminView(AdminView.PLAYER_GLOBAL, "");
+            case "admin:channels" -> switchAdminView(AdminView.CHANNELS, "");
+            case "admin:teams" -> switchAdminView(AdminView.TEAMS, "");
+            case "admin:outposts" -> switchAdminView(AdminView.OUTPOSTS, "");
+            case "admin:maintenance" -> switchAdminView(AdminView.MAINTENANCE, "");
+            case "admin:maintenance:configpacks" ->
+                    switchAdminView(AdminView.CONFIG_PACKS, "");
+            case "admin:danger" -> switchAdminView(AdminView.DANGER, "");
+            case "admin:noop" -> switchAdminView(adminParent(adminView), adminTarget);
+            case "admin:maintenance:prices" -> executeAdminCommand(
+                    actor,
+                    "910 admin resetprices",
+                    AdminView.MAINTENANCE,
+                    ""
+            );
+            case "admin:maintenance:catalog" -> executeAdminCommand(
+                    actor,
+                    "910 admin catalog sync",
+                    AdminView.MAINTENANCE,
+                    ""
+            );
+            case "admin:maintenance:reload" -> executeAdminCommand(
+                    actor,
+                    "910 admin config reload",
+                    AdminView.MAINTENANCE,
+                    ""
+            );
+            case "admin:maintenance:rules" -> executeAdminCommand(
+                    actor,
+                    "910 admin unlockrules reload",
+                    AdminView.MAINTENANCE,
+                    ""
+            );
+            case "admin:maintenance:configpath" -> executeAdminCommand(
+                    actor,
+                    "910 admin config path",
+                    AdminView.MAINTENANCE,
+                    ""
+            );
+            case "admin:danger:reset" -> {
+                if (!canDestructivelyManage(actor)) {
+                    actor.sendSystemMessage(Component.literal("该操作需要更高等级的管理员权限。")
+                            .withStyle(ChatFormatting.RED));
+                    return;
+                }
+                executeAdminCommand(
+                        actor,
+                        "910 admin data reset confirm",
+                        null,
+                        ""
+                );
+            }
+            case "admin:outposts:list" -> executeAdminCommand(
+                    actor,
+                    "910 admin stall list",
+                    AdminView.OUTPOSTS,
+                    ""
+            );
+            case "admin:outposts:nearest" -> executeAdminCommand(
+                    actor,
+                    "910 admin stall nearest",
+                    AdminView.OUTPOSTS,
+                    ""
+            );
+            case "admin:outposts:tp-nearest" -> executeAdminCommand(
+                    actor,
+                    "910 admin stall tp-nearest",
+                    AdminView.OUTPOSTS,
+                    ""
+            );
+            case "admin:outposts:select" ->
+                    switchAdminView(AdminView.OUTPOST_LIST, "");
+            case "admin:outposts:locate-structure" -> executeAdminCommand(
+                    actor,
+                    "910 admin stall locate",
+                    AdminView.OUTPOSTS,
+                    ""
+            );
+            case "admin:outposts:tp-structure" -> executeAdminCommand(
+                    actor,
+                    "910 admin stall tp-structure",
+                    AdminView.OUTPOSTS,
+                    ""
+            );
+            case "admin:outposts:refresh" -> executeAdminCommand(
+                    actor,
+                    "910 admin stall refresh",
+                    AdminView.OUTPOSTS,
+                    ""
+            );
+            case "admin:outpost-teleport" -> executeAdminCommand(
+                    actor,
+                    "910 admin stall tp " + adminTarget,
+                    AdminView.OUTPOST_LIST,
+                    ""
+            );
+            case "admin:players-global:bookall" -> executeAdminCommand(
+                    actor,
+                    "910 admin bookall",
+                    AdminView.PLAYER_GLOBAL,
+                    ""
+            );
+            case "admin:players-global:grantall" -> executeAdminCommand(
+                    actor,
+                    "910 admin grantall @a",
+                    AdminView.PLAYER_GLOBAL,
+                    ""
+            );
+            case "admin:players-global:guide" -> executeAdminCommand(
+                    actor,
+                    "910 admin guide @a",
+                    AdminView.PLAYER_GLOBAL,
+                    ""
+            );
+            case "admin:team-disband:confirm" -> executeAdminCommand(
+                    actor,
+                    "910 admin team disband " + adminTarget + " confirm",
+                    AdminView.TEAMS,
+                    ""
+            );
+            case "admin:player-channel-grant" -> handlePlayerChannelGrant(actor);
+            case "admin:team-member-add" -> handleTeamMemberAction(actor, "add");
+            case "admin:team-member-remove" -> handleTeamMemberAction(actor, "remove");
+            case "admin:team-member-promote" -> handleTeamMemberAction(actor, "admin");
+            case "admin:team-member-demote" -> handleTeamMemberAction(actor, "member");
+            case "admin:team-member-founder" -> handleTeamMemberAction(actor, "founder");
+            case "admin:team-channel-unlock" -> handleTeamChannelAction(actor, true);
+            case "admin:team-channel-relock" -> handleTeamChannelAction(actor, false);
+            case "admin:config-pack-enable" -> executeAdminCommand(
+                    actor,
+                    "910 admin config enable " + adminTarget,
+                    AdminView.CONFIG_PACK_ACTIONS,
+                    adminTarget
+            );
+            case "admin:config-pack-disable" -> executeAdminCommand(
+                    actor,
+                    "910 admin config disable " + adminTarget,
+                    AdminView.CONFIG_PACK_ACTIONS,
+                    adminTarget
+            );
+            default -> handleAdminObjectAction(actor, command);
+        }
+    }
+
+    private void handleAdminObjectAction(ServerPlayer actor, String command) {
+        if (command.startsWith("admin:player:")) {
+            String value = command.substring("admin:player:".length());
+            int separator = value.indexOf(':');
+            String playerId = separator < 0 ? value : value.substring(0, separator);
+            String action = separator < 0 ? "" : value.substring(separator + 1);
+            ServerPlayer target = onlinePlayer(playerId);
+            if (target == null) {
+                actor.sendSystemMessage(Component.literal("该玩家已经离线，请重新选择在线玩家。")
+                        .withStyle(ChatFormatting.YELLOW));
+                switchAdminView(AdminView.PLAYERS, "");
+                return;
+            }
+            String name = target.getGameProfile().name();
+            switch (action) {
+                case "" -> switchAdminView(AdminView.PLAYER_ACTIONS, playerId);
+                case "grant" -> executeAdminCommand(
+                        actor,
+                        "910 admin access grant " + name,
+                        AdminView.PLAYER_ACTIONS,
+                        playerId
+                );
+                case "revoke" -> executeAdminCommand(
+                        actor,
+                        "910 admin access revoke " + name,
+                        AdminView.PLAYER_ACTIONS,
+                        playerId
+                );
+                case "terminal" -> executeAdminCommand(
+                        actor,
+                        "910 admin book " + name,
+                        AdminView.PLAYER_ACTIONS,
+                        playerId
+                );
+                case "guide" -> {
+                    TownMarketMod.runNextTick(actor, () -> openAdmin(
+                            target,
+                            AdminView.OVERVIEW,
+                            ""
+                    ));
+                }
+                case "grantall" -> executeAdminCommand(
+                        actor,
+                        "910 admin grantall " + name,
+                        AdminView.PLAYER_ACTIONS,
+                        playerId
+                );
+                case "channels" -> switchAdminView(AdminView.PLAYER_CHANNELS, playerId);
+                default -> { }
+            }
+            return;
+        }
+        if (command.startsWith("admin:channel:")) {
+            String value = command.substring("admin:channel:".length());
+            int separator = value.indexOf(':');
+            String channel = separator < 0 ? value : value.substring(0, separator);
+            String action = separator < 0 ? "" : value.substring(separator + 1);
+            if (action.isBlank()) {
+                switchAdminView(AdminView.CHANNEL_ACTIONS, channel);
+            } else if (action.equals("unlock")) {
+                executeAdminCommand(
+                        actor,
+                        "910 admin unlock " + channel,
+                        AdminView.CHANNEL_ACTIONS,
+                        channel
+                );
+            } else if (action.equals("relock")) {
+                executeAdminCommand(
+                        actor,
+                        "910 admin relock " + channel,
+                        AdminView.CHANNEL_ACTIONS,
+                        channel
+                );
+            }
+            return;
+        }
+        if (command.startsWith("admin:team:")) {
+            String value = command.substring("admin:team:".length());
+            int separator = value.indexOf(':');
+            String teamId = separator < 0 ? value : value.substring(0, separator);
+            String action = separator < 0 ? "" : value.substring(separator + 1);
+            if (action.isBlank()) {
+                switchAdminView(AdminView.TEAM_ACTIONS, teamId);
+            } else if (action.equals("amount:set") || action.equals("amount:add")) {
+                openAdminNextTick(
+                        actor,
+                        AdminView.TEAM_AMOUNT,
+                        teamId + "|" + (action.endsWith("add") ? "add" : "set")
+                );
+            } else if (action.equals("info")) {
+                executeAdminCommand(
+                        actor,
+                        "910 admin team info " + teamId,
+                        AdminView.TEAM_ACTIONS,
+                        teamId
+                );
+            } else if (action.equals("members")) {
+                switchAdminView(AdminView.TEAM_MEMBERS, teamId);
+            } else if (action.equals("book")) {
+                executeAdminCommand(
+                        actor,
+                        "910 admin team book " + teamId + " @a",
+                        AdminView.TEAM_ACTIONS,
+                        teamId
+                );
+            } else if (action.equals("channels")) {
+                switchAdminView(AdminView.TEAM_CHANNELS, teamId);
+            } else if (action.equals("resetprices")) {
+                executeAdminCommand(
+                        actor,
+                        "910 admin team resetprices " + teamId,
+                        AdminView.TEAM_ACTIONS,
+                        teamId
+                );
+            } else if (action.equals("disband")) {
+                switchAdminView(AdminView.TEAM_DISBAND, teamId);
+            }
+            return;
+        }
+        if (command.startsWith("admin:team-member:")) {
+            String value = command.substring("admin:team-member:".length());
+            int separator = value.indexOf(':');
+            if (separator > 0) {
+                switchAdminView(
+                        AdminView.TEAM_MEMBER_ACTIONS,
+                        value.substring(0, separator) + "|" + value.substring(separator + 1)
+                );
+            }
+            return;
+        }
+        if (command.startsWith("admin:team-channel:")) {
+            String value = command.substring("admin:team-channel:".length());
+            int separator = value.indexOf(':');
+            if (separator > 0) {
+                switchAdminView(
+                        AdminView.TEAM_CHANNEL_ACTIONS,
+                        value.substring(0, separator) + "|" + value.substring(separator + 1)
+                );
+            }
+            return;
+        }
+        if (command.startsWith("admin:player-channel:")) {
+            String value = command.substring("admin:player-channel:".length());
+            int separator = value.indexOf(':');
+            if (separator > 0) {
+                switchAdminView(
+                        AdminView.PLAYER_CHANNEL_ACTIONS,
+                        value.substring(0, separator) + "|" + value.substring(separator + 1)
+                );
+            }
+            return;
+        }
+        if (command.startsWith("admin:config-pack:")) {
+            switchAdminView(
+                    AdminView.CONFIG_PACK_ACTIONS,
+                    command.substring("admin:config-pack:".length())
+            );
+            return;
+        }
+        if (command.startsWith("admin:outpost:")) {
+            switchAdminView(
+                    AdminView.OUTPOST_ACTIONS,
+                    command.substring("admin:outpost:".length())
+            );
+        }
+    }
+
+    private void handlePlayerChannelGrant(ServerPlayer actor) {
+        String[] parts = adminTarget.split("\\|", 2);
+        if (parts.length != 2) {
+            return;
+        }
+        ServerPlayer target = onlinePlayer(parts[0]);
+        if (target == null) {
+            switchAdminView(AdminView.PLAYERS, "");
+            return;
+        }
+        executeAdminCommand(
+                actor,
+                "910 admin grant " + target.getGameProfile().name() + " " + parts[1],
+                AdminView.PLAYER_CHANNEL_ACTIONS,
+                adminTarget
+        );
+    }
+
+    private void handleTeamMemberAction(ServerPlayer actor, String operation) {
+        String[] parts = adminTarget.split("\\|", 2);
+        if (parts.length != 2) {
+            return;
+        }
+        ServerPlayer target = onlinePlayer(parts[1]);
+        if (target == null) {
+            switchAdminView(AdminView.TEAM_MEMBERS, parts[0]);
+            return;
+        }
+        String name = target.getGameProfile().name();
+        String command = switch (operation) {
+            case "add" -> "910 admin team add " + parts[0] + " " + name;
+            case "remove" -> "910 admin team remove " + parts[0] + " " + name;
+            default -> "910 admin team role " + parts[0] + " " + name + " " + operation;
+        };
+        executeAdminCommand(
+                actor,
+                command,
+                AdminView.TEAM_MEMBER_ACTIONS,
+                adminTarget
+        );
+    }
+
+    private void handleTeamChannelAction(ServerPlayer actor, boolean unlock) {
+        String[] parts = adminTarget.split("\\|", 2);
+        if (parts.length != 2) {
+            return;
+        }
+        executeAdminCommand(
+                actor,
+                "910 admin team " + (unlock ? "unlock " : "relock ")
+                        + parts[0] + " " + parts[1],
+                AdminView.TEAM_CHANNEL_ACTIONS,
+                adminTarget
+        );
+    }
+
+    private static void openAdminNextTick(
+            ServerPlayer player,
+            AdminView view,
+            String target
+    ) {
+        player.closeContainer();
+        TownMarketMod.runNextTick(player, () -> openAdmin(player, view, target));
+    }
+
+    private void executeAdminCommand(
+            ServerPlayer player,
+            String command,
+            AdminView reopenView,
+            String reopenTarget
+    ) {
+        var server = player.level().getServer();
+        if (server != null) {
+            server.getCommands().performPrefixedCommand(
+                    player.createCommandSourceStack(),
+                    command
+            );
+        }
+        if (reopenView != null && player.containerMenu == this) {
+            switchAdminView(reopenView, reopenTarget);
+        }
+    }
+
+    void applyAdminAmount(ServerPlayer actor, int menuId, String operation, double amount) {
+        if (actor != player
+                || containerId != menuId
+                || adminView != AdminView.TEAM_AMOUNT
+                || !canManage(actor)
+                || (!operation.equals("set") && !operation.equals("add"))
+                || !Double.isFinite(amount)) {
+            return;
+        }
+        int separator = adminTarget.indexOf('|');
+        if (separator <= 0) {
+            return;
+        }
+        String teamId = adminTarget.substring(0, separator);
+        String expectedOperation = adminTarget.substring(separator + 1);
+        if (!operation.equals(expectedOperation)) {
+            return;
+        }
+        MarketState team = TownMarketMod.teamStore().teams.get(teamId);
+        if (team == null) {
+            actor.sendSystemMessage(Component.literal("团队不存在，余额操作已取消。")
+                    .withStyle(ChatFormatting.RED));
+            switchAdminView(AdminView.TEAMS, "");
+            return;
+        }
+        double safeAmount = operation.equals("set")
+                ? Math.max(0.0, Math.min(MarketState.MAX_BALANCE, amount))
+                : Math.max(-MarketState.MAX_BALANCE, Math.min(MarketState.MAX_BALANCE, amount));
+        TeamCommands.adminBalance(
+                actor.createCommandSourceStack(),
+                team.id,
+                operation,
+                safeAmount
+        );
+        openAdminNextTick(actor, AdminView.TEAM_ACTIONS, team.id);
     }
 
     private static boolean handleEntryAction(ServerPlayer player, Entry entry) {
@@ -466,13 +1607,17 @@ public final class MarketGuideMenu extends TownMarketMenu {
 
     private static ItemStack card(Entry entry) {
         List<String> lore = new ArrayList<>();
-        lore.add(entry.description);
+        lore.add("说明：" + entry.description);
         lore.add(entry.command.startsWith("info:")
-                ? "阅读说明 · 使用下一页继续"
-                : "左键直接执行");
+                ? "本章说明 · 不会修改数据"
+                : entry.command.startsWith("admin:")
+                        ? "管理员按钮 · 左键选择或执行"
+                        : "左键执行 · 无需输入命令");
         return named(
                 entry.icon,
-                playerActionLabel(entry.command),
+                entry.label.isBlank()
+                        ? playerActionLabel(entry.command)
+                        : entry.label,
                 lore.toArray(String[]::new)
         );
     }
@@ -481,7 +1626,7 @@ public final class MarketGuideMenu extends TownMarketMenu {
         return switch (command) {
             case "info:read-order" -> "阅读顺序";
             case "info:first-goal" -> "第一个目标";
-            case "info:vendor-find" -> "寻找黑市小摊";
+            case "info:vendor-find" -> "寻找隐蔽前哨";
             case "info:vendor-npc" -> "与掮客交互";
             case "info:vendor-shop" -> "购买前期物资";
             case "info:vendor-price" -> "实时市场估价";
@@ -577,7 +1722,10 @@ public final class MarketGuideMenu extends TownMarketMenu {
         return stack;
     }
 
-    private record Entry(String command, String description, Item icon) {
+    private record Entry(String command, String description, Item icon, String label) {
+        private Entry(String command, String description, Item icon) {
+            this(command, description, icon, "");
+        }
     }
 
     private record Page(String title, String summary, List<Entry> entries) {

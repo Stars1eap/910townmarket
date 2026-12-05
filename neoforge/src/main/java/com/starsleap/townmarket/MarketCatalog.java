@@ -48,7 +48,7 @@ final class MarketCatalog {
     record ModEntry(String id, String label, Item icon, int itemCount) {
     }
 
-    public int version = 7;
+    public int version = 8;
     public int valuationVersion = 0;
     public String description = "910菜市场只收录基础原料、农渔牧物资、基础建材和家具装饰；工具、武器、护甲、机器与高级功能物品不进入交易目录。";
     public Map<String, Entry> items = new LinkedHashMap<>();
@@ -108,11 +108,11 @@ final class MarketCatalog {
             syncInstalledItems(file);
             return;
         }
-        if (version < 7) {
+        if (version < 8) {
             pruneDisallowedItems();
             syncInstalledItems(file);
             refreshCategories();
-            version = 7;
+            version = 8;
             valuationVersion = 0;
             save(file);
         }

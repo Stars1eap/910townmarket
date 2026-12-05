@@ -32,11 +32,15 @@ public final class TeamManageMenu extends TownMarketMenu {
         card.set(DataComponents.LORE, new ItemLore(List.of(
                 line("共享余额：" + TownMarketMod.formatMoney(team.balance)),
                 line("团队编号：" + team.id),
-                line("成员：" + team.memberRoles.size()),
+                line("成员：" + team.memberRoles.size() + "/" + TeamStore.MAX_TEAM_MEMBERS),
                 line("你的身份：" + TownMarketMod.roleDisplayName(
                         team.roleOf(player.getUUID().toString())
                 )),
                 line("可管理=" + team.canManage(player.getUUID().toString())),
+                line("可招募=" + (
+                        !team.id.equals(TeamStore.DEFAULT_TEAM_ID)
+                                && TeamCommands.hasGuideOrMarketAccess(player)
+                )),
                 line("team_id=" + team.id)
         )));
         container.setItem(0, card);
@@ -54,7 +58,9 @@ public final class TeamManageMenu extends TownMarketMenu {
             head.set(DataComponents.LORE, new ItemLore(List.of(
                     line("player=" + online.getGameProfile().name()),
                     line("团队：" + onlineTeam.name),
-                    line(canManage ? "点击邀请加入当前团队" : "仅创始人或管理员可邀请")
+                    line(canManage || TeamCommands.hasGuideOrMarketAccess(player)
+                            ? "点击邀请加入当前团队"
+                            : "需要 910 指南或有效市场权限")
             )));
             container.setItem(playerSlot++, head);
         }
@@ -73,12 +79,21 @@ public final class TeamManageMenu extends TownMarketMenu {
                     ).withStyle(current ? ChatFormatting.GOLD : ChatFormatting.AQUA));
             icon.set(DataComponents.LORE, new ItemLore(List.of(
                     line("team_id=" + listed.id),
-                    line("成员：" + listed.memberRoles.size()),
+                    line("成员：" + listed.memberRoles.size() + "/" + TeamStore.MAX_TEAM_MEMBERS),
                     line("余额：" + TownMarketMod.formatMoney(listed.balance)),
                     line(current ? "当前所在团队" : "点击查看或加入")
             )));
             container.setItem(teamSlot++, icon);
         }
+        ItemStack grantAll = new ItemStack(Items.EMERALD);
+        grantAll.set(DataComponents.CUSTOM_NAME, Component.literal("团队权限发放")
+                .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+        grantAll.set(DataComponents.LORE, new ItemLore(List.of(
+                line("给当前团队所有在线且无权限成员发放终端与授权"),
+                line("最多 6 人；退出团队后权限与贡献会重置"),
+                line("team_id=" + team.id)
+        )));
+        container.setItem(52, grantAll);
         player.openMenu(new SimpleMenuProvider(
                 (id, inventory, ignored) -> new TeamManageMenu(id, inventory, container),
                 Component.literal("910菜市场 · 团队管理")
@@ -89,7 +104,45 @@ public final class TeamManageMenu extends TownMarketMenu {
     public void clicked(int slotId, int button, ContainerInput input, Player player) {
         if (slotId == 53 && player instanceof ServerPlayer serverPlayer) {
             serverPlayer.closeContainer();
+            return;
         }
+        if (slotId == 52 && player instanceof ServerPlayer serverPlayer) {
+            MarketState team = TownMarketMod.marketState(serverPlayer);
+            if (!TeamCommands.hasGuideOrMarketAccess(serverPlayer)
+                    || team.id.equals(TeamStore.DEFAULT_TEAM_ID)) {
+                serverPlayer.sendSystemMessage(Component.literal(
+                        "需要 910 指南或有效市场权限，并且必须已经加入团队。"
+                ).withStyle(ChatFormatting.RED));
+                return;
+            }
+            int granted = 0;
+            for (ServerPlayer online : serverPlayer.level().getServer()
+                    .getPlayerList().getPlayers()) {
+                String id = online.getUUID().toString();
+                if (!team.isMember(id)
+                        || TownMarketMod.teamStore().isAuthorized(online.getUUID())) {
+                    continue;
+                }
+                boolean hadTerminal = TownMarketMod.hasMarketTerminal(online);
+                TownMarketMod.grantMarketBook(online);
+                if (!hadTerminal) {
+                    TownMarketMod.grantTutorial(online);
+                }
+                granted++;
+            }
+            TownMarketMod.saveTeamData();
+            serverPlayer.sendSystemMessage(Component.literal(
+                    granted == 0
+                            ? "当前团队成员都已经拥有市场权限。"
+                            : "已为 " + granted + " 名团队成员发放终端与授权。"
+            ).withStyle(granted == 0 ? ChatFormatting.YELLOW : ChatFormatting.GREEN));
+        }
+    }
+
+    @Override
+    public boolean clickMenuButton(Player player, int id) {
+        clicked(id, 0, ContainerInput.PICKUP, player);
+        return true;
     }
 
     @Override
