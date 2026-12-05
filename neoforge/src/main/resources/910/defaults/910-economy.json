@@ -1,0 +1,65 @@
+{
+  "version": 2,
+  "packName": "910 Economy",
+  "description": "首次安装时由 910 Townmarket 自动生成；之后以服务器配置为准。",
+  "windowTitle": "910菜市场",
+  "enabled": true,
+  "freeAePower": false,
+  "buyMultiplier": 1.58,
+  "sellMultiplier": 0.62,
+  "minItemMultiplier": 0.6,
+  "maxItemMultiplier": 1.8,
+  "minCategoryIndex": 0.7,
+  "maxCategoryIndex": 1.45,
+  "dailyCategoryChange": 0.05,
+  "categoryDemandImpact": 0.1,
+  "categoryMeanReversion": 0.04,
+  "categoryNoise": 0.012,
+  "itemFollowStrength": 0.3,
+  "itemDemandImpact": 0.018,
+  "itemNoise": 0.01,
+  "orderDeliveryDays": 0,
+  "maxDailySellPerItem": 0,
+  "preparedFoodCraftingMarkup": 1.2,
+  "preparedFoodProcessingBonus": 2.0,
+  "preparedFoodMaxBaseMultiplier": 4.0,
+  "sellAllowedCategories": [
+    "fish",
+    "crops",
+    "products",
+    "ores",
+    "prepared_food"
+  ],
+  "buyDeniedCategories": [
+    "prepared_food"
+  ],
+  "sellDeniedPaths": [
+    "_nugget",
+    "_block"
+  ],
+  "sellDeniedItems": [
+  ],
+  "sellValueCaps": {
+    "minecraft:bread": 2.0,
+    "minecraft:cookie": 1.0,
+    "minecraft:cake": 3.0,
+    "minecraft:pumpkin_pie": 2.5,
+    "minecraft:apple": 2.0,
+    "minecraft:golden_carrot": 2.5,
+    "minecraft:golden_apple": 4.0,
+    "minecraft:cooked_cod": 2.5,
+    "minecraft:cooked_salmon": 3.0
+  },
+  "freeBuyItemsByChannel": {},
+  "categoryBaseMultipliers": {
+    "fish": 1.0,
+    "farm": 1.0,
+    "ranch": 1.0,
+    "mineral": 1.0,
+    "building": 1.0,
+    "furnishing": 1.0,
+    "exploration": 1.0,
+    "technology": 1.0
+  }
+}
+

@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "910_market",
+  "pattern": [
+    " P ",
+    "ADA",
+    " B "
+  ],
+  "key": {
+    "P": "minecraft:ender_pearl",
+    "A": "minecraft:amethyst_shard",
+    "D": "minecraft:diamond",
+    "B": "minecraft:book"
+  },
+  "result": {
+    "id": "townmarket910:terminal_core",
+    "count": 1
+  },
+  "show_notification": true
+}
+
+

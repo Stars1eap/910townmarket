@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "packName": "城镇建材与建筑装饰",
+  "description": "首次安装时由 910 Townmarket 自动生成。",
+  "modId": "",
+  "enabled": true,
+  "channels": {
+    "architecture": {
+      "requiresMod": "",
+      "requiresAnyMods": [
+        "rechiseled",
+        "mcwroofs",
+        "mcwwindows",
+        "mcwdoors",
+        "mcwtrpdoors",
+        "mcwfences"
+      ],
+      "mode": "ANY",
+      "rules": [
+        {
+          "type": "acquire_category",
+          "id": "",
+          "category": "blocks",
+          "namespace": "",
+          "target": 128,
+          "description": "团队累计获得 128 个建材"
+        },
+        {
+          "type": "acquire_category",
+          "id": "",
+          "category": "architecture",
+          "namespace": "",
+          "target": 32,
+          "description": "团队累计获得 32 个精制建材"
+        },
+        {
+          "type": "balance",
+          "id": "",
+          "category": "",
+          "namespace": "",
+          "target": 1000,
+          "description": "团队余额达到 1000"
+        }
+      ]
+    }
+  }
+}

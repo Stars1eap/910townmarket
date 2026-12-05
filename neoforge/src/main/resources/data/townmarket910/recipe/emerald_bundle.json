@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "910_market",
+  "pattern": [
+    " E ",
+    "EGE",
+    " E "
+  ],
+  "key": {
+    "E": "minecraft:emerald",
+    "G": "minecraft:gold_ingot"
+  },
+  "result": {
+    "id": "townmarket910:emerald_bundle",
+    "count": 1
+  },
+  "show_notification": true
+}
+
+

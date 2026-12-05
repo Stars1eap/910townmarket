@@ -1,0 +1,56 @@
+# gradle
+
+.gradle/
+build/
+out/
+classes/
+
+# eclipse
+
+*.launch
+
+# idea
+
+.idea/
+*.iml
+*.ipr
+*.iws
+
+# vscode
+
+.settings/
+.vscode/
+bin/
+.classpath
+.project
+
+# fabric / neoforge
+
+run/
+
+# claude code harness state
+
+.claude/
+
+# local design notes — kept on disk, not committed
+
+TODO/
+
+# local test captures and documentation images
+
+/*.png
+*.bak
+
+# local packaged mods and logs
+
+logs/
+removed-mods-*/
+
+# unrelated template remnants kept outside the public project
+
+fabric/
+shared-resources/
+
+# legacy release artifacts
+
+townmarket910-neoforge-1.0.0.jar

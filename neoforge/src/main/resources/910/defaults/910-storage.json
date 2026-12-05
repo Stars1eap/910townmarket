@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "packName": "精妙存储与背包",
+  "description": "首次安装时由 910 Townmarket 自动生成。",
+  "modId": "sophisticatedstorage",
+  "enabled": true,
+  "channels": {
+    "module_storage": {
+      "requiresMod": "",
+      "requiresAnyMods": [],
+      "mode": "ANY",
+      "rules": [
+        {
+          "type": "acquire_namespace",
+          "id": "",
+          "category": "",
+          "namespace": "sophisticated",
+          "target": 4,
+          "description": "累计获得 4 件精妙存储物品"
+        },
+        {
+          "type": "balance",
+          "id": "",
+          "category": "",
+          "namespace": "",
+          "target": 4000,
+          "description": "团队余额达到 4000"
+        }
+      ]
+    }
+  }
+}

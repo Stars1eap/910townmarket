@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "packName": "进阶武器",
+  "description": "首次安装时由 910 Townmarket 自动生成。",
+  "modId": "fantasy_weapons",
+  "enabled": true,
+  "channels": {
+    "module_weapons": {
+      "requiresMod": "",
+      "requiresAnyMods": [],
+      "mode": "ANY",
+      "rules": [
+        {
+          "type": "acquire_namespace",
+          "id": "",
+          "category": "",
+          "namespace": "fantasy_weapons",
+          "target": 1,
+          "description": "获得奇幻武器"
+        },
+        {
+          "type": "balance",
+          "id": "",
+          "category": "",
+          "namespace": "",
+          "target": 5000,
+          "description": "团队余额达到 5000"
+        }
+      ]
+    }
+  }
+}

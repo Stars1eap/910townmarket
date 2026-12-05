@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "packName": "家具与陈设",
+  "description": "首次安装时由 910 Townmarket 自动生成。",
+  "modId": "",
+  "enabled": true,
+  "channels": {
+    "furnishing": {
+      "requiresMod": "",
+      "requiresAnyMods": [
+        "mcwfurnitures",
+        "another_furniture",
+        "handcrafted",
+        "beautify"
+      ],
+      "mode": "ANY",
+      "rules": [
+        {
+          "type": "acquire_category",
+          "id": "",
+          "category": "furnishing",
+          "namespace": "",
+          "target": 8,
+          "description": "团队累计获得 8 件家具"
+        },
+        {
+          "type": "craft_namespace",
+          "id": "",
+          "category": "",
+          "namespace": "mcwfurnitures",
+          "target": 1,
+          "description": "制作第一件家具"
+        },
+        {
+          "type": "balance",
+          "id": "",
+          "category": "",
+          "namespace": "",
+          "target": 1500,
+          "description": "团队余额达到 1500"
+        }
+      ]
+    }
+  }
+}

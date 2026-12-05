@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "packName": "多功能工具",
+  "description": "首次安装时由 910 Townmarket 自动生成。",
+  "modId": "ts_multitools",
+  "enabled": true,
+  "channels": {
+    "module_tools": {
+      "requiresMod": "",
+      "requiresAnyMods": [],
+      "mode": "ANY",
+      "rules": [
+        {
+          "type": "acquire_namespace",
+          "id": "",
+          "category": "",
+          "namespace": "ts_multitools",
+          "target": 1,
+          "description": "获得多功能工具"
+        },
+        {
+          "type": "craft_namespace",
+          "id": "",
+          "category": "",
+          "namespace": "ts_multitools",
+          "target": 1,
+          "description": "制作 1 件多功能工具"
+        },
+        {
+          "type": "balance",
+          "id": "",
+          "category": "",
+          "namespace": "",
+          "target": 5000,
+          "description": "团队余额达到 5000"
+        }
+      ]
+    }
+  }
+}

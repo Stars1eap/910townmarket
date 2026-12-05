@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "packName": "新模组模板",
+  "description": "复制本文件，修改 modId、文件名，并设置 enabled=true。",
+  "modId": "replace_with_mod_id",
+  "enabled": false,
+  "channels": {
+    "example_module_stage": {
+      "requiresMod": "",
+      "requiresAnyMods": [],
+      "mode": "ANY",
+      "rules": [
+        {
+          "type": "acquire_item",
+          "id": "modid:item_id",
+          "category": "",
+          "namespace": "",
+          "target": 1,
+          "description": "获得示例物品"
+        },
+        {
+          "type": "balance",
+          "id": "",
+          "category": "",
+          "namespace": "",
+          "target": 3000,
+          "description": "团队余额达到 3000"
+        }
+      ]
+    }
+  }
+}

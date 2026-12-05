@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "910_market",
+  "pattern": [
+    " E ",
+    "ICI",
+    " E "
+  ],
+  "key": {
+    "E": "townmarket910:emerald_bundle",
+    "I": "townmarket910:iron_bundle",
+    "C": "townmarket910:terminal_core"
+  },
+  "result": {
+    "id": "townmarket910:market_terminal",
+    "count": 1
+  },
+  "show_notification": true
+}
+
+

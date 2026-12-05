@@ -1,0 +1,140 @@
+{
+  "version": 2,
+  "packName": "AE 正常难度三阶段",
+  "description": "首次安装时由 910 Townmarket 自动生成；AE 分为压印、网络、自动化三档。",
+  "modId": "ae2",
+  "enabled": true,
+  "channels": {
+    "module_ae_processing": {
+      "requiresMod": "",
+      "requiresAnyMods": [
+        "ae2"
+      ],
+      "mode": "ANY",
+      "rules": [
+        {
+          "type": "acquire_item",
+          "id": "ae2:calculation_processor_press",
+          "category": "",
+          "namespace": "",
+          "target": 1,
+          "description": "找到计算压印模板"
+        },
+        {
+          "type": "acquire_item",
+          "id": "ae2:logic_processor_press",
+          "category": "",
+          "namespace": "",
+          "target": 1,
+          "description": "找到逻辑压印模板"
+        },
+        {
+          "type": "acquire_item",
+          "id": "ae2:engineering_processor_press",
+          "category": "",
+          "namespace": "",
+          "target": 1,
+          "description": "找到工程压印模板"
+        },
+        {
+          "type": "acquire_item",
+          "id": "ae2:sky_stone_block",
+          "category": "",
+          "namespace": "",
+          "target": 16,
+          "description": "从陨石获得 16 个陨石方块"
+        },
+        {
+          "type": "craft_item",
+          "id": "ae2:inscriber",
+          "category": "",
+          "namespace": "",
+          "target": 1,
+          "description": "制作压印器"
+        }
+      ]
+    },
+    "module_ae_network": {
+      "requiresMod": "",
+      "requiresAnyMods": [
+        "ae2"
+      ],
+      "mode": "ANY",
+      "rules": [
+        {
+          "type": "acquire_item",
+          "id": "ae2:controller",
+          "category": "",
+          "namespace": "",
+          "target": 1,
+          "description": "获得 ME 控制器"
+        },
+        {
+          "type": "acquire_item",
+          "id": "ae2:drive",
+          "category": "",
+          "namespace": "",
+          "target": 1,
+          "description": "获得 ME 驱动器"
+        },
+        {
+          "type": "acquire_item",
+          "id": "ae2:energy_acceptor",
+          "category": "",
+          "namespace": "",
+          "target": 1,
+          "description": "获得能源接收器"
+        },
+        {
+          "type": "balance",
+          "id": "",
+          "category": "",
+          "namespace": "",
+          "target": 6000,
+          "description": "团队余额达到 6000"
+        }
+      ]
+    },
+    "module_ae_automation": {
+      "requiresMod": "",
+      "requiresAnyMods": [
+        "ae2"
+      ],
+      "mode": "ANY",
+      "rules": [
+        {
+          "type": "acquire_item",
+          "id": "ae2:crafting_terminal",
+          "category": "",
+          "namespace": "",
+          "target": 1,
+          "description": "获得合成终端"
+        },
+        {
+          "type": "acquire_item",
+          "id": "ae2:pattern_provider",
+          "category": "",
+          "namespace": "",
+          "target": 1,
+          "description": "获得样板供应器"
+        },
+        {
+          "type": "acquire_item",
+          "id": "ae2:interface",
+          "category": "",
+          "namespace": "",
+          "target": 1,
+          "description": "获得 ME 接口"
+        },
+        {
+          "type": "balance",
+          "id": "",
+          "category": "",
+          "namespace": "",
+          "target": 12000,
+          "description": "团队余额达到 12000"
+        }
+      ]
+    }
+  }
+}

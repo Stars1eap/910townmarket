@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.starsleap.townmarket.mixin",
+  "plugin": "com.starsleap.townmarket.mixin.TownMarketMixinPlugin",
+  "mixins": [
+    "AeEnergyServiceMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

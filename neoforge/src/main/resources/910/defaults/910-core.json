@@ -1,0 +1,328 @@
+{
+  "version": 6,
+  "packName": "townmarket910 当前整合包阶段",
+  "description": "首次安装时由 910 Townmarket 自动生成；之后以服务器配置为准。",
+  "modId": "",
+  "enabled": true,
+  "channels": {
+    "fishing": {
+      "requiresMod": "",
+      "requiresAnyMods": [],
+      "mode": "ANY",
+      "rules": [
+        {
+          "type": "acquire_category",
+          "id": "",
+          "category": "fish",
+          "namespace": "",
+          "target": 8,
+          "description": "团队累计获得 8 条鱼"
+        },
+        {
+          "type": "advancement",
+          "id": "minecraft:husbandry/fishy_business",
+          "category": "",
+          "namespace": "",
+          "target": 1,
+          "description": "完成“渔夫传说”成就"
+        }
+      ]
+    },
+    "ranch": {
+      "requiresMod": "",
+      "requiresAnyMods": [],
+      "mode": "ANY",
+      "rules": [
+        {
+          "type": "acquire_category",
+          "id": "",
+          "category": "products",
+          "namespace": "",
+          "target": 12,
+          "description": "团队累计获得 12 份动物产品"
+        },
+        {
+          "type": "advancement",
+          "id": "minecraft:husbandry/breed_an_animal",
+          "category": "",
+          "namespace": "",
+          "target": 1,
+          "description": "完成首次动物繁殖"
+        }
+      ]
+    },
+    "mining": {
+      "requiresMod": "",
+      "requiresAnyMods": [],
+      "mode": "ANY",
+      "rules": [
+        {
+          "type": "acquire_category",
+          "id": "",
+          "category": "ores",
+          "namespace": "",
+          "target": 32,
+          "description": "团队累计获得 32 份矿物"
+        },
+        {
+          "type": "advancement",
+          "id": "minecraft:story/mine_diamond",
+          "category": "",
+          "namespace": "",
+          "target": 1,
+          "description": "首次挖到钻石"
+        },
+        {
+          "type": "balance",
+          "id": "",
+          "category": "",
+          "namespace": "",
+          "target": 900,
+          "description": "团队余额达到 900"
+        }
+      ]
+    },
+    "farming": {
+      "requiresMod": "",
+      "requiresAnyMods": [],
+      "mode": "ANY",
+      "rules": [
+        {
+          "type": "acquire_category",
+          "id": "",
+          "category": "crops",
+          "namespace": "",
+          "target": 20,
+          "description": "团队累计收获 20 份作物"
+        },
+        {
+          "type": "acquire_category",
+          "id": "",
+          "category": "seeds",
+          "namespace": "",
+          "target": 8,
+          "description": "团队累计获得 8 份种子"
+        },
+        {
+          "type": "craft_namespace",
+          "id": "",
+          "category": "",
+          "namespace": "cookingforblockheads",
+          "target": 1,
+          "description": "制作城镇厨房设备"
+        },
+        {
+          "type": "balance",
+          "id": "",
+          "category": "",
+          "namespace": "",
+          "target": 800,
+          "description": "团队余额达到 800"
+        }
+      ]
+    },
+    "exploration": {
+      "requiresMod": "",
+      "requiresAnyMods": [],
+      "mode": "ANY",
+      "rules": [
+        {
+          "type": "acquire_item",
+          "id": "minecraft:compass",
+          "category": "",
+          "namespace": "",
+          "target": 1,
+          "description": "获得一个指南针"
+        },
+        {
+          "type": "acquire_item",
+          "id": "naturescompass:naturescompass",
+          "category": "",
+          "namespace": "",
+          "target": 1,
+          "description": "获得自然指南针"
+        },
+        {
+          "type": "acquire_item",
+          "id": "travelerscompass:travelerscompass",
+          "category": "",
+          "namespace": "",
+          "target": 1,
+          "description": "获得旅行者指南针"
+        },
+        {
+          "type": "advancement",
+          "id": "minecraft:adventure/sleep_in_bed",
+          "category": "",
+          "namespace": "",
+          "target": 1,
+          "description": "完成第一次露宿"
+        }
+      ]
+    },
+    "wardrobe": {
+      "requiresMod": "",
+      "requiresAnyMods": [],
+      "mode": "ANY",
+      "rules": [
+        {
+          "type": "acquire_category",
+          "id": "",
+          "category": "wardrobe",
+          "namespace": "",
+          "target": 1,
+          "description": "团队获得 1 件服饰或护甲"
+        },
+        {
+          "type": "acquire_namespace",
+          "id": "",
+          "category": "",
+          "namespace": "simplehats",
+          "target": 1,
+          "description": "获得一顶帽子"
+        },
+        {
+          "type": "balance",
+          "id": "",
+          "category": "",
+          "namespace": "",
+          "target": 1800,
+          "description": "团队余额达到 1800"
+        }
+      ]
+    },
+    "town_services": {
+      "requiresMod": "",
+      "requiresAnyMods": [],
+      "mode": "ANY",
+      "rules": [
+        {
+          "type": "acquire_item",
+          "id": "minecraft:emerald",
+          "category": "",
+          "namespace": "",
+          "target": 16,
+          "description": "团队累计获得 16 个绿宝石"
+        },
+        {
+          "type": "balance",
+          "id": "",
+          "category": "",
+          "namespace": "",
+          "target": 1200,
+          "description": "团队余额达到 1200"
+        }
+      ]
+    },
+    "nether": {
+      "requiresMod": "",
+      "requiresAnyMods": [],
+      "mode": "ANY",
+      "rules": [
+        {
+          "type": "advancement",
+          "id": "minecraft:story/enter_the_nether",
+          "category": "",
+          "namespace": "",
+          "target": 1,
+          "description": "首次进入下界"
+        },
+        {
+          "type": "dimension",
+          "id": "minecraft:the_nether",
+          "category": "",
+          "namespace": "",
+          "target": 1,
+          "description": "团队访问下界维度"
+        },
+        {
+          "type": "acquire_item",
+          "id": "minecraft:obsidian",
+          "category": "",
+          "namespace": "",
+          "target": 16,
+          "description": "团队累计获得 16 个黑曜石"
+        },
+        {
+          "type": "balance",
+          "id": "",
+          "category": "",
+          "namespace": "",
+          "target": 1800,
+          "description": "团队余额达到 1800"
+        }
+      ]
+    },
+    "end": {
+      "requiresMod": "",
+      "requiresAnyMods": [],
+      "mode": "ANY",
+      "rules": [
+        {
+          "type": "advancement",
+          "id": "minecraft:story/enter_the_end",
+          "category": "",
+          "namespace": "",
+          "target": 1,
+          "description": "首次进入末地"
+        },
+        {
+          "type": "dimension",
+          "id": "minecraft:the_end",
+          "category": "",
+          "namespace": "",
+          "target": 1,
+          "description": "团队访问末地维度"
+        },
+        {
+          "type": "acquire_item",
+          "id": "minecraft:ender_pearl",
+          "category": "",
+          "namespace": "",
+          "target": 4,
+          "description": "团队累计获得 4 个末影珍珠"
+        },
+        {
+          "type": "balance",
+          "id": "",
+          "category": "",
+          "namespace": "",
+          "target": 4500,
+          "description": "团队余额达到 4500"
+        }
+      ]
+    },
+    "legend": {
+      "requiresMod": "",
+      "requiresAnyMods": [],
+      "mode": "ALL",
+      "rules": [
+        {
+          "type": "advancement",
+          "id": "minecraft:end/kill_dragon",
+          "category": "",
+          "namespace": "",
+          "target": 1,
+          "description": "击败末影龙"
+        },
+        {
+          "type": "acquire_item",
+          "id": "minecraft:netherite_ingot",
+          "category": "",
+          "namespace": "",
+          "target": 4,
+          "description": "累计获得 4 个下界合金锭"
+        },
+        {
+          "type": "balance",
+          "id": "",
+          "category": "",
+          "namespace": "",
+          "target": 12000,
+          "description": "团队余额达到 12000"
+        }
+      ]
+    }
+  }
+}
+
