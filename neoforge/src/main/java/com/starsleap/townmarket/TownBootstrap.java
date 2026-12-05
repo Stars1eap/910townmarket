@@ -31,8 +31,8 @@ final class TownBootstrap {
     private static final int MIN_SITE_RADIUS = 144;
     private static final int MAX_SITE_RADIUS = 240;
     private static final int SITE_RADIUS_STEP = 32;
-    private static final int SITE_DIRECTIONS = 16;
-    private static final int MAX_HEIGHT_DIFFERENCE = 5;
+    private static final int SITE_DIRECTIONS = 32;
+    private static final int[] HEIGHT_DIFFERENCE_LIMITS = {5, 8, 10};
     private static final Map<ResourceKey<Level>, BootstrapRun> RUNS = new HashMap<>();
 
     private TownBootstrap() {
@@ -109,6 +109,19 @@ final class TownBootstrap {
             return;
         }
         if (index >= candidates.size()) {
+            int previousLimit = run.heightDifferenceLimit();
+            if (run.relaxHeightDifferenceLimit()) {
+                TownMarketMod.LOGGER.info(
+                        "No 910 starter site within {} blocks of height variation; "
+                                + "retrying with {}",
+                        previousLimit,
+                        run.heightDifferenceLimit()
+                );
+                run.server.execute(
+                        () -> tryCoarseCandidate(run, candidates, 0)
+                );
+                return;
+            }
             fail(run, "No dry, gently sloped site was found near world spawn");
             return;
         }
@@ -151,7 +164,8 @@ final class TownBootstrap {
                     run.level,
                     candidate,
                     40,
-                    20
+                    20,
+                    run.heightDifferenceLimit()
             );
             if (coarseSite == null) {
                 tryCoarseCandidate(run, candidates, index + 1);
@@ -205,13 +219,25 @@ final class TownBootstrap {
                 tryCoarseCandidate(run, candidates, index + 1);
                 return;
             }
-            BlockPos site = validateSite(run.level, coarseSite, 80, 20);
+            BlockPos site = validateSite(
+                    run.level,
+                    coarseSite,
+                    80,
+                    20,
+                    run.heightDifferenceLimit()
+            );
             if (site == null) {
                 release(run.level, chunk, FULL_LOAD_RADIUS);
                 tryCoarseCandidate(run, candidates, index + 1);
                 return;
             }
             try {
+                TownMarketMod.LOGGER.info(
+                        "Selected starter 910 town site at {} with a {} block "
+                                + "height-variation limit",
+                        site,
+                        run.heightDifferenceLimit()
+                );
                 build(run.level, site);
                 release(run.level, chunk, FULL_LOAD_RADIUS);
                 complete(run, site);
@@ -233,7 +259,8 @@ final class TownBootstrap {
             ServerLevel level,
             BlockPos center,
             int radius,
-            int step
+            int step,
+            int maxHeightDifference
     ) {
         int min = Integer.MAX_VALUE;
         int max = Integer.MIN_VALUE;
@@ -249,7 +276,7 @@ final class TownBootstrap {
                 }
                 min = Math.min(min, surface);
                 max = Math.max(max, surface);
-                if (max - min > MAX_HEIGHT_DIFFERENCE) {
+                if (max - min > maxHeightDifference) {
                     return null;
                 }
             }
@@ -350,12 +377,26 @@ final class TownBootstrap {
         private final MinecraftServer server;
         private final ServerLevel level;
         private final List<Consumer<BlockPos>> waiters = new ArrayList<>();
+        private int heightDifferenceLimitIndex;
         private boolean completed;
         private boolean cancelled;
 
         private BootstrapRun(ServerLevel level) {
             this.server = level.getServer();
             this.level = level;
+        }
+
+        private int heightDifferenceLimit() {
+            return HEIGHT_DIFFERENCE_LIMITS[heightDifferenceLimitIndex];
+        }
+
+        private boolean relaxHeightDifferenceLimit() {
+            if (heightDifferenceLimitIndex + 1
+                    >= HEIGHT_DIFFERENCE_LIMITS.length) {
+                return false;
+            }
+            heightDifferenceLimitIndex++;
+            return true;
         }
     }
 }
