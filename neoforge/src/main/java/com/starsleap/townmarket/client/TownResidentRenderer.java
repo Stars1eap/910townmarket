@@ -11,25 +11,6 @@ public final class TownResidentRenderer extends HumanoidMobRenderer<
         TownResidentRenderState,
         ResidentNpcModel
         > {
-    private static final Identifier[] TEXTURES = {
-            texture("male_street"),
-            texture("male_farmer"),
-            texture("male_craftsman"),
-            texture("male_elder"),
-            texture("female_gardener"),
-            texture("female_baker"),
-            texture("female_elder"),
-            texture("female_youth"),
-            texture("male_miner"),
-            texture("male_merchant"),
-            texture("male_scholar"),
-            texture("male_child"),
-            texture("female_weaver"),
-            texture("female_innkeeper"),
-            texture("female_elder_blue"),
-            texture("female_child")
-    };
-
     public TownResidentRenderer(EntityRendererProvider.Context context) {
         super(
                 context,
@@ -55,17 +36,16 @@ public final class TownResidentRenderer extends HumanoidMobRenderer<
         state.child = TownResident.isChildVariant(state.variant);
         state.elder = TownResident.isElderVariant(state.variant);
         state.specialQuestGiver = "special_quest_giver".equals(entity.npcType());
+        NpcSkinProfile profile = NpcSkinProfiles.get(
+                state.variant,
+                state.specialQuestGiver
+        );
+        state.widthScale = profile.widthScale();
+        state.bodyTilt = profile.bodyTilt();
     }
 
     @Override
     public Identifier getTextureLocation(TownResidentRenderState state) {
-        return TEXTURES[Math.floorMod(state.variant, TEXTURES.length)];
-    }
-
-    private static Identifier texture(String name) {
-        return Identifier.fromNamespaceAndPath(
-                TownMarketMod.MOD_ID,
-                "textures/entity/resident/" + name + ".png"
-        );
+        return NpcSkinTextures.texture(state.variant, state.specialQuestGiver);
     }
 }

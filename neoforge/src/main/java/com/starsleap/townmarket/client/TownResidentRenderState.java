@@ -8,4 +8,6 @@ public final class TownResidentRenderState extends HumanoidRenderState {
     public boolean child;
     public boolean elder;
     public boolean specialQuestGiver;
+    public float widthScale = 1.0F;
+    public float bodyTilt;
 }

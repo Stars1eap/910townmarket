@@ -2105,10 +2105,17 @@ final class TownMarketTownBuilder {
             case GUARD -> MarketGuard.spawn(
                     level,
                     task.pos(),
-                    0.0F,
+                    guardFacing(task.role()),
                     task.role()
             ) != null;
         };
+    }
+
+    private static float guardFacing(String role) {
+        if (role.contains("北门")) return 180.0F;
+        if (role.contains("西门")) return 90.0F;
+        if (role.contains("东门")) return -90.0F;
+        return 0.0F;
     }
 
     private static List<BlockPos> guardPositions(BlockPos floor) {

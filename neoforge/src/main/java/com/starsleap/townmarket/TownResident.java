@@ -15,7 +15,6 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
-import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.level.Level;
@@ -49,14 +48,7 @@ public final class TownResident extends PathfinderMob {
                 return NpcAiThrottle.shouldThink(TownResident.this) && super.canUse();
             }
         });
-        goalSelector.addGoal(4, new WaterAvoidingRandomStrollGoal(this, 0.55) {
-            @Override
-            public boolean canUse() {
-                return NpcAiThrottle.shouldThink(TownResident.this)
-                        && !entityTags().contains(SPECIAL_TAG)
-                        && super.canUse();
-            }
-        });
+        goalSelector.addGoal(4, new ResidentWanderGoal(this));
         goalSelector.addGoal(7, new LookAtPlayerGoal(this, Player.class, 10.0F) {
             @Override
             public boolean canUse() {
@@ -81,6 +73,14 @@ public final class TownResident extends PathfinderMob {
                 HOME_KEY,
                 blockPosition().asLong()
         ));
+        if (entityTags().contains(SPECIAL_TAG)) {
+            getNavigation().stop();
+            Player nearby = level.getNearestPlayer(this, 10.0);
+            if (nearby != null) {
+                getLookControl().setLookAt(nearby, 30.0F, 30.0F);
+            }
+            return;
+        }
         double homeDistance = distanceToSqr(
                 home.getX() + 0.5,
                 home.getY(),
@@ -133,6 +133,8 @@ public final class TownResident extends PathfinderMob {
         resident.setVariant(variant);
         resident.setPersistenceRequired();
         resident.getNavigation().setCanOpenDoors(true);
+        resident.getNavigation().setCanFloat(false);
+        resident.getNavigation().setMaxVisitedNodesMultiplier(0.8F);
         resident.setCustomName(Component.literal(name).withStyle(ChatFormatting.AQUA));
         resident.setCustomNameVisible(false);
         resident.addTag(RESIDENT_TAG);
@@ -184,6 +186,10 @@ public final class TownResident extends PathfinderMob {
             resident.setCustomNameVisible(true);
             resident.addTag(SPECIAL_TAG);
             resident.setNpcType("special_quest_giver");
+            resident.setYRot(180.0F);
+            resident.setYHeadRot(180.0F);
+            resident.setYBodyRot(180.0F);
+            resident.getNavigation().setCanOpenDoors(false);
             if (resident.getAttribute(Attributes.SCALE) != null) {
                 resident.getAttribute(Attributes.SCALE).setBaseValue(1.02);
             }

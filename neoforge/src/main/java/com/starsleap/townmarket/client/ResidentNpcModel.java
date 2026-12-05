@@ -40,9 +40,15 @@ public final class ResidentNpcModel extends HumanoidModel<TownResidentRenderStat
     public void setupAnim(TownResidentRenderState state) {
         super.setupAnim(state);
         skirt.visible = state.female;
+        float width = state.widthScale <= 0.0F ? 1.0F : state.widthScale;
+        body.xScale = width;
+        leftArm.xScale = width * 0.96F;
+        rightArm.xScale = width * 0.96F;
+        leftLeg.xScale = width;
+        rightLeg.xScale = width;
         if (state.elder) {
-            body.xRot += 0.08F;
-            head.xRot -= 0.05F;
+            body.xRot += state.bodyTilt;
+            head.xRot -= state.bodyTilt * 0.55F;
         }
     }
 }

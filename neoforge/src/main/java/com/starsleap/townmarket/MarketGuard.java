@@ -25,11 +25,15 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.Level;
 
+import java.util.List;
+
 public final class MarketGuard extends PathfinderMob implements RangedAttackMob {
     public static final String GUARD_TAG = "townmarket910_guard";
     private static final String ROLE_KEY = "townmarket910_role";
     private static final String HOME_KEY = "townmarket910_home";
     private static final String PATROL_AXIS_KEY = "townmarket910_patrol_axis";
+    private static final String PATROL_CURSOR_KEY = "townmarket910_patrol_cursor";
+    private static final String PATROL_WAIT_KEY = "townmarket910_patrol_wait";
 
     public MarketGuard(EntityType<? extends MarketGuard> entityType, Level level) {
         super(entityType, level);
@@ -103,6 +107,9 @@ public final class MarketGuard extends PathfinderMob implements RangedAttackMob 
     protected void customServerAiStep(ServerLevel level) {
         super.customServerAiStep(level);
         LivingEntity target = getTarget();
+        if (target != null) {
+            return;
+        }
         if (target == null) {
             Player player = level.getNearestPlayer(this, 12.0);
             if (player != null) {
@@ -111,68 +118,10 @@ public final class MarketGuard extends PathfinderMob implements RangedAttackMob 
         }
         String role = role();
         BlockPos home = home();
-        if ("城墙巡逻".equals(role)) {
-            if (tickCount % 120 == 0
-                    && target == null
-                    && NpcAiThrottle.canRepath(this)) {
-                String axis = getPersistentData().getStringOr(PATROL_AXIS_KEY, "x");
-                int distance = getRandom().nextIntBetweenInclusive(-24, 24);
-                double x = "x".equals(axis) ? home.getX() + distance + 0.5 : home.getX() + 0.5;
-                double z = "z".equals(axis) ? home.getZ() + distance + 0.5 : home.getZ() + 0.5;
-                getNavigation().moveTo(x, home.getY(), z, 0.72);
-            }
-        } else if ("主干道巡逻".equals(role)) {
-            if (tickCount % 120 == 0
-                    && target == null
-                    && NpcAiThrottle.canRepath(this)) {
-                int dz = getRandom().nextIntBetweenInclusive(-22, 22);
-                getNavigation().moveTo(
-                        home.getX() + 0.5,
-                        home.getY(),
-                        home.getZ() + dz + 0.5,
-                        0.7
-                );
-            }
-        } else if ("支路巡逻".equals(role)) {
-            if (tickCount % 120 == 0
-                    && target == null
-                    && NpcAiThrottle.canRepath(this)) {
-                int dx = getRandom().nextIntBetweenInclusive(-10, 10);
-                int dz = getRandom().nextIntBetweenInclusive(-10, 10);
-                getNavigation().moveTo(
-                        home.getX() + dx + 0.5,
-                        home.getY(),
-                        home.getZ() + dz + 0.5,
-                        0.68
-                );
-            }
-        } else if (role.contains("巡逻")) {
-            if (tickCount % 120 == 0
-                    && target == null
-                    && NpcAiThrottle.canRepath(this)) {
-                int dx = getRandom().nextIntBetweenInclusive(-30, 30);
-                int dz = getRandom().nextIntBetweenInclusive(-30, 30);
-                getNavigation().moveTo(
-                        home.getX() + dx + 0.5,
-                        home.getY(),
-                        home.getZ() + dz + 0.5,
-                        0.75
-                );
-            }
-        } else if ("市场守卫".equals(role)) {
-            if (tickCount % 160 == 0
-                    && target == null
-                    && NpcAiThrottle.canRepath(this)) {
-                int dx = getRandom().nextIntBetweenInclusive(-5, 5);
-                int dz = getRandom().nextIntBetweenInclusive(-5, 5);
-                getNavigation().moveTo(
-                        home.getX() + dx + 0.5,
-                        home.getY(),
-                        home.getZ() + dz + 0.5,
-                        0.58
-                );
-            }
+        if (role.contains("巡逻")) {
+            tickPatrol(role);
         } else if (!"哨塔".equals(role)
+                && !"市场守卫".equals(role)
                 && distanceToSqr(home.getX() + 0.5, home.getY(), home.getZ() + 0.5) > 100.0
                 && NpcAiThrottle.canRepath(this)) {
             getNavigation().moveTo(home.getX() + 0.5, home.getY(), home.getZ() + 0.5, 0.8);
@@ -206,6 +155,8 @@ public final class MarketGuard extends PathfinderMob implements RangedAttackMob 
         guard.setPersistenceRequired();
         guard.setPermanentlyInvulnerable(true);
         guard.setNoAi(false);
+        guard.getNavigation().setCanFloat(false);
+        guard.getNavigation().setMaxVisitedNodesMultiplier(0.7F);
         guard.setSilent(true);
         guard.addTag(GUARD_TAG);
         guard.getPersistentData().putString(ROLE_KEY, role);
@@ -230,7 +181,24 @@ public final class MarketGuard extends PathfinderMob implements RangedAttackMob 
                         ? ModItems.GUARD_BOW.get()
                         : ModItems.GUARD_BLADE.get())
         );
-        guard.setDropChance(EquipmentSlot.MAINHAND, 0.0F);
+        guard.setItemSlot(
+                EquipmentSlot.HEAD,
+                new ItemStack("哨塔".equals(role) ? Items.CHAINMAIL_HELMET : Items.IRON_HELMET)
+        );
+        guard.setItemSlot(
+                EquipmentSlot.CHEST,
+                new ItemStack("哨塔".equals(role) ? Items.CHAINMAIL_CHESTPLATE : Items.IRON_CHESTPLATE)
+        );
+        guard.setItemSlot(
+                EquipmentSlot.FEET,
+                new ItemStack("哨塔".equals(role) ? Items.CHAINMAIL_BOOTS : Items.IRON_BOOTS)
+        );
+        if (!"哨塔".equals(role)) {
+            guard.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+        }
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            guard.setDropChance(slot, 0.0F);
+        }
     }
 
     private boolean isRangedRole() {
@@ -255,6 +223,112 @@ public final class MarketGuard extends PathfinderMob implements RangedAttackMob 
                 HOME_KEY,
                 blockPosition().asLong()
         ));
+    }
+
+    private void tickPatrol(String role) {
+        long now = level().getGameTime();
+        long waitUntil = getPersistentData().getLongOr(PATROL_WAIT_KEY, 0L);
+        if (now < waitUntil || getNavigation().isInProgress()) {
+            return;
+        }
+        if (!isPatrolLeader()) {
+            MarketGuard leader = findPatrolLeader(role);
+            if (leader != null) {
+                double distance = distanceToSqr(leader);
+                if (distance > 2.25 && NpcAiThrottle.canRepath(this)) {
+                    getNavigation().moveTo(leader, 0.72);
+                }
+                return;
+            }
+        }
+        List<BlockPos> route = patrolRoute(role);
+        int cursor = Math.floorMod(
+                getPersistentData().getIntOr(PATROL_CURSOR_KEY, 0),
+                route.size()
+        );
+        BlockPos target = route.get(cursor);
+        double distance = distanceToSqr(
+                target.getX() + 0.5,
+                target.getY(),
+                target.getZ() + 0.5
+        );
+        if (distance <= 4.0) {
+            getPersistentData().putInt(
+                    PATROL_CURSOR_KEY,
+                    (cursor + 1) % route.size()
+            );
+            getPersistentData().putLong(
+                    PATROL_WAIT_KEY,
+                    now + 20L + Math.floorMod(getId(), 21)
+            );
+            return;
+        }
+        if ((getNavigation().isDone() || getNavigation().isStuck())
+                && NpcAiThrottle.canRepath(this)) {
+            if (getNavigation().isStuck()) {
+                getNavigation().stop();
+                getPersistentData().putLong(
+                        PATROL_WAIT_KEY,
+                        now + 40L + Math.floorMod(getId(), 21)
+                );
+            }
+            getNavigation().moveTo(
+                    target.getX() + 0.5,
+                    target.getY(),
+                    target.getZ() + 0.5,
+                    role.contains("巡逻") ? 0.4 : 0.32
+            );
+        }
+    }
+
+    private List<BlockPos> patrolRoute(String role) {
+        BlockPos home = home();
+        if ("城墙巡逻".equals(role)) {
+            String axis = getPersistentData().getStringOr(PATROL_AXIS_KEY, "x");
+            if ("x".equals(axis)) {
+                return List.of(
+                        home.offset(-18, 0, 0),
+                        home.offset(18, 0, 0),
+                        home.offset(30, 0, 0),
+                        home.offset(-30, 0, 0)
+                );
+            }
+            return List.of(
+                    home.offset(0, 0, -18),
+                    home.offset(0, 0, 18),
+                    home.offset(0, 0, 30),
+                    home.offset(0, 0, -30)
+            );
+        }
+        if ("主干道巡逻".equals(role)) {
+            return List.of(
+                    home.offset(0, 0, -16),
+                    home.offset(0, 0, 16),
+                    home.offset(8, 0, 0),
+                    home.offset(-8, 0, 0)
+            );
+        }
+        return List.of(
+                home.offset(6, 0, 0),
+                home.offset(0, 0, 6),
+                home.offset(-6, 0, 0),
+                home.offset(0, 0, -6)
+        );
+    }
+
+    private boolean isPatrolLeader() {
+        return Math.floorMod(home().asLong(), 3) == 0;
+    }
+
+    private MarketGuard findPatrolLeader(String role) {
+        return level().getEntitiesOfClass(
+                MarketGuard.class,
+                getBoundingBox().inflate(24.0),
+                candidate -> candidate != this
+                        && role.equals(candidate.role())
+                        && candidate.isPatrolLeader()
+        ).stream().min(java.util.Comparator.comparingDouble(this::distanceToSqr))
+                .orElse(null);
     }
 
     public static MarketGuard spawn(

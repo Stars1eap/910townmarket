@@ -1,0 +1,28 @@
+{
+  "profiles": [
+    {"id":0,"skin_type":"male_light","hair_style":"short_dark","outfit_type":"commoner","accessory":"none","width_scale":1.0,"body_tilt":0.0},
+    {"id":1,"skin_type":"male_tan","hair_style":"short_brown","outfit_type":"farmer","accessory":"apron","width_scale":1.02,"body_tilt":0.0},
+    {"id":2,"skin_type":"male_dark","hair_style":"short_dark","outfit_type":"smith","accessory":"hat_yellow","width_scale":1.06,"body_tilt":0.0},
+    {"id":3,"skin_type":"elder_male","hair_style":"silver_short","outfit_type":"elder","accessory":"glasses","width_scale":0.98,"body_tilt":0.11},
+    {"id":4,"skin_type":"female_light","hair_style":"black_bun","outfit_type":"commoner","accessory":"scarf","width_scale":0.93,"body_tilt":0.0},
+    {"id":5,"skin_type":"female_tan","hair_style":"short_brown","outfit_type":"baker","accessory":"apron","width_scale":0.94,"body_tilt":0.0},
+    {"id":6,"skin_type":"elder_female","hair_style":"grey_bun","outfit_type":"elder","accessory":"glasses","width_scale":0.91,"body_tilt":0.13},
+    {"id":7,"skin_type":"child_female","hair_style":"child_mop","outfit_type":"commoner","accessory":"none","width_scale":0.86,"body_tilt":0.0},
+    {"id":8,"skin_type":"male_dark","hair_style":"black_bun","outfit_type":"scholar","accessory":"glasses","width_scale":0.98,"body_tilt":0.0},
+    {"id":9,"skin_type":"male_tan","hair_style":"short_brown","outfit_type":"merchant","accessory":"hat_blue","width_scale":1.01,"body_tilt":0.0},
+    {"id":10,"skin_type":"male_light","hair_style":"silver_short","outfit_type":"scholar","accessory":"glasses","width_scale":0.99,"body_tilt":0.03},
+    {"id":11,"skin_type":"child_male","hair_style":"child_mop","outfit_type":"commoner","accessory":"hat_yellow","width_scale":0.84,"body_tilt":0.0},
+    {"id":12,"skin_type":"female_dark","hair_style":"auburn_wave","outfit_type":"weaver","accessory":"scarf","width_scale":0.95,"body_tilt":0.0},
+    {"id":13,"skin_type":"female_tan","hair_style":"black_bun","outfit_type":"merchant","accessory":"apron","width_scale":0.95,"body_tilt":0.0},
+    {"id":14,"skin_type":"elder_female","hair_style":"grey_bun","outfit_type":"elder","accessory":"hat_blue","width_scale":0.9,"body_tilt":0.14},
+    {"id":15,"skin_type":"child_female","hair_style":"child_mop","outfit_type":"commoner","accessory":"none","width_scale":0.82,"body_tilt":0.0}
+  ],
+  "special_profiles": [
+    {"variant":2,"skin_type":"male_tan","hair_style":"short_brown","outfit_type":"merchant","accessory":"special_halo","width_scale":1.02,"body_tilt":0.0},
+    {"variant":5,"skin_type":"female_tan","hair_style":"black_bun","outfit_type":"baker","accessory":"special_halo","width_scale":0.96,"body_tilt":0.0},
+    {"variant":0,"skin_type":"male_light","hair_style":"short_dark","outfit_type":"scholar","accessory":"special_halo","width_scale":1.0,"body_tilt":0.0},
+    {"variant":4,"skin_type":"female_light","hair_style":"auburn_wave","outfit_type":"weaver","accessory":"special_halo","width_scale":0.95,"body_tilt":0.0},
+    {"variant":1,"skin_type":"male_tan","hair_style":"short_brown","outfit_type":"smith","accessory":"special_halo","width_scale":1.05,"body_tilt":0.0},
+    {"variant":0,"skin_type":"male_dark","hair_style":"silver_short","outfit_type":"merchant","accessory":"special_halo","width_scale":1.0,"body_tilt":0.0}
+  ]
+}

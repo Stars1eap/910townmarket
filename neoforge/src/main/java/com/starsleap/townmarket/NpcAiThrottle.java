@@ -14,19 +14,26 @@ final class NpcAiThrottle {
         if (nearby != null) {
             return true;
         }
-        return Math.floorMod(mob.tickCount + mob.getId(), 4) == 0;
+        return Math.floorMod(mob.tickCount + mob.getId(), 20) == 0;
     }
 
     static boolean canRepath(Mob mob) {
+        if (mob.getNavigation().isInProgress()) {
+            return false;
+        }
         var server = mob.level().getServer();
         long now = server == null ? mob.level().getGameTime() : server.getTickCount();
         long last = mob.getPersistentData().getLongOr(LAST_REPATH_KEY, Long.MIN_VALUE);
-        if (mob.getNavigation().isDone()
-                || last == Long.MIN_VALUE
-                || now - last >= 100L) {
+        if (last == Long.MIN_VALUE || now - last >= 100L) {
             mob.getPersistentData().putLong(LAST_REPATH_KEY, now);
             return true;
         }
         return false;
+    }
+
+    static void markRepath(Mob mob) {
+        var server = mob.level().getServer();
+        long now = server == null ? mob.level().getGameTime() : server.getTickCount();
+        mob.getPersistentData().putLong(LAST_REPATH_KEY, now);
     }
 }

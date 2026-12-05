@@ -98,6 +98,33 @@ const residents = readdirSync(join(
 if (residents.length < 16) {
   fail(`Expected at least 16 resident skins, found ${residents.length}`);
 }
+const skinProfiles = JSON.parse(readFileSync(join(
+  resources, "assets", "townmarket910", "npc_skins", "profiles.json"
+), "utf8"));
+for (const profile of [...skinProfiles.profiles, ...skinProfiles.special_profiles]) {
+  for (const [folder, field] of [
+    ["base", "skin_type"],
+    ["hair", "hair_style"],
+    ["outfit", "outfit_type"],
+    ["accessory", "accessory"]
+  ]) {
+    const path = join(
+      resources,
+      "assets",
+      "townmarket910",
+      "textures",
+      "entity",
+      "resident",
+      folder,
+      `${profile[field]}.png`
+    );
+    try {
+      statSync(path);
+    } catch {
+      fail(`Missing NPC appearance layer: ${folder}/${profile[field]}.png`);
+    }
+  }
+}
 for (const derivative of [
   "bone_meal", "blaze_powder", "magma_cream", "ender_eye", "paper"
 ]) {
