@@ -32,6 +32,7 @@ import java.util.concurrent.CompletableFuture;
 public final class VillageMarketCommands {
     private static final int TELEPORT_LOAD_RADIUS = 1;
     private static final int REFRESH_LOAD_RADIUS = 4;
+    private static final int LOCATE_CHUNK_RADIUS = 512;
     private static final Map<UUID, Long> LAST_EMPTY_FEEDBACK = new HashMap<>();
     private static final TagKey<Structure> MARKET_OUTPOST_TAG = TagKey.create(
             net.minecraft.core.registries.Registries.STRUCTURE,
@@ -172,12 +173,13 @@ public final class VillageMarketCommands {
         BlockPos found = level.findNearestMapStructure(
                 MARKET_OUTPOST_TAG,
                 player.blockPosition(),
-                128,
+                LOCATE_CHUNK_RADIUS,
                 false
         );
         if (found == null) {
             player.sendSystemMessage(Component.literal(
-                    "当前维度附近没有找到 910 黑市结构。可以扩大探索范围后再试。"
+                    "当前维度约 8192 格内没有找到 910菜市场结构。"
+                            + "请确认世界是在安装本版本后新建的。"
             ).withStyle(ChatFormatting.YELLOW));
             return;
         }
@@ -187,14 +189,14 @@ public final class VillageMarketCommands {
                 found.getZ() + 0.5
         ));
         player.sendSystemMessage(Component.literal(
-                "最近的 910 未探索摊位：" + directionTo(player, found)
+                "最近的 910菜市场城镇：" + directionTo(player, found)
                         + " · 地表坐标 " + found.getX() + ", " + found.getZ()
                         + " · 约 " + (int) distance + " 格"
         ).withStyle(ChatFormatting.GREEN));
         if (!teleport) {
             return;
         }
-        queueTeleport(player, level, found, "未探索摊位");
+        queueTeleport(player, level, found, "未探索城镇");
     }
 
     private static int refreshStructure(ServerPlayer player) {
@@ -204,7 +206,7 @@ public final class VillageMarketCommands {
         BlockPos found = level.findNearestMapStructure(
                 MARKET_OUTPOST_TAG,
                 player.blockPosition(),
-                256,
+                LOCATE_CHUNK_RADIUS,
                 false
         );
         if (found == null) {
@@ -283,9 +285,7 @@ public final class VillageMarketCommands {
     private static int teleportNearest(ServerPlayer player) {
         StallLocation stall = nearestLocation(player);
         if (stall == null) {
-            player.sendSystemMessage(Component.literal("当前没有可传送的 910菜市场城镇。")
-                    .withStyle(ChatFormatting.RED));
-            return 0;
+            return locateStructure(player, true);
         }
         return doTeleport(player, stall);
     }
@@ -315,7 +315,7 @@ public final class VillageMarketCommands {
                     .withStyle(ChatFormatting.RED));
             return 0;
         }
-        queueTeleport(player, level, stall.pos, "已记录摊位");
+        queueTeleport(player, level, stall.pos, "已记录城镇");
         return 1;
     }
 

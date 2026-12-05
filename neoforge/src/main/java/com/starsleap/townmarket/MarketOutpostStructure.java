@@ -40,8 +40,10 @@ public final class MarketOutpostStructure extends Structure {
     ) {
         int min = Integer.MAX_VALUE;
         int max = Integer.MIN_VALUE;
-        for (int dx = -57; dx <= 57; dx += 19) {
-            for (int dz = -57; dz <= 57; dz += 19) {
+        int validSamples = 0;
+        int rejectedSamples = 0;
+        for (int dx = -45; dx <= 45; dx += 15) {
+            for (int dz = -45; dz <= 45; dz += 15) {
                 int x = centerX + dx;
                 int z = centerZ + dz;
                 int height = context.chunkGenerator().getFirstOccupiedHeight(
@@ -51,9 +53,6 @@ public final class MarketOutpostStructure extends Structure {
                         context.heightAccessor(),
                         context.randomState()
                 );
-                if (height <= context.heightAccessor().getMinY() + 4) {
-                    return null;
-                }
                 NoiseColumn column = context.chunkGenerator().getBaseColumn(
                         x,
                         z,
@@ -62,16 +61,25 @@ public final class MarketOutpostStructure extends Structure {
                 );
                 BlockState surface = column.getBlock(height - 1);
                 BlockState above = column.getBlock(height);
-                if (!surface.getFluidState().isEmpty()
-                        || !above.getFluidState().isEmpty()
-                        || surface.isAir()) {
-                    return null;
+                if (height <= context.heightAccessor().getMinY() + 4
+                        || surface.isAir()
+                        || !surface.getFluidState().isEmpty()
+                        || !above.getFluidState().isEmpty()) {
+                    rejectedSamples++;
+                    continue;
                 }
+                validSamples++;
                 min = Math.min(min, height);
                 max = Math.max(max, height);
             }
         }
-        return max - min <= 16 ? max : null;
+        // The old check rejected almost every village as soon as the town grew
+        // past 100 blocks. Keep a dry, buildable sample majority and allow the
+        // foundation/terrain adaptation to handle ordinary hills.
+        if (validSamples < 24 || rejectedSamples > 25 || max - min > 64) {
+            return null;
+        }
+        return max;
     }
 
     @Override

@@ -50,6 +50,14 @@ final class MarketOutpostDecorations {
                 if (!pending.key().dimension().equals(level.dimension())) {
                     continue;
                 }
+                if (isCenterChunkLoaded(level, pending.origin())) {
+                    // Register the town and teleport anchor as soon as its center
+                    // exists. Full banner/chest decoration still waits for the
+                    // complete footprint, but the town no longer disappears from
+                    // the admin list while outer chunks are unloaded.
+                    TownNpcLoader.register(level, pending.origin());
+                    VillageMarketStall.rememberPlacement(level, pending.origin());
+                }
                 if (!isDecorationAreaLoaded(level, pending.origin())) {
                     continue;
                 }
@@ -70,6 +78,10 @@ final class MarketOutpostDecorations {
                 processed++;
             }
         }
+    }
+
+    private static boolean isCenterChunkLoaded(ServerLevel level, BlockPos origin) {
+        return level.getChunkSource().getChunkNow(origin.getX() >> 4, origin.getZ() >> 4) != null;
     }
 
     private static boolean isDecorationAreaLoaded(ServerLevel level, BlockPos origin) {
