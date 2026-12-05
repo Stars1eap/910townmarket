@@ -14,12 +14,10 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.server.permissions.Permissions;
-import net.minecraft.tags.TagKey;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.levelgen.structure.Structure;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -34,12 +32,7 @@ public final class VillageMarketCommands {
     private static final int TELEPORT_LOAD_RADIUS = 1;
     private static final int REFRESH_LOAD_RADIUS = 6;
     private static final int NORTH_APPROACH_OFFSET = -120;
-    private static final int LOCATE_CHUNK_RADIUS = 96;
     private static final Map<UUID, Long> LAST_EMPTY_FEEDBACK = new HashMap<>();
-    private static final TagKey<Structure> MARKET_OUTPOST_TAG = TagKey.create(
-            net.minecraft.core.registries.Registries.STRUCTURE,
-            Identifier.fromNamespaceAndPath(TownMarketMod.MOD_ID, "market_towns")
-    );
 
     private VillageMarketCommands() {
     }
@@ -179,41 +172,10 @@ public final class VillageMarketCommands {
             return 1;
         }
         player.sendSystemMessage(Component.literal(
-                "尚未登记可用的 910 城镇，正在小范围扫描结构；此操作可能需要短暂等待。"
-        ).withStyle(ChatFormatting.AQUA));
-        level.getServer().execute(() -> {
-            if (!player.isAlive() || player.level() != level) {
-                return;
-            }
-            BlockPos found = level.findNearestMapStructure(
-                    MARKET_OUTPOST_TAG,
-                    player.blockPosition(),
-                    LOCATE_CHUNK_RADIUS,
-                    false
-            );
-            if (found == null) {
-                player.sendSystemMessage(Component.literal(
-                        "当前维度没有找到 910菜市场城镇结构。"
-                                + "请确认世界使用本版本新建。"
-                ).withStyle(ChatFormatting.YELLOW));
-                return;
-            }
-            BlockPos destination = northApproach(found);
-            double distance = Math.sqrt(player.distanceToSqr(
-                    destination.getX() + 0.5,
-                    destination.getY() + 1,
-                    destination.getZ() + 0.5
-            ));
-            player.sendSystemMessage(Component.literal(
-                    "最近 910菜市场城镇：" + directionTo(player, destination)
-                            + " · 北门外集合点 " + destination.getX() + ", "
-                            + destination.getZ() + " · 约 " + (int) distance + " 格"
-            ).withStyle(ChatFormatting.GREEN));
-            if (teleport) {
-                queueTeleport(player, level, destination, "北门外集合点");
-            }
-        });
-        return 1;
+                "当前维度还没有实际生成并登记的 910 城镇。"
+                        + "请先让玩家接近城镇完成区块生成，或创建新的城镇世界。"
+        ).withStyle(ChatFormatting.YELLOW));
+        return 0;
     }
 
     private static int refreshStructure(ServerPlayer player) {
