@@ -5,7 +5,9 @@
   "item.townmarket910.guide_book": "910 Market Guide",
   "item.townmarket910.terminal_core": "910 Terminal Board",
   "item.townmarket910.emerald_bundle": "Emerald Energy Module",
-  "item.townmarket910.iron_bundle": "Reinforced Iron Frame"
+  "item.townmarket910.iron_bundle": "Reinforced Iron Frame",
+  "block.townmarket910.market_crate": "910 Black Market Crate",
+  "item.townmarket910.market_crate": "910 Black Market Crate"
 }
 
 

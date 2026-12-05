@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>910 Black Market Crate</title>
+  <style>
+    html, body {
+      width: 16px;
+      height: 16px;
+      margin: 0;
+      overflow: hidden;
+      background: #3a2117;
+    }
+
+    canvas {
+      display: block;
+      width: 16px;
+      height: 16px;
+      image-rendering: pixelated;
+    }
+  </style>
+</head>
+<body>
+<canvas id="texture" width="16" height="16"></canvas>
+<script>
+  const context = document.getElementById("texture").getContext("2d");
+  const palette = {
+    outline: "#2b1711",
+    dark: "#5b321f",
+    wood: "#8a5231",
+    light: "#b97842",
+    highlight: "#d89b5b",
+    metal: "#d3a63e",
+    metalLight: "#f1d275",
+    teal: "#2a8c80"
+  };
+
+  context.fillStyle = palette.outline;
+  context.fillRect(0, 0, 16, 16);
+  context.fillStyle = palette.dark;
+  context.fillRect(1, 1, 14, 14);
+
+  for (let y = 2; y < 15; y += 4) {
+    context.fillStyle = palette.wood;
+    context.fillRect(2, y, 12, 3);
+    context.fillStyle = palette.light;
+    context.fillRect(3, y, 10, 1);
+    context.fillStyle = palette.dark;
+    context.fillRect(2, y + 3, 12, 1);
+  }
+
+  context.fillStyle = palette.outline;
+  context.fillRect(1, 1, 2, 14);
+  context.fillRect(13, 1, 2, 14);
+  context.fillStyle = palette.metal;
+  context.fillRect(2, 1, 1, 14);
+  context.fillRect(13, 1, 1, 14);
+
+  context.fillStyle = palette.metalLight;
+  context.fillRect(2, 2, 1, 1);
+  context.fillRect(13, 2, 1, 1);
+  context.fillRect(2, 13, 1, 1);
+  context.fillRect(13, 13, 1, 1);
+
+  context.fillStyle = palette.outline;
+  context.fillRect(5, 5, 6, 6);
+  context.fillStyle = palette.teal;
+  context.fillRect(6, 6, 4, 4);
+  context.fillStyle = palette.metalLight;
+  context.fillRect(7, 7, 2, 2);
+</script>
+</body>
+</html>

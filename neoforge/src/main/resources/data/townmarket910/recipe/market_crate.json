@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "group": "910_market",
+  "pattern": [
+    "PPP",
+    "PGP",
+    "PPP"
+  ],
+  "key": {
+    "P": "#minecraft:planks",
+    "G": "minecraft:gold_ingot"
+  },
+  "result": {
+    "id": "townmarket910:market_crate",
+    "count": 1
+  },
+  "show_notification": true
+}

@@ -32,6 +32,9 @@ public final class TeamStore {
     public Set<String> globalUnlockedChannels = new LinkedHashSet<>();
     public Set<String> authorizedPlayers = new LinkedHashSet<>();
     public Set<String> guideDeliveredPlayers = new LinkedHashSet<>();
+    public Map<String, Double> vendorContributions = new LinkedHashMap<>();
+    public Set<String> vendorRewardedPlayers = new LinkedHashSet<>();
+    public Set<String> marketStalls = new LinkedHashSet<>();
 
     public static TeamStore load(Path file) {
         return load(file, null);
@@ -262,6 +265,21 @@ public final class TeamStore {
             guideDeliveredPlayers = new LinkedHashSet<>();
         }
         guideDeliveredPlayers.removeIf(value -> value == null || value.isBlank());
+        if (vendorContributions == null) {
+            vendorContributions = new LinkedHashMap<>();
+        } else {
+            vendorContributions.entrySet().removeIf(
+                    entry -> entry.getKey() == null || entry.getValue() == null
+            );
+        }
+        if (vendorRewardedPlayers == null) {
+            vendorRewardedPlayers = new LinkedHashSet<>();
+        }
+        vendorRewardedPlayers.removeIf(value -> value == null || value.isBlank());
+        if (marketStalls == null) {
+            marketStalls = new LinkedHashSet<>();
+        }
+        marketStalls.removeIf(value -> value == null || value.isBlank());
         authorizedPlayers.removeIf(value -> value == null || value.isBlank());
         MarketState defaults = teams.get(DEFAULT_TEAM_ID);
         if (defaults == null) {

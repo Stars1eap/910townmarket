@@ -92,6 +92,7 @@ public final class TownMarketMod {
     private static final Map<String, PreparedTrade> PREPARED_TRADES = new HashMap<>();
 
     public TownMarketMod(IEventBus modBus) {
+        ModBlocks.register(modBus);
         ModItems.register(modBus);
         ModMenus.register(modBus);
         marketFile = FMLPaths.CONFIGDIR.get().resolve("townmarket910").resolve("market.json");
@@ -115,6 +116,7 @@ public final class TownMarketMod {
         NeoForge.EVENT_BUS.addListener(TownMarketMod::onPlayerLogin);
         NeoForge.EVENT_BUS.addListener(TownMarketMod::onChangedDimension);
         NeoForge.EVENT_BUS.addListener(TownMarketMod::onServerTick);
+        NeoForge.EVENT_BUS.addListener(VillageMarketEvents::onEntityInteract);
         NeoForge.EVENT_BUS.addListener(TownMarketMod::onAdvancement);
         NeoForge.EVENT_BUS.addListener(TownMarketMod::onItemPickup);
         NeoForge.EVENT_BUS.addListener(TownMarketMod::onItemFished);
@@ -935,6 +937,8 @@ public final class TownMarketMod {
                 .getChild("910")
                 .getChild("townmarket");
         marketCommands.getChildren().forEach(officialMarket::addChild);
+        VendorService.register(dispatcher);
+        VillageMarketCommands.register(dispatcher);
         TeamCommands.register(dispatcher);
         if (aePresent) {
             AeIntegration.register(dispatcher);
@@ -1158,6 +1162,7 @@ public final class TownMarketMod {
         }
         tickCounter = 0;
         MinecraftServer server = event.getServer();
+        VillageMarketStall.tick(server);
         long day = server.overworld().getGameTime() / 24000L;
         for (MarketState team : store.teams.values()) {
             if (day != team.currentDay) {
@@ -2196,6 +2201,18 @@ public final class TownMarketMod {
 
     static void grantMarketBook(ServerPlayer target) {
         adminGiveBook(target);
+    }
+
+    static boolean isVendorDonatable(String itemId) {
+        return isTradableId(itemId) && !itemId.toLowerCase(Locale.ROOT).contains("creative_");
+    }
+
+    static double vendorProgress(ServerPlayer player) {
+        return store.vendorContributions.getOrDefault(player.getUUID().toString(), 0.0);
+    }
+
+    static boolean vendorRewarded(ServerPlayer player) {
+        return store.vendorRewardedPlayers.contains(player.getUUID().toString());
     }
 
     static void grantTutorial(ServerPlayer target) {

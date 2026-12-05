@@ -37,6 +37,8 @@ public final class ModItems {
             Item::new,
             properties -> properties.stacksTo(16)
     );
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> MARKET_CRATE =
+            ITEMS.registerSimpleBlockItem("market_crate", ModBlocks.MARKET_CRATE);
     private ModItems() {
     }
 
@@ -54,6 +56,7 @@ public final class ModItems {
         event.accept(new ItemStack(TERMINAL_CORE.get()));
         event.accept(new ItemStack(EMERALD_BUNDLE.get()));
         event.accept(new ItemStack(IRON_BUNDLE.get()));
+        event.accept(new ItemStack(MARKET_CRATE.get()));
     }
 }
 

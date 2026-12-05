@@ -5,7 +5,9 @@
   "item.townmarket910.guide_book": "910菜市场使用指南",
   "item.townmarket910.terminal_core": "910终端主板",
   "item.townmarket910.emerald_bundle": "翡翠能源模块",
-  "item.townmarket910.iron_bundle": "精铁结构框架"
+  "item.townmarket910.iron_bundle": "精铁结构框架",
+  "block.townmarket910.market_crate": "910黑市木箱",
+  "item.townmarket910.market_crate": "910黑市木箱"
 }
 
 

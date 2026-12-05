@@ -97,6 +97,9 @@ public final class MarketScreens {
         if (value.startsWith("910菜市场使用指南")) {
             return new GuideScreen(menu, inventory, title);
         }
+        if (value.startsWith("910菜市场 · 黑市估价")) {
+            return new VendorScreen(menu, inventory, title);
+        }
         if (value.startsWith("910菜市场 · 阶段任务")
                 || value.startsWith("910菜市场 · 团队阶段")) {
             return new StageMapScreen(menu, inventory, title);

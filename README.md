@@ -2,7 +2,7 @@
 
 面向小型朋友服务器的 NeoForge 团队共享市场。
 
-当前版本：`v0.0.1`  
+当前版本：`v0.0.2`  
 Minecraft：`26.3`  
 加载器：`NeoForge 26.3.0.7-beta+`  
 Java：`25`
@@ -52,7 +52,7 @@ Java：`25`
 - 显示完成状态、条件进度和解锁内容
 - 支持上一任务、下一任务和详情查看
 - 自动阶段严格按顺序推进，每次只开放一个阶段
-- 内置十章线性游玩手册，从第一次进入服务器开始逐步讲解
+- 内置十一章线性游玩手册，从第一次进入服务器开始逐步讲解
 
 ### 线性游玩手册
 
@@ -66,6 +66,16 @@ Java：`25`
 - 支持从 AE 网络检索并出售允许回收的基础物资
 - 可配置 AE 网络免费供电兼容
 - AE 交易与普通交易共用余额、额度和市场供需
+
+### 村庄黑市与掮客
+
+- 玩家靠近村庄时会生成一座小型 910 黑市摊
+- 摊位由红白雨棚、深色木柱、柜台、灯笼和自定义黑市木箱组成
+- 掮客“阿玖”提供独立的物品估价界面
+- 掮客货架出售第一阶段基础物资，交易使用团队余额和每日额度
+- 按当前市场卖出价为物品实时估价
+- 累计贡献达到 100 后赠送并授权一个 910菜市场终端
+- 黑市路线与工作台合成路线并存
 
 ## 环境要求
 
@@ -93,6 +103,8 @@ Java：`25`
 4. 在主工作台组装 910 菜市场终端。
 5. 右键终端，或者按 `I` 打开市场。
 6. 打开物资任务指引，按顺序推进团队阶段。
+
+也可以跳过终端材料收集，在村庄附近寻找黑市小摊，通过掮客估价累计 100 点贡献获得终端。
 
 ## 合成路线
 
@@ -268,6 +280,10 @@ ICI
 /910 admin access grant <玩家>
 /910 admin access revoke <玩家>
 /910 admin guide [玩家]
+/910 admin stall list
+/910 admin stall nearest
+/910 admin stall tp-nearest
+/910 admin stall tp <编号>
 /910 admin unlock <阶段>
 /910 admin relock <阶段>
 /910 admin resetprices
@@ -327,7 +343,7 @@ config/910/
 产物：
 
 ```text
-neoforge/build/libs/townmarket910-neoforge-0.0.1.jar
+neoforge/build/libs/townmarket910-neoforge-0.0.2.jar
 ```
 
 ### Windows 离线构建
@@ -354,6 +370,7 @@ neoforge/build/libs/townmarket910-neoforge-0.0.1.jar
 ├── neoforge/                  NeoForge 模组源码与资源
 ├── libs/                      编译期第三方依赖
 ├── gradle/                    Gradle Wrapper
+├── tools/texture-src/         HTML Canvas 材质源文件
 ├── .github/workflows/         CI 构建工作流
 ├── build-offline.ps1          Windows 离线构建脚本
 ├── CHANGELOG.md               版本记录
@@ -362,7 +379,16 @@ neoforge/build/libs/townmarket910-neoforge-0.0.1.jar
 
 ## 当前状态
 
-`v0.0.1` 是首个公开版本，重点完成：
+`v0.0.2` 在首个公开版本基础上增加：
+
+- 村庄黑市小摊程序化生成
+- 黑市掮客 NPC 和实时估价交易界面
+- 黑市货架第一阶段商品购买
+- OP 摊位坐标搜索和传送命令
+- 贡献 100 点后获取并授权终端的第二条路线
+- 自定义 910黑市木箱和 HTML Canvas 生成材质
+
+`v0.0.1` 完成的基础内容：
 
 - 团队共享市场与阶段经济
 - 服务端终端授权与严格权限校验

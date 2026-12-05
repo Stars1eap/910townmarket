@@ -40,6 +40,19 @@ public final class MarketGuideMenu extends TownMarketMenu {
                     )
             ),
             new Page(
+                    "黑市掮客路线",
+                    "如果暂时不想收集完整终端材料，可以寻找村庄中的 910 黑市小摊，通过物品估价换取终端。",
+                    List.of(
+                            new Entry("info:vendor-find", "在村庄附近寻找红白雨棚、深色木柱和灯笼组成的小摊", Items.LANTERN),
+                            new Entry("info:vendor-npc", "右键摊位中的掮客“阿玖”，打开黑市估价界面", ModItems.MARKET_CRATE.get()),
+                            new Entry("info:vendor-shop", "上方货架出售第一阶段基础物资，使用团队余额按市场价购买", Items.EMERALD),
+                            new Entry("info:vendor-price", "界面中的每件物品都按当前团队市场卖出价实时估价", Items.EMERALD),
+                            new Entry("info:vendor-confirm", "点击物品、调整数量并再次确认后，物品才会交给掮客", Items.GOLD_INGOT),
+                            new Entry("info:vendor-reward", "累计贡献达到 100 后，掮客赠送并授权一个市场终端", Items.ENDER_EYE),
+                            new Entry("info:vendor-once", "奖励在每个世界存档中每人只发放一次；终端丢失后不会再次补发", Items.BARRIER)
+                    )
+            ),
+            new Page(
                     "材料准备",
                     "不要一开始收集全部材料。先制作指南，再按终端主板、能源模块和结构框架逐项准备。",
                     List.of(
@@ -458,6 +471,13 @@ public final class MarketGuideMenu extends TownMarketMenu {
     private static String playerActionLabel(String command) {
         return switch (command) {
             case "info:read-order" -> "阅读顺序";
+            case "info:vendor-find" -> "寻找黑市小摊";
+            case "info:vendor-npc" -> "与掮客交互";
+            case "info:vendor-shop" -> "购买前期物资";
+            case "info:vendor-price" -> "实时市场估价";
+            case "info:vendor-confirm" -> "确认交付物资";
+            case "info:vendor-reward" -> "100点终端奖励";
+            case "info:vendor-once" -> "奖励只发放一次";
             case "info:guide-materials" -> "指南材料";
             case "info:core-materials" -> "终端主板材料";
             case "info:energy-materials" -> "能源模块材料";
