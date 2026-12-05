@@ -8,6 +8,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
@@ -57,9 +58,13 @@ public final class MarketOutpostPiece extends StructurePiece {
                 boundingBox.minY() + 20,
                 boundingBox.minZ() + 92
         );
+        RandomSource townRandom = RandomSource.create(
+                origin.asLong() ^ (long) boundingBox.getXSpan() << 32
+                        ^ boundingBox.getZSpan()
+        );
         TownMarketTownBuilder.build(
                 origin,
-                random,
+                townRandom,
                 (pos, state) -> {
                     if (chunkBounds.isInside(pos)) {
                         // Builder coordinates are absolute world positions, while
@@ -77,7 +82,13 @@ public final class MarketOutpostPiece extends StructurePiece {
                         );
                     }
                 },
-                chunkBounds
+                chunkBounds,
+                (x, z) -> world.getHeight(
+                        Heightmap.Types.WORLD_SURFACE_WG,
+                        x,
+                        z
+                ) - 1,
+                TownMarketTownBuilder.templatePlacer(world)
         );
         MarketOutpostDecorations.enqueue(world.getLevel(), origin);
     }

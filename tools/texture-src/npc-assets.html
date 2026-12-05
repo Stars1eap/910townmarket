@@ -76,6 +76,24 @@
       }
     }
 
+    function drawCrest910(ctx, x, y, color) {
+      const rows = [
+        "111.010.111",
+        "101.110.101",
+        "111.010.101",
+        "001.010.101",
+        "111.111.111"
+      ];
+      ctx.fillStyle = color;
+      for (let row = 0; row < rows.length; row++) {
+        for (let col = 0; col < rows[row].length; col++) {
+          if (rows[row][col] === "1") {
+            ctx.fillRect(x + col, y + row, 1, 1);
+          }
+        }
+      }
+    }
+
     function createSkin(template, kind) {
       const canvas = document.createElement("canvas");
       canvas.width = 128;
@@ -145,7 +163,7 @@
       // Small front emblem used by the separate cap_emblem geometry.
       ctx.fillStyle = "#07131c";
       ctx.fillRect(96, 32, 14, 6);
-      drawCompactText(ctx, "910", 98, 32, "#fff0b8");
+      drawCrest910(ctx, 98, 32, "#fff0b8");
 
       // Extra brim UV: x=64..90, y=0..4.
       ctx.fillStyle = "#102d42";
@@ -159,8 +177,7 @@
       ctx.fillStyle = accent;
       ctx.fillRect(65, 17, 8, 1);
       ctx.fillRect(65, 29, 8, 1);
-      // The south face of a model box is UV-mirrored, so pre-mirror the label.
-      drawText(ctx, "910", 66, 20, 1, tactical ? "#d8d8ae" : "#f0d689", true);
+      drawCrest910(ctx, 66, 20, tactical ? "#d8d8ae" : "#f0d689");
 
       return canvas;
     }

@@ -76,10 +76,10 @@ public final class MarketOutpostStructure extends Structure {
         // The old check rejected almost every village as soon as the town grew
         // past 100 blocks. Keep a dry, buildable sample majority and allow the
         // foundation/terrain adaptation to handle ordinary hills.
-        if (validSamples < 55 || rejectedSamples > 26 || max - min > 72) {
+        if (validSamples < 72 || rejectedSamples > 9 || max - min > 5) {
             return null;
         }
-        return max;
+        return (min + max) / 2;
     }
 
     @Override

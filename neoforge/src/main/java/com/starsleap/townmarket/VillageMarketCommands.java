@@ -291,7 +291,13 @@ public final class VillageMarketCommands {
                                 origin.getX() + 94,
                                 origin.getY() + 40,
                                 origin.getZ() + 94
-                        )
+                        ),
+                        (x, z) -> level.getHeight(
+                                Heightmap.Types.WORLD_SURFACE,
+                                x,
+                                z
+                        ) - 1,
+                        TownMarketTownBuilder.templatePlacer(level)
                 );
                 MarketOutpostDecorations.repair(level, origin);
                 player.sendSystemMessage(Component.literal(

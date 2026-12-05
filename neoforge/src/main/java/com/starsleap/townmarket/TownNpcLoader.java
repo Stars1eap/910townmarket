@@ -87,11 +87,22 @@ final class TownNpcLoader {
                     ) <= visibleDistance)) {
                 continue;
             }
+            BlockPos spawnPos = TownMarketTownBuilder.findSpawnNear(level, task.pos());
             if (TownMarketTownBuilder.populationTaskExists(level, task)
-                    || !TownMarketTownBuilder.hasSpawnRoom(level, task.pos())) {
+                    || spawnPos == null) {
                 continue;
             }
-            if (TownMarketTownBuilder.spawnPopulationTask(level, task)) {
+            if (TownMarketTownBuilder.spawnPopulationTask(
+                    level,
+                    new TownMarketTownBuilder.PopulationTask(
+                            task.kind(),
+                            spawnPos,
+                            task.name(),
+                            task.variant(),
+                            task.role(),
+                            task.tag()
+                    )
+            )) {
                 remaining--;
             }
         }

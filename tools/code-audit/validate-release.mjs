@@ -54,8 +54,8 @@ const main = readFileSync(join(javaRoot, "TownMarketMod.java"), "utf8");
 const commands = readFileSync(join(javaRoot, "VillageMarketCommands.java"), "utf8");
 const policy = readFileSync(join(javaRoot, "MarketPolicy.java"), "utf8");
 
-if (!town.includes("new int[]{-44, -30, -16, 16, 30, 44}")) {
-  fail("Expected 24 authored residences");
+if (!town.includes("new int[]{-48, -24, 24, 48}")) {
+  fail("Expected authored residence clusters");
 }
 if (!town.includes('"城墙巡逻"')) {
   fail("Wall patrol guard role is missing");

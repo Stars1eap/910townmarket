@@ -30,7 +30,7 @@ public final class MarketNpcModel extends HumanoidModel<HumanoidRenderState> {
                 CubeListBuilder.create()
                         .texOffs(64, 32)
                         .addBox(-4.0F, -8.0F, -4.0F, 8.0F, 8.0F, 8.0F,
-                                new CubeDeformation(0.32F)),
+                                new CubeDeformation(0.18F)),
                 PartPose.offset(0.0F, -0.15F, -0.08F)
         );
         root.getChild("head").addOrReplaceChild(
@@ -39,10 +39,10 @@ public final class MarketNpcModel extends HumanoidModel<HumanoidRenderState> {
                         .texOffs(98, 32)
                         .addBox(
                                 -5.5F,
-                                -7.0F,
-                                -4.36F,
+                                -6.8F,
+                                -4.48F,
                                 11.0F,
-                                5.0F,
+                                4.4F,
                                 0.04F,
                                 java.util.Set.of(net.minecraft.core.Direction.NORTH)
                         ),
@@ -52,7 +52,7 @@ public final class MarketNpcModel extends HumanoidModel<HumanoidRenderState> {
                 "cap_brim",
                 CubeListBuilder.create()
                         .texOffs(64, 0)
-                        .addBox(-5.0F, -1.0F, -7.0F, 10.0F, 1.0F, 3.0F),
+                        .addBox(-4.5F, -1.35F, -5.25F, 9.0F, 0.4F, 1.25F),
                 PartPose.ZERO
         );
         root.getChild("body").addOrReplaceChild(
