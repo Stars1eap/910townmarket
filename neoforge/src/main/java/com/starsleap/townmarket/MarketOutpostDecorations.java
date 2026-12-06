@@ -12,7 +12,10 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
 
 import java.util.Map;
+import java.util.List;
+import java.util.ArrayList;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 
 /**
  * Structure generation runs on chunk worker threads. Entity spawning, block
@@ -34,6 +37,44 @@ final class MarketOutpostDecorations {
 
     static void enqueueRepair(ServerLevel level, BlockPos origin) {
         enqueue(level, origin, false);
+    }
+
+    static BlockPos findPendingBuildNear(
+            ServerLevel level,
+            BlockPos near,
+            double maxDistanceSqr
+    ) {
+        BlockPos best = null;
+        double bestDistance = maxDistanceSqr;
+        for (PendingOutpost pending : PENDING.values()) {
+            if (!pending.build
+                    || pending.loadFailed
+                    || !pending.key().dimension().equals(level.dimension())) {
+                continue;
+            }
+            double dx = pending.origin().getX() + 0.5 - near.getX();
+            double dz = pending.origin().getZ() + 0.5 - near.getZ();
+            double distance = dx * dx + dz * dz;
+            if (distance <= bestDistance) {
+                bestDistance = distance;
+                best = pending.origin();
+            }
+        }
+        return best;
+    }
+
+    static void whenMaterialized(
+            ServerLevel level,
+            BlockPos origin,
+            Consumer<BlockPos> callback
+    ) {
+        OutpostKey key = new OutpostKey(level.dimension(), origin.immutable());
+        PendingOutpost pending = PENDING.get(key);
+        if (pending == null || !pending.build) {
+            callback.accept(origin.immutable());
+            return;
+        }
+        pending.waiters.add(callback);
     }
 
     private static void enqueue(ServerLevel level, BlockPos origin, boolean build) {
@@ -126,13 +167,14 @@ final class MarketOutpostDecorations {
                     pending.origin(),
                     exception
             );
+            completePending(pending, null);
             return;
         }
         load.whenComplete((ignored, error) -> level.getServer().execute(() -> {
             try {
                 if (error == null) {
                     materialize(level, pending.origin());
-                    PENDING.remove(pending.key(), pending);
+                    completePending(pending, pending.origin());
                 } else {
                     pending.loadFailed = true;
                     TownMarketMod.LOGGER.error(
@@ -140,6 +182,7 @@ final class MarketOutpostDecorations {
                             pending.origin(),
                             error
                     );
+                    completePending(pending, null);
                 }
             } catch (RuntimeException exception) {
                 pending.loadFailed = true;
@@ -148,6 +191,7 @@ final class MarketOutpostDecorations {
                         pending.origin(),
                         exception
                 );
+                completePending(pending, null);
             } finally {
                 level.getChunkSource().removeTicketWithRadius(
                         TicketType.PLAYER_LOADING,
@@ -157,6 +201,24 @@ final class MarketOutpostDecorations {
                 pending.loading = false;
             }
         }));
+    }
+
+    private static void completePending(
+            PendingOutpost pending,
+            BlockPos origin
+    ) {
+        PENDING.remove(pending.key(), pending);
+        for (Consumer<BlockPos> waiter : List.copyOf(pending.waiters)) {
+            try {
+                waiter.accept(origin);
+            } catch (RuntimeException exception) {
+                TownMarketMod.LOGGER.error(
+                        "910 pending-town completion callback failed",
+                        exception
+                );
+            }
+        }
+        pending.waiters.clear();
     }
 
     static void materialize(ServerLevel level, BlockPos origin) {
@@ -223,6 +285,7 @@ final class MarketOutpostDecorations {
         private final boolean build;
         private boolean loading;
         private boolean loadFailed;
+        private final List<Consumer<BlockPos>> waiters = new ArrayList<>();
 
         private PendingOutpost(OutpostKey key, BlockPos origin, boolean build) {
             this.key = key;

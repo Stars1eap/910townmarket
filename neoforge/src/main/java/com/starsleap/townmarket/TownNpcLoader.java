@@ -9,10 +9,12 @@ import net.minecraft.world.level.Level;
 
 import java.util.Map;
 import java.util.List;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.concurrent.ConcurrentHashMap;
 
 final class TownNpcLoader {
-    private static final double ACTIVATION_DISTANCE = 128.0;
+    private static final double ACTIVATION_DISTANCE = 160.0;
     private static final double ACTIVATION_DISTANCE_SQR =
             ACTIVATION_DISTANCE * ACTIVATION_DISTANCE;
     private static final Map<String, TownCenter> CENTERS = new ConcurrentHashMap<>();
@@ -25,6 +27,86 @@ final class TownNpcLoader {
     static void register(ServerLevel level, BlockPos origin) {
         TownCenter center = new TownCenter(level.dimension(), origin.immutable());
         CENTERS.put(key(center), center);
+    }
+
+    static int activateForVisitor(
+            ServerLevel level,
+            BlockPos origin,
+            BlockPos focus,
+            int targetCount
+    ) {
+        register(level, origin);
+        TownCenter center = CENTERS.get(
+                level.dimension().identifier() + "|" + origin.asLong()
+        );
+        if (center == null) {
+            return 0;
+        }
+        double maxDistance = 160.0 * 160.0;
+        List<TownMarketTownBuilder.PopulationTask> guards = new ArrayList<>();
+        List<TownMarketTownBuilder.PopulationTask> residents = new ArrayList<>();
+        for (TownMarketTownBuilder.PopulationTask task : center.tasks) {
+            double dx = task.pos().getX() + 0.5 - focus.getX();
+            double dz = task.pos().getZ() + 0.5 - focus.getZ();
+            if (dx * dx + dz * dz > maxDistance) {
+                continue;
+            }
+            if (task.kind() == TownMarketTownBuilder.PopulationKind.GUARD) {
+                guards.add(task);
+            } else {
+                residents.add(task);
+            }
+        }
+        Comparator<TownMarketTownBuilder.PopulationTask> byDistance =
+                Comparator.comparingDouble(task -> {
+                    double dx = task.pos().getX() + 0.5 - focus.getX();
+                    double dz = task.pos().getZ() + 0.5 - focus.getZ();
+                    return dx * dx + dz * dz;
+                });
+        guards.sort(byDistance);
+        residents.sort(byDistance);
+        int guardCursor = 0;
+        int residentCursor = 0;
+        int spawned = 0;
+        for (int index = 0; index < targetCount; index++) {
+            TownMarketTownBuilder.PopulationTask task;
+            if (index % 3 == 0 && guardCursor < guards.size()) {
+                task = guards.get(guardCursor++);
+            } else if (residentCursor < residents.size()) {
+                task = residents.get(residentCursor++);
+            } else if (guardCursor < guards.size()) {
+                task = guards.get(guardCursor++);
+            } else {
+                break;
+            }
+            if (TownMarketTownBuilder.populationTaskExists(level, task)) {
+                continue;
+            }
+            BlockPos spawnPos = TownMarketTownBuilder.findSpawnNear(level, task.pos());
+            if (spawnPos == null) {
+                continue;
+            }
+            if (TownMarketTownBuilder.spawnPopulationTask(
+                    level,
+                    new TownMarketTownBuilder.PopulationTask(
+                            task.kind(),
+                            spawnPos,
+                            task.name(),
+                            task.variant(),
+                            task.role(),
+                            task.tag()
+                    )
+            )) {
+                spawned++;
+            }
+        }
+        center.nextScanTick = 0L;
+        TownMarketMod.LOGGER.info(
+                "Activated {} NPCs around visitor landing near {}",
+                spawned,
+                focus
+        );
+        return spawned;
     }
 
     static void tick(MinecraftServer server) {
@@ -81,7 +163,7 @@ final class TownNpcLoader {
             TownMarketTownBuilder.PopulationTask task =
                     center.tasks.get(center.cursor);
             center.cursor = (center.cursor + 1) % center.tasks.size();
-            double visibleDistance = 96.0 * 96.0;
+            double visibleDistance = ACTIVATION_DISTANCE_SQR;
             if (level.players().stream().noneMatch(player ->
                     player.distanceToSqr(
                             task.pos().getX() + 0.5,
@@ -114,7 +196,8 @@ final class TownNpcLoader {
 
     private static void updateActivity(ServerLevel level, TownCenter center) {
         net.minecraft.world.phys.AABB area =
-                new net.minecraft.world.phys.AABB(center.origin()).inflate(128.0);
+                new net.minecraft.world.phys.AABB(center.origin())
+                        .inflate(ACTIVATION_DISTANCE);
         for (MarketGuard guard : level.getEntitiesOfClass(MarketGuard.class, area)) {
             guard.setNoAi(nearestPlayerDistanceSqr(level, guard) > 96.0 * 96.0);
         }

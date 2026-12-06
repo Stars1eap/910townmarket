@@ -70,7 +70,7 @@ if (!loader.includes("center.cursor = (center.cursor + 1) % center.tasks.size()"
   fail("NPC queue cursor is missing");
 }
 for (const marker of [
-  "LOAD_RADIUS = 1",
+  "TELEPORT_LOAD_RADIUS = 8",
   "NO_LEGACY_IMPORT",
   "NpcAiThrottle.canRepath",
   "hasSpawnRoom",
@@ -91,6 +91,9 @@ for (const marker of [
 }
 if (commands.includes("backfillNow(") || commands.includes("placeAtPlayer(")) {
   fail("Removed old-save backfill/runtime construction was reintroduced");
+}
+if (commands.includes('literal("rebuild")')) {
+  fail("Manual town construction command was reintroduced");
 }
 const residents = readdirSync(join(
   resources, "assets", "townmarket910", "textures", "entity", "resident"

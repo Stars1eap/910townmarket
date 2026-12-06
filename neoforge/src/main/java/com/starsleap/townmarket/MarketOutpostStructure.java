@@ -11,7 +11,7 @@ import net.minecraft.world.level.levelgen.structure.StructureType;
 import java.util.Optional;
 
 public final class MarketOutpostStructure extends Structure {
-    private static final int MAX_HEIGHT_DIFFERENCE = 8;
+    private static final int GOOD_HEIGHT_DIFFERENCE = 8;
     public static final MapCodec<MarketOutpostStructure> CODEC =
             simpleCodec(MarketOutpostStructure::new);
 
@@ -21,33 +21,64 @@ public final class MarketOutpostStructure extends Structure {
 
     @Override
     protected Optional<GenerationStub> findGenerationPoint(GenerationContext context) {
-        int x = context.chunkPos().getMinBlockX() + 8;
-        int z = context.chunkPos().getMinBlockZ() + 8;
-        Integer y = findDryFlatHeight(context, x, z);
-        if (y == null) {
+        BlockPos anchor = new BlockPos(
+                context.chunkPos().getMinBlockX() + 8,
+                0,
+                context.chunkPos().getMinBlockZ() + 8
+        );
+        StarterSite site = findStarterSite(context, anchor.getX(), anchor.getZ());
+        if (site == null) {
             return Optional.empty();
         }
-        BlockPos origin = new BlockPos(x, y, z);
+        BlockPos anchored = anchor.atY(site.height());
         return Optional.of(new GenerationStub(
-                origin,
-                builder -> builder.addPiece(new MarketOutpostPiece(origin))
+                anchored,
+                builder -> builder.addPiece(new MarketOutpostPiece(
+                        anchored,
+                        site.origin()
+                ))
         ));
     }
 
-    private static Integer findDryFlatHeight(
+    private static StarterSite findStarterSite(
             GenerationContext context,
-            int centerX,
-            int centerZ
+            int originX,
+            int originZ
     ) {
-        HeightStats quick = sampleArea(context, centerX, centerZ, 60, 30);
-        if (quick == null || quick.difference() > MAX_HEIGHT_DIFFERENCE) {
-            return null;
+        StarterSite best = null;
+        for (int radius = 128; radius <= 512; radius += 64) {
+            for (int step = 0; step < 16; step++) {
+                double angle = Math.PI * 2.0 * step / 16.0;
+                int centerX = originX
+                        + (int) Math.round(Math.cos(angle) * radius);
+                int centerZ = originZ
+                        + (int) Math.round(Math.sin(angle) * radius);
+                HeightStats quick = sampleArea(context, centerX, centerZ, 60, 30);
+                if (quick == null) {
+                    continue;
+                }
+                HeightStats full = sampleArea(context, centerX, centerZ, 80, 20);
+                if (full == null) {
+                    continue;
+                }
+                int difference = full.difference();
+                StarterSite candidate = new StarterSite(
+                        new BlockPos(
+                                centerX,
+                                (full.min + full.max) / 2,
+                                centerZ
+                        ),
+                        difference
+                );
+                if (difference <= GOOD_HEIGHT_DIFFERENCE) {
+                    return candidate;
+                }
+                if (best == null || difference < best.difference()) {
+                    best = candidate;
+                }
+            }
         }
-        HeightStats full = sampleArea(context, centerX, centerZ, 80, 20);
-        if (full == null || full.difference() > MAX_HEIGHT_DIFFERENCE) {
-            return null;
-        }
-        return (full.min + full.max) / 2;
+        return best;
     }
 
     private static HeightStats sampleArea(
@@ -94,12 +125,16 @@ public final class MarketOutpostStructure extends Structure {
         }
         int totalSamples = ((radius * 2 / step) + 1);
         totalSamples *= totalSamples;
-        int validThreshold = Math.max(1, (int) Math.ceil(totalSamples * 0.88));
-        int rejectedLimit = Math.max(1, totalSamples - validThreshold);
-        if (validSamples < validThreshold || rejectedSamples > rejectedLimit) {
+        if (rejectedSamples != 0 || validSamples != totalSamples) {
             return null;
         }
         return new HeightStats(min, max, validSamples, rejectedSamples);
+    }
+
+    private record StarterSite(BlockPos origin, int difference) {
+        int height() {
+            return origin.getY();
+        }
     }
 
     private record HeightStats(int min, int max, int valid, int rejected) {

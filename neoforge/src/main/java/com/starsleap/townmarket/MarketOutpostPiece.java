@@ -12,19 +12,23 @@ import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
 
 public final class MarketOutpostPiece extends StructurePiece {
-    MarketOutpostPiece(BlockPos origin) {
+    private static final String TOWN_ORIGIN_KEY = "TownOrigin";
+    private final BlockPos townOrigin;
+
+    MarketOutpostPiece(BlockPos anchor, BlockPos townOrigin) {
         super(
                 ModStructures.MARKET_TOWN_PIECE.get(),
                 0,
                 new BoundingBox(
-                        origin.getX() - 92,
-                        origin.getY() - 20,
-                        origin.getZ() - 92,
-                        origin.getX() + 92,
-                        origin.getY() + 38,
-                        origin.getZ() + 92
+                        anchor.getX() - 8,
+                        anchor.getY() - 20,
+                        anchor.getZ() - 8,
+                        anchor.getX() + 8,
+                        anchor.getY() + 38,
+                        anchor.getZ() + 8
                 )
         );
+        this.townOrigin = townOrigin.immutable();
         // The depth/bounds constructor leaves transform fields null. In 26.3,
         // StructurePiece#placeBlock mirrors every block through that field.
         setOrientation(Direction.NORTH);
@@ -32,6 +36,14 @@ public final class MarketOutpostPiece extends StructurePiece {
 
     MarketOutpostPiece(CompoundTag tag) {
         super(ModStructures.MARKET_TOWN_PIECE.get(), tag);
+        this.townOrigin = tag.getIntArray(TOWN_ORIGIN_KEY)
+                .filter(values -> values.length == 3)
+                .map(values -> new BlockPos(values[0], values[1], values[2]))
+                .orElseGet(() -> new BlockPos(
+                        boundingBox.minX() + 8,
+                        boundingBox.minY() + 20,
+                        boundingBox.minZ() + 8
+                ));
     }
 
     @Override
@@ -39,6 +51,14 @@ public final class MarketOutpostPiece extends StructurePiece {
             StructurePieceSerializationContext context,
             CompoundTag tag
     ) {
+        tag.putIntArray(
+                TOWN_ORIGIN_KEY,
+                new int[]{
+                        townOrigin.getX(),
+                        townOrigin.getY(),
+                        townOrigin.getZ()
+                }
+        );
     }
 
     @Override
@@ -51,14 +71,12 @@ public final class MarketOutpostPiece extends StructurePiece {
             ChunkPos chunkPos,
             BlockPos pivot
     ) {
-        BlockPos origin = new BlockPos(
-                boundingBox.minX() + 92,
-                boundingBox.minY() + 20,
-                boundingBox.minZ() + 92
-        );
         // Vanilla world generation only permits writes inside the current chunk
         // and limits neighbouring reads to a one-chunk radius. The full town is
         // therefore materialized after its complete chunk footprint is loaded.
-        MarketOutpostDecorations.enqueueGeneration(world.getLevel(), origin);
+        MarketOutpostDecorations.enqueueGeneration(
+                world.getLevel(),
+                townOrigin
+        );
     }
 }
