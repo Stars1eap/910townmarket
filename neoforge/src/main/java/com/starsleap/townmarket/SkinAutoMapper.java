@@ -19,6 +19,11 @@ final class SkinAutoMapper {
     private SkinAutoMapper() {
     }
 
+    static void reset() {
+        PENDING.clear();
+        tick = 0;
+    }
+
     static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player
                 && ModList.get().isLoaded("skinsrestorer")

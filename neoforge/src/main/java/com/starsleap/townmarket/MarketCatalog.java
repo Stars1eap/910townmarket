@@ -82,19 +82,25 @@ final class MarketCatalog {
             if (catalog.items == null) {
                 catalog.items = new LinkedHashMap<>();
             }
+            catalog.items.entrySet().removeIf(entry ->
+                    entry.getKey() == null
+                            || entry.getKey().isBlank()
+                            || entry.getValue() == null
+            );
             for (Map.Entry<String, Entry> mapEntry : catalog.items.entrySet()) {
                 String itemId = mapEntry.getKey();
                 Entry entry = mapEntry.getValue();
-                if (entry != null && entry.category == null) {
+                if (entry.category == null) {
                     entry.category = "";
                 }
-                if (entry != null) {
-                    double minimum = "ae2:creative_energy_cell".equals(itemId) ? 0.0 : 0.5;
-                    entry.basePrice = Math.max(
-                            minimum,
-                            Math.min(MAX_BASE_PRICE, entry.basePrice)
-                    );
+                if (!Double.isFinite(entry.basePrice)) {
+                    entry.basePrice = 0.5;
                 }
+                double minimum = "ae2:creative_energy_cell".equals(itemId) ? 0.0 : 0.5;
+                entry.basePrice = Math.max(
+                        minimum,
+                        Math.min(MAX_BASE_PRICE, entry.basePrice)
+                );
             }
             return catalog;
         } catch (Exception exception) {

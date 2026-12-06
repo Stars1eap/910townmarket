@@ -31,6 +31,11 @@ final class MarketOutpostDecorations {
     private MarketOutpostDecorations() {
     }
 
+    static void reset() {
+        PENDING.clear();
+        currentServer = null;
+    }
+
     static void enqueueGeneration(ServerLevel level, BlockPos origin) {
         enqueue(level, origin, true);
     }
@@ -248,6 +253,21 @@ final class MarketOutpostDecorations {
                 "Materialized natural 910 outpost at {}",
                 origin
         );
+    }
+
+    static boolean isMaterialized(ServerLevel level, BlockPos origin) {
+        for (int dy = -8; dy <= 8; dy++) {
+            boolean marketCrate = level.getBlockState(
+                    origin.offset(0, dy, -12)
+            ).is(ModBlocks.MARKET_CRATE.get());
+            boolean stockChest = level.getBlockState(
+                    origin.offset(-18, dy, 0)
+            ).is(ModBlocks.MARKET_STOCK_CHEST.get());
+            if (marketCrate && stockChest) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean isCenterChunkLoaded(ServerLevel level, BlockPos origin) {

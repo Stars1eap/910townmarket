@@ -11,6 +11,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 
 public final class ConfigPacks {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -69,12 +70,12 @@ public final class ConfigPacks {
     }
 
     public static Path find(Path directory, String reference) {
-        String normalized = reference.toLowerCase();
+        String normalized = reference.toLowerCase(Locale.ROOT);
         if (!normalized.endsWith(".json")) {
             normalized += ".json";
         }
         for (Path file : files(directory)) {
-            String name = file.getFileName().toString().toLowerCase();
+            String name = file.getFileName().toString().toLowerCase(Locale.ROOT);
             String stem = name.substring(0, name.length() - ".json".length());
             if (name.equals(normalized) || stem.equals(normalized)) {
                 return file;

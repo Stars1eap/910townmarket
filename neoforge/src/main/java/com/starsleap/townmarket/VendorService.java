@@ -25,6 +25,12 @@ public final class VendorService {
     private VendorService() {
     }
 
+    static void reset() {
+        SESSIONS.clear();
+        PREPARED.clear();
+        PREPARED_PURCHASES.clear();
+    }
+
     static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         CommandNode<CommandSourceStack> root = dispatcher.getRoot()
                 .getChild("910")

@@ -38,7 +38,6 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
@@ -96,13 +95,13 @@ public final class TownMarketMod {
         ModItems.register(modBus);
         ModMenus.register(modBus);
         ModNetwork.register(modBus);
-        configDirectory = FMLPaths.CONFIGDIR.get().resolve("910");
+        configDirectory = null;
         teamFile = null;
-        economyFile = configDirectory.resolve("910-economy.json");
-        catalogFile = configDirectory.resolve("910-market-catalog.json");
-        unlockRules = UnlockRules.loadDirectory(configDirectory);
-        economyConfig = EconomyConfig.load(economyFile);
-        marketCatalog = MarketCatalog.load(catalogFile);
+        economyFile = null;
+        catalogFile = null;
+        unlockRules = new UnlockRules();
+        economyConfig = new EconomyConfig();
+        marketCatalog = new MarketCatalog();
         MarketState.configureEconomy(economyConfig);
         MarketState.configureCatalog(marketCatalog);
         PreparedFoodRecipes.clearCache();
@@ -514,6 +513,9 @@ public final class TownMarketMod {
                                             return 1;
                                         })))
                                 .then(Commands.literal("data")
+                                        .requires(source -> source.permissions().hasPermission(
+                                                Permissions.COMMANDS_ADMIN
+                                        ))
                                         .then(Commands.literal("reset")
                                                 .then(Commands.literal("confirm").executes(context -> {
                                                     if (teamFile == null) {
@@ -997,18 +999,36 @@ public final class TownMarketMod {
             MarketState.configureCatalog(marketCatalog);
             LOGGER.error("910 market catalog valuation failed; keeping fallback prices", exception);
         }
+        MarketOutpostWorldgen.recover(event.getServer());
     }
 
     private static void loadWorldData(MinecraftServer server) {
         MARKET_RETURN_VIEWS.clear();
-        Path worldFile = server.getWorldPath(LevelResource.ROOT)
+        PREPARED_TRADES.clear();
+        VendorService.reset();
+        MarketOutpostDecorations.reset();
+        TownNpcLoader.reset();
+        MarketOutpostWorldgen.reset();
+        SkinAutoMapper.reset();
+        VillageMarketCommands.resetRuntimeState();
+        MarketCatalog.clearCache();
+        MarketValuation.clearCache();
+        Path worldData = server.getWorldPath(LevelResource.ROOT)
                 .resolve("data")
-                .resolve("townmarket910")
-                .resolve("teams.json");
+                .resolve("townmarket910");
+        Path worldFile = worldData.resolve("teams.json");
+        configDirectory = worldData.resolve("config");
+        economyFile = configDirectory.resolve("910-economy.json");
+        catalogFile = configDirectory.resolve("910-market-catalog.json");
+        unlockRules = UnlockRules.loadDirectory(configDirectory);
+        economyConfig = EconomyConfig.load(economyFile);
+        marketCatalog = MarketCatalog.load(catalogFile);
+        MarketState.configureEconomy(economyConfig);
+        MarketState.configureCatalog(marketCatalog);
+        PreparedFoodRecipes.clearCache();
         // Market, team, authorization and guide-delivery state is strictly
-        // scoped to this server world. Configuration packages stay under the
-        // instance config directory, but no gameplay data is imported from
-        // global files or from another save.
+        // scoped to this server world. Gameplay configuration also lives under
+        // the world so switching saves cannot carry rules or prices across.
         store = TeamStore.load(worldFile);
         teamFile = worldFile;
         defaultMarket = store.defaultTeam();

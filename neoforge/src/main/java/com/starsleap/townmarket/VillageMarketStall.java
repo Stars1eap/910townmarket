@@ -15,13 +15,10 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 public final class VillageMarketStall {
     public static final String VENDOR_TAG = "townmarket910_vendor";
-    private static final Map<Long, Long> LAST_ATTEMPT = new HashMap<>();
     private static final int[][] LEGACY_FLAG_POSITIONS = {
             {-6, -6}, {0, -6}, {6, -6},
             {-6, 0}, {6, 0},

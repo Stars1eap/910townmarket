@@ -64,20 +64,20 @@ public final class MarketGuideMenu extends TownMarketMenu {
                             new Entry("action:terminal-plan", "准备钻石、末影珍珠、紫水晶、绿宝石、铁锭和金锭", Items.CRAFTING_TABLE),
                             new Entry("action:terminal-craft", "按下一章的三个模块依次制作终端", Items.EMERALD),
                             new Entry("action:market", "持有实体终端后打开市场；没有终端时不会显示市场界面", Items.EMERALD),
-                            new Entry("info:first-goal", "第一目标：先建立团队并取得指南，再选择制作终端或寻找 910菜市场城镇", Items.NAME_TAG)
+                            new Entry("info:first-goal", "第一目标：先建立团队并取得指南，再选择制作终端或探索新世界原点附近的 910菜市场城镇", Items.NAME_TAG)
                     )
             ),
             new Page(
-                    "910城镇与阿玖",
-                    "如果暂时不想收集完整终端材料，可以探索生成在中世纪村庄中的 910菜市场城镇，通过贡献换取终端。",
+                    "新世界的910城镇",
+                    "每座使用当前版本创建的新世界都会在世界生成阶段，于世界原点附近生成一座 910菜市场城镇。它不再依附或替换普通村庄。",
                     List.of(
-                            new Entry("info:vendor-find", "910菜市场城镇会在世界创建时替换少量村庄；普通玩家需要探索旗帜、城墙和中央市场", Items.LANTERN),
+                            new Entry("info:vendor-find", "从世界原点附近寻找 910 旗帜、城墙和中央市场；城镇选址会优先使用干燥缓坡", Items.LANTERN),
+                            new Entry("info:vendor-worldgen", "城镇由世界生成创建；运行期间不会在脚下建房，也不会向旧存档补种建筑", Items.MAP),
+                            new Entry("info:vendor-admin", "管理员可在“910菜市场城镇”中读取世界生成结构并传送到北门外，不会手工建城", ModItems.GUIDE_BOOK.get()),
                             new Entry("info:vendor-npc", "右键中央市场的掮客“阿玖”，打开贡献、货架和低价回收界面", ModItems.MARKET_CRATE.get()),
                             new Entry("info:vendor-shop", "上方货架出售第一阶段基础物资，使用团队余额按市场价购买", Items.EMERALD),
                             new Entry("info:vendor-price", "界面中的每件物品都按当前团队市场卖出价实时估价", Items.EMERALD),
-                            new Entry("info:vendor-confirm", "点击物品、调整数量并再次确认后，物品才会交给掮客", Items.GOLD_INGOT),
-                            new Entry("info:vendor-reward", "累计贡献达到 100 后，掮客赠送并授权一个市场终端", Items.ENDER_EYE),
-                            new Entry("info:vendor-once", "奖励在每个世界存档中每人只发放一次；终端丢失后不会再次补发", Items.BARRIER)
+                            new Entry("info:vendor-reward", "点击物品、调整数量并再次确认后交付物资；累计贡献达到 100 可取得市场终端奖励", Items.GOLD_INGOT)
                     )
             ),
             new Page(
@@ -117,7 +117,7 @@ public final class MarketGuideMenu extends TownMarketMenu {
                             new Entry("action:team", "打开团队中心，创建团队或查看当前团队", Items.NAME_TAG),
                             new Entry("info:roles", "创始人拥有全部权限；管理员可邀请和管理成员；普通成员可参与共享交易", Items.SHIELD),
                             new Entry("info:shared-wallet", "购买和出售使用团队共享余额，不提供个人余额和玩家转账", Items.GOLD_INGOT),
-                            new Entry("info:world-data", "团队和授权只属于当前世界存档，不会跟随物品跨存档继承", Items.MAP),
+                            new Entry("info:world-data", "团队、授权、经济参数、阶段和商品目录只属于当前世界存档，不会跨世界继承", Items.MAP),
                             new Entry("info:terminal-auth", "实体终端、当前世界授权和团队成员身份必须同时满足", Items.ENDER_EYE),
                             new Entry("action:guide", "返回指南首页时可继续下一篇", Items.WRITABLE_BOOK),
                             new Entry("info:team-permissions", "团队最多 6 人；持有指南或市场权限的成员可邀请并给队友授权；主动离队会与团队资源划清界限", Items.SHIELD)
@@ -359,7 +359,7 @@ public final class MarketGuideMenu extends TownMarketMenu {
                             "从服务器团队列表中选择团队，再用界面输入框设置或增加共享余额。",
                             Items.GOLD_BLOCK),
                     adminEntry("admin:outposts", "910菜市场城镇",
-                            "定位、传送或刷新已生成的城镇。不会在脚下建房，也不会改造旧存档。",
+                            "读取世界生成结构、传送到北门外或刷新已生成城镇。不会建城或改造旧存档。",
                             ModBlocks.MARKET_BANNER.get().asItem()),
                     adminEntry("admin:maintenance", "价格与配置维护",
                             "重置行情、同步商品目录或重新载入阶段和经济配置。",
@@ -480,7 +480,7 @@ public final class MarketGuideMenu extends TownMarketMenu {
                     adminEntry(
                             "admin:outposts:list",
                             "列出全部城镇",
-                            "列出当前存档已登记的城镇，并使用北门外集合点计算距离。",
+                            "列出当前存档已登记的 910 城镇，并按北门外集合点计算距离。",
                             Items.MAP
                     ),
                     adminEntry(
@@ -503,20 +503,20 @@ public final class MarketGuideMenu extends TownMarketMenu {
                     ),
                     adminEntry(
                             "admin:outposts:locate-structure",
-                            "结构罗盘定位",
-                            "用原版世界生成定位方式查找自然生成的 910 城镇，不会临时建城。",
+                            "世界生成城镇定位",
+                            "读取维度原点处的 910 城镇结构数据，显示真实城镇中心和北门集合点；不会临时建城。",
                             Items.SPYGLASS
                     ),
                     adminEntry(
                             "admin:outposts:tp-structure",
                             "定位并传送",
-                            "定位世界生成中的 910 城镇并传送到北门外集合点；NPC 抵达后才生成。",
+                            "读取世界生成结构并传送到北门外集合点；建筑仍在生成时会等待完成。",
                             Items.ENDER_PEARL
                     ),
                     adminEntry(
                             "admin:outposts:refresh",
                             "强制刷新结构",
-                            "只重载已生成结构的旗帜、库存和 NPC，不会新增建筑。",
+                            "只重载已生成建筑的旗帜、库存和 NPC，不会补建地块。",
                             Items.REDSTONE_LAMP
                     )
             );

@@ -695,8 +695,10 @@ public final class TeamCommands {
         }
         int count = 0;
         for (ServerPlayer target : players) {
-            if (team.memberRoles.size() >= TeamStore.MAX_TEAM_MEMBERS
-                    && !team.isMember(target.getUUID().toString())) {
+            if (team.isMember(target.getUUID().toString())) {
+                continue;
+            }
+            if (team.memberRoles.size() >= TeamStore.MAX_TEAM_MEMBERS) {
                 source.sendFailure(Component.literal(
                         "团队“" + team.name + "”人数已满（最多 "
                                 + TeamStore.MAX_TEAM_MEMBERS + " 人）。"
@@ -854,7 +856,7 @@ public final class TeamCommands {
         if (operation.equals("set")) {
             team.setBalance(amount);
         } else if (operation.equals("add")) {
-            team.addBalance(amount);
+            team.setBalance(team.balance + amount);
         }
         if (!operation.equals("get")) {
             TownMarketMod.saveTeamData();

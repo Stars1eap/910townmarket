@@ -125,7 +125,7 @@ public final class TeamSetupScreen extends AbstractContainerScreen<TownMarketMen
             return true;
         }
         if (inside(mouseX, mouseY, leftPos + imageWidth - 60,
-                topPos + 5, 52, 18)) {
+                topPos + 5, 56, 18)) {
             onClose();
             return true;
         }

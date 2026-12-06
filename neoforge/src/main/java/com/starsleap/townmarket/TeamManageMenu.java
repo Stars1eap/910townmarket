@@ -47,9 +47,14 @@ public final class TeamManageMenu extends TownMarketMenu {
 
         int playerSlot = 1;
         boolean canManage = team.canManage(player.getUUID().toString());
+        boolean playersTruncated = false;
         for (ServerPlayer online : player.level().getServer().getPlayerList().getPlayers()) {
-            if (online == player || playerSlot > 27) {
+            if (online == player) {
                 continue;
+            }
+            if (playerSlot > 27) {
+                playersTruncated = true;
+                break;
             }
             MarketState onlineTeam = TownMarketMod.marketFor(online);
             ItemStack head = new ItemStack(Items.PLAYER_HEAD);
@@ -64,11 +69,21 @@ public final class TeamManageMenu extends TownMarketMenu {
             )));
             container.setItem(playerSlot++, head);
         }
+        if (playersTruncated) {
+            container.setItem(27, notice(
+                    "还有在线玩家未显示",
+                    "当前页面最多显示 27 名其他玩家。"
+            ));
+        }
 
         int teamSlot = 28;
-        for (MarketState listed : TownMarketMod.teamStore().teams.values().stream()
+        List<MarketState> listedTeams = TownMarketMod.teamStore().teams.values().stream()
                 .sorted(Comparator.comparing((MarketState value) -> value.name))
-                .toList()) {
+                .toList();
+        boolean teamsTruncated = listedTeams.size() > 17;
+        int teamLimit = teamsTruncated ? 16 : 17;
+        for (int index = 0; index < listedTeams.size() && index < teamLimit; index++) {
+            MarketState listed = listedTeams.get(index);
             if (teamSlot > 44) {
                 break;
             }
@@ -85,6 +100,12 @@ public final class TeamManageMenu extends TownMarketMenu {
             )));
             container.setItem(teamSlot++, icon);
         }
+        if (teamsTruncated) {
+            container.setItem(44, notice(
+                    "还有其他团队未显示",
+                    "当前页面最多显示 17 个团队；管理员命令可查看完整列表。"
+            ));
+        }
         ItemStack grantAll = new ItemStack(Items.EMERALD);
         grantAll.set(DataComponents.CUSTOM_NAME, Component.literal("团队权限发放")
                 .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
@@ -98,6 +119,14 @@ public final class TeamManageMenu extends TownMarketMenu {
                 (id, inventory, ignored) -> new TeamManageMenu(id, inventory, container),
                 Component.literal("910菜市场 · 团队管理")
         ));
+    }
+
+    private static ItemStack notice(String name, String description) {
+        ItemStack stack = new ItemStack(Items.BARRIER);
+        stack.set(DataComponents.CUSTOM_NAME, Component.literal(name)
+                .withStyle(ChatFormatting.YELLOW));
+        stack.set(DataComponents.LORE, new ItemLore(List.of(line(description))));
+        return stack;
     }
 
     @Override

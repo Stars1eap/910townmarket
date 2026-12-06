@@ -53,6 +53,9 @@ const loader = readFileSync(join(javaRoot, "TownNpcLoader.java"), "utf8");
 const main = readFileSync(join(javaRoot, "TownMarketMod.java"), "utf8");
 const commands = readFileSync(join(javaRoot, "VillageMarketCommands.java"), "utf8");
 const policy = readFileSync(join(javaRoot, "MarketPolicy.java"), "utf8");
+const allJava = walk(javaRoot, ".java")
+  .map(file => readFileSync(file, "utf8"))
+  .join("\n");
 
 if (!town.includes("new int[]{-48, -24, 24, 48}")) {
   fail("Expected authored residence clusters");
@@ -94,6 +97,19 @@ if (commands.includes("backfillNow(") || commands.includes("placeAtPlayer(")) {
 }
 if (commands.includes('literal("rebuild")')) {
   fail("Manual town construction command was reintroduced");
+}
+if (allJava.includes("FMLPaths.CONFIGDIR")) {
+  fail("Gameplay code still reads the instance-wide config directory");
+}
+for (const marker of [
+  "getWorldPath(LevelResource.ROOT)",
+  'resolve("data")',
+  'resolve("townmarket910")',
+  'resolve("config")'
+]) {
+  if (!main.includes(marker)) {
+    fail(`World-scoped data path invariant missing: ${marker}`);
+  }
 }
 const residents = readdirSync(join(
   resources, "assets", "townmarket910", "textures", "entity", "resident"

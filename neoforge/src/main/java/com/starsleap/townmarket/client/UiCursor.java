@@ -58,6 +58,7 @@ final class UiCursor {
                 || screen instanceof TeamManageScreen
                 || screen instanceof TeamSetupScreen
                 || screen instanceof AdminAmountScreen
-                || screen instanceof VendorScreen;
+                || screen instanceof VendorScreen
+                || screen instanceof GuardDialogueScreen;
     }
 }

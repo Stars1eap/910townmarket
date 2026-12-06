@@ -24,9 +24,19 @@ final class TownNpcLoader {
     private TownNpcLoader() {
     }
 
+    static void reset() {
+        CENTERS.clear();
+        currentServer = null;
+        tickCounter = 0;
+    }
+
     static void register(ServerLevel level, BlockPos origin) {
-        TownCenter center = new TownCenter(level.dimension(), origin.immutable());
-        CENTERS.put(key(center), center);
+        BlockPos immutable = origin.immutable();
+        String key = level.dimension().identifier() + "|" + immutable.asLong();
+        CENTERS.computeIfAbsent(
+                key,
+                ignored -> new TownCenter(level.dimension(), immutable)
+        );
     }
 
     static int activateForVisitor(

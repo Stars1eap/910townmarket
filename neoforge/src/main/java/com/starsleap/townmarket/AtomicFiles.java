@@ -19,7 +19,17 @@ final class AtomicFiles {
         Path temporary = file.resolveSibling(file.getFileName() + ".tmp");
         Files.writeString(temporary, content, StandardCharsets.UTF_8);
         try {
-            if (keepBackup && Files.isRegularFile(file)) {
+            try {
+                Files.move(
+                        temporary,
+                        file,
+                        StandardCopyOption.REPLACE_EXISTING,
+                        StandardCopyOption.ATOMIC_MOVE
+                );
+            } catch (AtomicMoveNotSupportedException ignored) {
+                Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING);
+            }
+            if (keepBackup) {
                 try {
                     Files.copy(
                             file,
@@ -31,16 +41,6 @@ final class AtomicFiles {
                             "Could not refresh backup for {}", file, backupException
                     );
                 }
-            }
-            try {
-                Files.move(
-                        temporary,
-                        file,
-                        StandardCopyOption.REPLACE_EXISTING,
-                        StandardCopyOption.ATOMIC_MOVE
-                );
-            } catch (AtomicMoveNotSupportedException ignored) {
-                Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING);
             }
         } catch (IOException exception) {
             Files.deleteIfExists(temporary);

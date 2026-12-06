@@ -156,7 +156,7 @@ public final class MarketState {
     }
 
     public void addBalance(double value) {
-        if (Double.isFinite(value) && value > 0.0) {
+        if (Double.isFinite(value) && value != 0.0) {
             setBalance(balance + value);
         }
     }

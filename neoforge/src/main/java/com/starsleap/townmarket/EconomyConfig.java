@@ -141,21 +141,39 @@ public final class EconomyConfig {
         preparedFoodMaxBaseMultiplier = clamp(preparedFoodMaxBaseMultiplier, 1.0, 10.0);
         if (sellAllowedCategories == null) {
             sellAllowedCategories = new java.util.ArrayList<>();
+        } else {
+            sellAllowedCategories.removeIf(value -> value == null || value.isBlank());
         }
         if (buyDeniedCategories == null) {
             buyDeniedCategories = new java.util.ArrayList<>();
+        } else {
+            buyDeniedCategories.removeIf(value -> value == null || value.isBlank());
         }
         if (sellDeniedPaths == null) {
             sellDeniedPaths = new java.util.ArrayList<>();
+        } else {
+            sellDeniedPaths.removeIf(value -> value == null || value.isBlank());
         }
         if (sellDeniedItems == null) {
             sellDeniedItems = new java.util.ArrayList<>();
+        } else {
+            sellDeniedItems.removeIf(value -> value == null || value.isBlank());
         }
         if (sellValueCaps == null) {
             sellValueCaps = new LinkedHashMap<>();
+        } else {
+            sellValueCaps.entrySet().removeIf(entry ->
+                    entry.getKey() == null
+                            || entry.getValue() == null
+                            || !Double.isFinite(entry.getValue()));
         }
         if (freeBuyItemsByChannel == null) {
             freeBuyItemsByChannel = new LinkedHashMap<>();
+        } else {
+            freeBuyItemsByChannel.entrySet().removeIf(entry ->
+                    entry.getKey() == null
+                            || entry.getValue() == null
+                            || entry.getValue().isBlank());
         }
         if (sellValueCaps.isEmpty()) {
             sellValueCaps.put("minecraft:bread", 2.0);
@@ -170,6 +188,11 @@ public final class EconomyConfig {
         }
         if (categoryBaseMultipliers == null) {
             categoryBaseMultipliers = new LinkedHashMap<>();
+        } else {
+            categoryBaseMultipliers.entrySet().removeIf(entry ->
+                    entry.getKey() == null
+                            || entry.getValue() == null
+                            || !Double.isFinite(entry.getValue()));
         }
         if (categoryBaseMultipliers.isEmpty()) {
             categoryBaseMultipliers.put("fish", 1.0);

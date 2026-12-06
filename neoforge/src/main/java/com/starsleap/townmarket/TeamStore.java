@@ -91,17 +91,6 @@ public final class TeamStore {
             }
             Path temporary = file.resolveSibling(file.getFileName() + ".tmp");
             Files.writeString(temporary, GSON.toJson(this), StandardCharsets.UTF_8);
-            if (Files.isRegularFile(file)) {
-                try {
-                    Files.copy(file, backupFile(file), StandardCopyOption.REPLACE_EXISTING);
-                } catch (IOException backupException) {
-                    TownMarketMod.LOGGER.warn(
-                            "Could not refresh team market backup {}",
-                            backupFile(file),
-                            backupException
-                    );
-                }
-            }
             try {
                 Files.move(
                         temporary,
@@ -111,6 +100,15 @@ public final class TeamStore {
                 );
             } catch (AtomicMoveNotSupportedException ignored) {
                 Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING);
+            }
+            try {
+                Files.copy(file, backupFile(file), StandardCopyOption.REPLACE_EXISTING);
+            } catch (IOException backupException) {
+                TownMarketMod.LOGGER.warn(
+                        "Could not refresh team market backup {}",
+                        backupFile(file),
+                        backupException
+                );
             }
             return true;
         } catch (IOException exception) {
@@ -243,6 +241,7 @@ public final class TeamStore {
         MarketState old = teams.get(oldId);
         if (old != null) {
             old.memberRoles.remove(key);
+            old.memberNames.remove(key);
         }
         playerTeams.remove(key);
         resetTeamBoundPlayerState(key);
@@ -315,6 +314,12 @@ public final class TeamStore {
         }
         if (pendingInvites == null) {
             pendingInvites = new HashMap<>();
+        } else {
+            pendingInvites.entrySet().removeIf(entry ->
+                    entry.getKey() == null
+                            || entry.getValue() == null
+                            || entry.getValue().isBlank()
+            );
         }
         if (globalUnlockedChannels == null) {
             globalUnlockedChannels = new LinkedHashSet<>();
@@ -348,6 +353,13 @@ public final class TeamStore {
             dialogueNodes = new LinkedHashMap<>();
         } else {
             dialogueNodes.entrySet().removeIf(
+                    entry -> entry.getKey() == null || entry.getValue() == null
+            );
+        }
+        if (guardGiftDays == null) {
+            guardGiftDays = new LinkedHashMap<>();
+        } else {
+            guardGiftDays.entrySet().removeIf(
                     entry -> entry.getKey() == null || entry.getValue() == null
             );
         }

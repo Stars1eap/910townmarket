@@ -250,7 +250,6 @@ final class MarketLocalization {
         term("pike", "狗鱼");
         term("mackerel", "鲭鱼");
         term("cooked", "熟");
-        term("raw", "生");
         term("seed", "种子");
         term("seeds", "种子");
         term("crop", "作物");

@@ -20,12 +20,12 @@ public final class MarketOutpostPiece extends StructurePiece {
                 ModStructures.MARKET_TOWN_PIECE.get(),
                 0,
                 new BoundingBox(
-                        anchor.getX() - 8,
-                        anchor.getY() - 20,
-                        anchor.getZ() - 8,
-                        anchor.getX() + 8,
-                        anchor.getY() + 38,
-                        anchor.getZ() + 8
+                        anchor.getX() - 96,
+                        anchor.getY() - 24,
+                        anchor.getZ() - 96,
+                        anchor.getX() + 96,
+                        anchor.getY() + 44,
+                        anchor.getZ() + 96
                 )
         );
         this.townOrigin = townOrigin.immutable();
@@ -44,6 +44,10 @@ public final class MarketOutpostPiece extends StructurePiece {
                         boundingBox.minY() + 20,
                         boundingBox.minZ() + 8
                 ));
+    }
+
+    BlockPos townOrigin() {
+        return townOrigin;
     }
 
     @Override

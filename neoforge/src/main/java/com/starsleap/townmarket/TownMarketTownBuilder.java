@@ -1971,6 +1971,7 @@ final class TownMarketTownBuilder {
                         familyVariants[member],
                         "",
                         "townmarket910_family_" + (family + 1)
+                                + "_" + (member + 1)
                 ));
             }
         }
@@ -2042,7 +2043,9 @@ final class TownMarketTownBuilder {
             case FAMILY -> !level.getEntitiesOfClass(
                     TownResident.class,
                     near,
-                    resident -> !resident.entityTags().contains(TownResident.SPECIAL_TAG)
+                    resident -> resident.entityTags().contains(task.tag())
+                            || resident.getCustomName() != null
+                            && task.name().equals(resident.getCustomName().getString())
             ).isEmpty();
             case SPECIAL -> !level.getEntitiesOfClass(
                     TownResident.class,

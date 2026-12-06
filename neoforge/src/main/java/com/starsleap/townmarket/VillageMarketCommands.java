@@ -14,11 +14,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.server.permissions.Permissions;
-import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.levelgen.structure.Structure;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -33,14 +31,13 @@ public final class VillageMarketCommands {
     private static final int TELEPORT_LOAD_RADIUS = 8;
     private static final int REFRESH_LOAD_RADIUS = 6;
     private static final int NORTH_APPROACH_OFFSET = -120;
-    private static final int LOCATE_RING_RADIUS = 8;
     private static final Map<UUID, Long> LAST_EMPTY_FEEDBACK = new HashMap<>();
-    private static final TagKey<Structure> MARKET_OUTPOST_TAG = TagKey.create(
-            net.minecraft.core.registries.Registries.STRUCTURE,
-            Identifier.fromNamespaceAndPath(TownMarketMod.MOD_ID, "market_towns")
-    );
 
     private VillageMarketCommands() {
+    }
+
+    static void resetRuntimeState() {
+        LAST_EMPTY_FEEDBACK.clear();
     }
 
     static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
@@ -89,7 +86,8 @@ public final class VillageMarketCommands {
         List<StallLocation> stalls = stalls(player);
         if (stalls.isEmpty()) {
             player.sendSystemMessage(Component.literal(
-                    "尚未记录 910菜市场城镇。新世界会随地形自然生成，接近后会自动登记。"
+                    "尚未登记 910 城镇。"
+                            + "请先在管理员界面读取当前世界生成城镇的结构坐标。"
             ).withStyle(ChatFormatting.YELLOW));
             return 0;
         }
@@ -129,8 +127,8 @@ public final class VillageMarketCommands {
             if (now - previous >= 15000L) {
                 LAST_EMPTY_FEEDBACK.put(player.getUUID(), now);
                 player.sendSystemMessage(Component.literal(
-                        "当前维度还没有已标记的 910菜市场城镇。"
-                                + "新世界会随地形自然生成；请确认使用了当前版本创建新世界。"
+                        "当前维度还没有已登记城镇。"
+                                + "可在“910菜市场城镇”中使用世界生成城镇定位。"
                 ).withStyle(ChatFormatting.YELLOW));
             }
             return 0;
@@ -165,18 +163,12 @@ public final class VillageMarketCommands {
                 level.dimension().identifier().toString())) {
             BlockPos destination = northApproach(recorded);
             player.sendSystemMessage(Component.literal(
-                    "已登记城镇：" + directionTo(player, destination)
+                    "世界生成城镇：" + directionTo(player, destination)
                             + " · 北门外集合点 " + destination.getX() + ", "
                             + destination.getZ()
             ).withStyle(ChatFormatting.GREEN));
             if (teleport) {
-                queueTeleport(
-                        player,
-                        level,
-                        destination,
-                        "北门外集合点",
-                        recorded.pos
-                );
+                beginTownArrival(player, level, recorded.pos);
             }
             return 1;
         }
@@ -187,19 +179,169 @@ public final class VillageMarketCommands {
                         1536.0 * 1536.0
                 );
         if (pendingOrigin != null) {
-            if (!teleport) {
+            if (teleport) {
+                beginTownArrival(player, level, pendingOrigin);
+            } else {
                 player.sendSystemMessage(Component.literal(
-                        "[910] 城镇构建中，请稍候..."
+                        "世界生成城镇正在构建：中心 "
+                                + pendingOrigin.getX() + ", " + pendingOrigin.getZ()
+                                + "；完成后可定位并传送。"
                 ).withStyle(ChatFormatting.YELLOW));
-                return 1;
             }
+            return 1;
+        }
+        player.sendSystemMessage(Component.literal(
+                "正在读取维度原点的 910 城镇世界生成结构；不会临时创建建筑。"
+        ).withStyle(ChatFormatting.AQUA));
+        UUID playerId = player.getUUID();
+        MarketOutpostWorldgen.locate(level).whenComplete((found, error) ->
+                level.getServer().execute(() -> {
+            ServerPlayer current = level.getServer()
+                    .getPlayerList()
+                    .getPlayer(playerId);
+            if (current == null || current.isRemoved() || current.level() != level) {
+                return;
+            }
+            if (error != null) {
+                TownMarketMod.LOGGER.error(
+                        "Failed to read the worldgen 910 town source chunk",
+                        error
+                );
+                current.sendSystemMessage(Component.literal(
+                        "读取世界生成城镇失败，请查看 latest.log。"
+                ).withStyle(ChatFormatting.RED));
+                return;
+            }
+            if (found == null) {
+                current.sendSystemMessage(Component.literal(
+                        "当前存档没有 910 城镇世界生成结构。"
+                                + "请确认开启了“生成建筑”，并使用当前版本创建新世界；"
+                                + "旧存档不会补生成城镇。"
+                ).withStyle(ChatFormatting.YELLOW));
+                return;
+            }
+            BlockPos destination = northApproach(found);
+            double distance = Math.sqrt(current.distanceToSqr(
+                    destination.getX() + 0.5,
+                    destination.getY() + 1,
+                    destination.getZ() + 0.5
+            ));
+            current.sendSystemMessage(Component.literal(
+                    "世界生成城镇：中心 " + found.getX() + ", " + found.getZ()
+                            + " · 北门外集合点 " + destination.getX() + ", "
+                            + destination.getZ() + " · 约 " + (int) distance + " 格"
+            ).withStyle(ChatFormatting.GREEN));
+            if (teleport) {
+                beginTownArrival(current, level, found);
+            }
+        }));
+        return 1;
+    }
+
+    private static int refreshStructure(ServerPlayer player) {
+        if (!(player.level() instanceof ServerLevel level)) {
+            return 0;
+        }
+        StallLocation recorded = nearestLocation(player);
+        if (recorded == null || !recorded.dimension.equals(
+                level.dimension().identifier().toString())) {
+            player.sendSystemMessage(Component.literal(
+                    "正在读取世界生成城镇结构并准备刷新；不会新增建筑。"
+            ).withStyle(ChatFormatting.AQUA));
+            UUID playerId = player.getUUID();
+            MarketOutpostWorldgen.locate(level).whenComplete((found, error) ->
+                    level.getServer().execute(() -> {
+                ServerPlayer current = level.getServer()
+                        .getPlayerList()
+                        .getPlayer(playerId);
+                if (current == null || current.isRemoved() || current.level() != level) {
+                    return;
+                }
+                if (error != null || found == null) {
+                    current.sendSystemMessage(Component.literal(
+                            "当前存档没有可刷新的 910 城镇世界生成结构。"
+                                    + "旧存档不会补生成城镇。"
+                    ).withStyle(ChatFormatting.YELLOW));
+                    return;
+                }
+                beginTownRefresh(current, level, found);
+            }));
+            return 1;
+        }
+        beginTownRefresh(player, level, recorded.pos);
+        return 1;
+    }
+
+    private static void beginTownArrival(
+            ServerPlayer player,
+            ServerLevel level,
+            BlockPos origin
+    ) {
+        BlockPos pending = MarketOutpostDecorations.findPendingBuildNear(
+                level,
+                origin,
+                1.0
+        );
+        if (pending == null) {
+            queueTeleport(
+                    player,
+                    level,
+                    northApproach(origin),
+                    "北门外集合点",
+                    origin
+            );
+            return;
+        }
+
+        UUID playerId = player.getUUID();
+        player.sendSystemMessage(Component.literal(
+                "[910] 城镇构建中，请稍候..."
+        ).withStyle(ChatFormatting.YELLOW));
+        MarketOutpostDecorations.whenMaterialized(
+                level,
+                pending,
+                readyOrigin -> {
+                    ServerPlayer current = level.getServer()
+                            .getPlayerList()
+                            .getPlayer(playerId);
+                    if (current == null || current.isRemoved()) {
+                        return;
+                    }
+                    if (readyOrigin == null) {
+                        current.sendSystemMessage(Component.literal(
+                                "[910] 城镇构建失败，请查看 latest.log。"
+                        ).withStyle(ChatFormatting.RED));
+                        return;
+                    }
+                    queueTeleport(
+                            current,
+                            level,
+                            northApproach(readyOrigin),
+                            "北门外集合点",
+                            readyOrigin
+                    );
+                }
+        );
+    }
+
+    private static void beginTownRefresh(
+            ServerPlayer player,
+            ServerLevel level,
+            BlockPos origin
+    ) {
+        BlockPos pending = MarketOutpostDecorations.findPendingBuildNear(
+                level,
+                origin,
+                1.0
+        );
+        if (pending != null) {
             UUID playerId = player.getUUID();
             player.sendSystemMessage(Component.literal(
                     "[910] 城镇构建中，请稍候..."
             ).withStyle(ChatFormatting.YELLOW));
             MarketOutpostDecorations.whenMaterialized(
                     level,
-                    pendingOrigin,
+                    pending,
                     readyOrigin -> {
                         ServerPlayer current = level.getServer()
                                 .getPlayerList()
@@ -213,77 +355,28 @@ public final class VillageMarketCommands {
                             ).withStyle(ChatFormatting.RED));
                             return;
                         }
-                        queueTeleport(
-                                current,
-                                level,
-                                northApproach(readyOrigin),
-                                "北门外集合点",
-                                readyOrigin
-                        );
+                        refreshKnownTown(current, level, readyOrigin);
                     }
             );
-            return 1;
+            return;
         }
-        player.sendSystemMessage(Component.literal(
-                "正在通过世界生成结构查找最近的 910 城镇；不会临时创建建筑。"
-        ).withStyle(ChatFormatting.AQUA));
-        level.getServer().execute(() -> {
-            if (!player.isAlive() || player.level() != level) {
-                return;
-            }
-            BlockPos found = level.findNearestMapStructure(
-                    MARKET_OUTPOST_TAG,
-                    player.blockPosition(),
-                    LOCATE_RING_RADIUS,
-                    false
-            );
-            if (found == null) {
-                player.sendSystemMessage(Component.literal(
-                        "附近没有找到自然生成的 910 城镇，"
-                                + "请确认新世界使用当前版本创建。"
-                ).withStyle(ChatFormatting.YELLOW));
-                return;
-            }
-            BlockPos destination = northApproach(found);
-            double distance = Math.sqrt(player.distanceToSqr(
-                    destination.getX() + 0.5,
-                    destination.getY() + 1,
-                    destination.getZ() + 0.5
-            ));
+        if (!MarketOutpostDecorations.isMaterialized(level, origin)) {
             player.sendSystemMessage(Component.literal(
-                    "最近 910城镇：" + directionTo(player, destination)
-                            + " · 北门外集合点 " + destination.getX() + ", "
-                            + destination.getZ() + " · 约 " + (int) distance + " 格"
-            ).withStyle(ChatFormatting.GREEN));
-            if (teleport) {
-                queueTeleport(
-                        player,
-                        level,
-                        destination,
-                        "北门外集合点",
-                        found
-                );
-            }
-        });
-        return 1;
+                    "该 910 城镇还没有完成世界生成。请先定位并靠近，或重新打开城镇后传送。"
+            ).withStyle(ChatFormatting.YELLOW));
+            return;
+        }
+        refreshKnownTown(player, level, origin);
     }
 
-    private static int refreshStructure(ServerPlayer player) {
-        if (!(player.level() instanceof ServerLevel level)) {
-            return 0;
-        }
-        StallLocation recorded = nearestLocation(player);
-        if (recorded == null || !recorded.dimension.equals(
-                level.dimension().identifier().toString())) {
-            player.sendSystemMessage(Component.literal(
-                    "当前维度没有已登记且已生成的 910菜市场城镇。"
-            ).withStyle(ChatFormatting.YELLOW));
-            return 0;
-        }
+    private static void refreshKnownTown(
+            ServerPlayer player,
+            ServerLevel level,
+            BlockPos origin
+    ) {
         player.sendSystemMessage(Component.literal(
                 "正在重载已生成结构的旗帜、库存和 NPC；不会新增建筑。"
         ).withStyle(ChatFormatting.AQUA));
-        BlockPos origin = recorded.pos;
         ChunkPos chunk = new ChunkPos(origin.getX() >> 4, origin.getZ() >> 4);
         level.getChunkSource().addTicketAndLoadWithRadius(
                 TicketType.PLAYER_LOADING,
@@ -301,12 +394,13 @@ public final class VillageMarketCommands {
                 ).withStyle(ChatFormatting.RED));
                 return;
             }
+            TownNpcLoader.register(level, origin);
+            VillageMarketStall.rememberPlacement(level, origin);
             MarketOutpostDecorations.repair(level, origin);
             player.sendSystemMessage(Component.literal(
                     "结构刷新完成：已恢复旗帜、库存箱和 NPC，没有生成新建筑。"
             ).withStyle(ChatFormatting.GREEN));
         }));
-        return 1;
     }
 
     private static int teleportNearest(ServerPlayer player) {
@@ -342,13 +436,7 @@ public final class VillageMarketCommands {
                     .withStyle(ChatFormatting.RED));
             return 0;
         }
-        queueTeleport(
-                player,
-                level,
-                northApproach(stall),
-                "北门外集合点",
-                stall.pos
-        );
+        beginTownArrival(player, level, stall.pos);
         return 1;
     }
 
@@ -419,6 +507,23 @@ public final class VillageMarketCommands {
                         ).withStyle(ChatFormatting.RED));
                         return;
                     }
+                    BlockPos pendingOrigin = MarketOutpostDecorations.findPendingBuildNear(
+                            level,
+                            townOrigin,
+                            1.0
+                    );
+                    if (pendingOrigin != null) {
+                        beginTownArrival(readyPlayer, level, townOrigin);
+                        return;
+                    }
+                    if (!MarketOutpostDecorations.isMaterialized(level, townOrigin)) {
+                        readyPlayer.sendSystemMessage(Component.literal(
+                                "城镇区块已加载，但建筑还没有完成世界生成，请稍后重试。"
+                        ).withStyle(ChatFormatting.YELLOW));
+                        return;
+                    }
+                    TownNpcLoader.register(level, townOrigin);
+                    VillageMarketStall.rememberPlacement(level, townOrigin);
                     BlockPos target = findSafeLanding(level, center);
                     if (target == null) {
                         readyPlayer.sendSystemMessage(Component.literal(

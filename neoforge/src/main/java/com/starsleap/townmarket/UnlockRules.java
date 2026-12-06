@@ -14,6 +14,11 @@ import java.util.Map;
 
 public final class UnlockRules {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final List<String> NON_RULE_FILES = List.of(
+            "910-stage-icons.json",
+            "910-economy.json",
+            "910-market-catalog.json"
+    );
 
     public int version = 1;
     public String packName = "";
@@ -32,7 +37,9 @@ public final class UnlockRules {
                 files = stream
                         .filter(Files::isRegularFile)
                         .filter(path -> path.getFileName().toString().endsWith(".json"))
-                        .filter(path -> !path.getFileName().toString().equals("910-stage-icons.json"))
+                        .filter(path -> !NON_RULE_FILES.contains(
+                                path.getFileName().toString()
+                        ))
                         .sorted(Comparator.comparing(path -> path.getFileName().toString()))
                         .toList();
             }
@@ -136,17 +143,45 @@ public final class UnlockRules {
         if (channels == null) {
             channels = new LinkedHashMap<>();
         }
-        channels.entrySet().removeIf(entry -> entry.getValue() == null);
+        channels.entrySet().removeIf(
+                entry -> entry.getKey() == null
+                        || entry.getKey().isBlank()
+                        || entry.getValue() == null
+        );
         for (Stage stage : channels.values()) {
+            if (stage.mode == null) {
+                stage.mode = "ANY";
+            }
             if (!"ALL".equalsIgnoreCase(stage.mode)
                     && !"ANY".equalsIgnoreCase(stage.mode)) {
                 stage.mode = "ANY";
             }
             if (stage.rules == null) {
                 stage.rules = new ArrayList<>();
+            } else {
+                stage.rules.removeIf(java.util.Objects::isNull);
+            }
+            for (Rule rule : stage.rules) {
+                if (rule.type == null) {
+                    rule.type = "";
+                }
+                if (rule.id == null) {
+                    rule.id = "";
+                }
+                if (rule.category == null) {
+                    rule.category = "";
+                }
+                if (rule.namespace == null) {
+                    rule.namespace = "";
+                }
+                if (rule.description == null) {
+                    rule.description = "";
+                }
             }
             if (stage.requiresAnyMods == null) {
                 stage.requiresAnyMods = new ArrayList<>();
+            } else {
+                stage.requiresAnyMods.removeIf(value -> value == null || value.isBlank());
             }
         }
     }
