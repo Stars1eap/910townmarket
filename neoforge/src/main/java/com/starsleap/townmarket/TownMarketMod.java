@@ -997,7 +997,6 @@ public final class TownMarketMod {
             MarketState.configureCatalog(marketCatalog);
             LOGGER.error("910 market catalog valuation failed; keeping fallback prices", exception);
         }
-        TownBootstrap.initialize(event.getServer());
     }
 
     private static void loadWorldData(MinecraftServer server) {
@@ -1018,7 +1017,6 @@ public final class TownMarketMod {
     }
 
     private static void onServerStopping(ServerStoppingEvent event) {
-        TownBootstrap.stop();
         save();
     }
 

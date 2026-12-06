@@ -503,14 +503,14 @@ public final class MarketGuideMenu extends TownMarketMenu {
                     ),
                     adminEntry(
                             "admin:outposts:locate-structure",
-                            "坐标定位",
-                            "读取新世界创建阶段登记的城镇坐标，不扫描或加载整个世界。",
+                            "结构罗盘定位",
+                            "用原版世界生成定位方式查找自然生成的 910 城镇，不会临时建城。",
                             Items.SPYGLASS
                     ),
                     adminEntry(
                             "admin:outposts:tp-structure",
-                            "传送到城镇入口",
-                            "读取已登记坐标并传送到北门外集合点；NPC 会在此后才开始生成。",
+                            "定位并传送",
+                            "定位世界生成中的 910 城镇并传送到北门外集合点；NPC 抵达后才生成。",
                             Items.ENDER_PEARL
                     ),
                     adminEntry(
@@ -869,7 +869,7 @@ public final class MarketGuideMenu extends TownMarketMenu {
             return List.of(adminEntry(
                     "admin:noop",
                     "没有已记录城镇",
-                    "新世界创建阶段会自动生成并登记坐标；刚进入世界时请稍候。",
+                    "城镇属于世界生成结构；使用当前版本创建新世界，接近后自动登记。",
                     Items.BARRIER
             ));
         }

@@ -2,7 +2,7 @@
   "placement": {
     "type": "minecraft:random_spread",
     "salt": 910910,
-    "spacing": 48,
+    "spacing": 32,
     "separation": 16,
     "spread_type": "linear"
   },

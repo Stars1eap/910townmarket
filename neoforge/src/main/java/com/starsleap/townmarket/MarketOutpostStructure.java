@@ -11,6 +11,7 @@ import net.minecraft.world.level.levelgen.structure.StructureType;
 import java.util.Optional;
 
 public final class MarketOutpostStructure extends Structure {
+    private static final int MAX_HEIGHT_DIFFERENCE = 8;
     public static final MapCodec<MarketOutpostStructure> CODEC =
             simpleCodec(MarketOutpostStructure::new);
 
@@ -39,11 +40,11 @@ public final class MarketOutpostStructure extends Structure {
             int centerZ
     ) {
         HeightStats quick = sampleArea(context, centerX, centerZ, 60, 30);
-        if (quick == null || quick.difference() > 5) {
+        if (quick == null || quick.difference() > MAX_HEIGHT_DIFFERENCE) {
             return null;
         }
         HeightStats full = sampleArea(context, centerX, centerZ, 80, 20);
-        if (full == null || full.difference() > 5) {
+        if (full == null || full.difference() > MAX_HEIGHT_DIFFERENCE) {
             return null;
         }
         return (full.min + full.max) / 2;
