@@ -28,9 +28,8 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 public final class VillageMarketCommands {
-    private static final int TELEPORT_LOAD_RADIUS = 8;
-    private static final int REFRESH_LOAD_RADIUS = 6;
-    private static final int NORTH_APPROACH_OFFSET = -70;
+    private static final int TELEPORT_LOAD_RADIUS = 19;
+    private static final int REFRESH_LOAD_RADIUS = 19;
     private static final Map<UUID, Long> LAST_EMPTY_FEEDBACK = new HashMap<>();
 
     private VillageMarketCommands() {
@@ -99,7 +98,7 @@ public final class VillageMarketCommands {
             player.sendSystemMessage(Component.literal(
                     "[" + (index + 1) + "] " + shortDimension(stall.dimension)
                             + " · " + directionTo(player, destination)
-                            + " · 北门外集合点 " + destination.getX() + ", " + destination.getZ()
+                            + " · 北门内主街 " + destination.getX() + ", " + destination.getZ()
                             + " · " + (int) Math.sqrt(player.distanceToSqr(
                             destination.getX() + 0.5,
                             destination.getY() + 1,
@@ -142,7 +141,7 @@ public final class VillageMarketCommands {
         player.sendSystemMessage(Component.literal(
                 "最近城镇：" + shortDimension(stall.dimension)
                         + " · " + directionTo(player, destination)
-                        + " · 北门外集合点 " + destination.getX() + ", " + destination.getZ()
+                        + " · 北门内主街 " + destination.getX() + ", " + destination.getZ()
                         + " · 距离 " + (int) distance + " 格"
         ).withStyle(ChatFormatting.GREEN));
         return 1;
@@ -164,7 +163,7 @@ public final class VillageMarketCommands {
             BlockPos destination = northApproach(recorded);
             player.sendSystemMessage(Component.literal(
                     "世界生成城镇：" + directionTo(player, destination)
-                            + " · 北门外集合点 " + destination.getX() + ", "
+                            + " · 北门内主街 " + destination.getX() + ", "
                             + destination.getZ()
             ).withStyle(ChatFormatting.GREEN));
             if (teleport) {
@@ -183,7 +182,7 @@ public final class VillageMarketCommands {
                 beginTownArrival(player, level, pendingOrigin);
             } else {
                 player.sendSystemMessage(Component.literal(
-                        "世界生成城镇正在构建：中心 "
+                        "世界生成城镇正在准备：中心 "
                                 + pendingOrigin.getX() + ", " + pendingOrigin.getZ()
                                 + "；完成后可定位并传送。"
                 ).withStyle(ChatFormatting.YELLOW));
@@ -228,7 +227,7 @@ public final class VillageMarketCommands {
             ));
             current.sendSystemMessage(Component.literal(
                     "世界生成城镇：中心 " + found.getX() + ", " + found.getZ()
-                            + " · 北门外集合点 " + destination.getX() + ", "
+                            + " · 北门内主街 " + destination.getX() + ", "
                             + destination.getZ() + " · 约 " + (int) distance + " 格"
             ).withStyle(ChatFormatting.GREEN));
             if (teleport) {
@@ -286,8 +285,8 @@ public final class VillageMarketCommands {
             queueTeleport(
                     player,
                     level,
-                    northApproach(origin),
-                    "北门外集合点",
+                    MarketOutpostDecorations.townArrival(origin),
+                    "北门内主街",
                     origin
             );
             return;
@@ -295,7 +294,7 @@ public final class VillageMarketCommands {
 
         UUID playerId = player.getUUID();
         player.sendSystemMessage(Component.literal(
-                "[910] 城镇构建中，请稍候..."
+                "[910] 城镇区块加载中，请稍候..."
         ).withStyle(ChatFormatting.YELLOW));
         MarketOutpostDecorations.whenMaterialized(
                 level,
@@ -316,8 +315,8 @@ public final class VillageMarketCommands {
                     queueTeleport(
                             current,
                             level,
-                            northApproach(readyOrigin),
-                            "北门外集合点",
+                            MarketOutpostDecorations.townArrival(readyOrigin),
+                            "北门内主街",
                             readyOrigin
                     );
                 }
@@ -337,7 +336,7 @@ public final class VillageMarketCommands {
         if (pending != null) {
             UUID playerId = player.getUUID();
             player.sendSystemMessage(Component.literal(
-                    "[910] 城镇构建中，请稍候..."
+                    "[910] 城镇区块加载中，请稍候..."
             ).withStyle(ChatFormatting.YELLOW));
             MarketOutpostDecorations.whenMaterialized(
                     level,
@@ -625,7 +624,7 @@ public final class VillageMarketCommands {
     }
 
     private static BlockPos northApproach(BlockPos center) {
-        return center.offset(0, 0, NORTH_APPROACH_OFFSET);
+        return MarketOutpostDecorations.townArrival(center);
     }
 
     private static StallLocation nearestLocation(ServerPlayer player) {

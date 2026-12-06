@@ -122,12 +122,30 @@ function walk(directory, result = []) {
 }
 
 const files = walk(templates);
-if (files.length !== 24) {
-  failures.push(`Expected 24 structure templates, found ${files.length}`);
+const importedManifestPath = join(
+  root,
+  "tools",
+  "structure-gen",
+  "imported-litematic-manifest.json"
+);
+let importedManifest = [];
+try {
+  importedManifest = JSON.parse(readFileSync(importedManifestPath, "utf8"));
+} catch (error) {
+  failures.push(`Invalid imported structure manifest: ${error.message}`);
+}
+if (importedManifest.length !== 23) {
+  failures.push(
+    `Expected 23 imported litematic structures, found ${importedManifest.length}`
+  );
+}
+if (files.length !== 47) {
+  failures.push(`Expected 47 structure templates, found ${files.length}`);
 }
 
 for (const file of files) {
   try {
+    const relative = file.slice(templates.length + 1).replaceAll("\\", "/");
     const reader = new Reader(gunzipSync(readFileSync(file)));
     const type = reader.byte();
     if (type !== 10) throw new Error(`Root tag is ${type}, expected compound`);
@@ -144,6 +162,42 @@ for (const file of files) {
     }
     if (!Array.isArray(root.blocks) || root.blocks.length === 0) {
       throw new Error("Template contains no blocks");
+    }
+    const paletteNames = root.palette.map(entry => entry.Name);
+    if (relative.startsWith("imported/")) {
+      const nonVanilla = paletteNames.filter(
+        name => typeof name !== "string" || !name.startsWith("minecraft:")
+      );
+      if (nonVanilla.length) {
+        throw new Error(
+          `Imported structure needs non-vanilla blocks: ${nonVanilla.join(", ")}`
+        );
+      }
+    }
+    if (relative.startsWith("house/") || relative.startsWith("civic/")) {
+      if (root.blocks.length < 1000) {
+        throw new Error(`Authored building is too sparse: ${root.blocks.length} blocks`);
+      }
+      for (const forbidden of [
+        "minecraft:smooth_quartz",
+        "minecraft:white_concrete",
+        "minecraft:white_concrete_powder"
+      ]) {
+        if (paletteNames.includes(forbidden)) {
+          throw new Error(`Forbidden oversized pale material: ${forbidden}`);
+        }
+      }
+      if (!paletteNames.some(name => [
+        "minecraft:cobblestone",
+        "minecraft:mossy_cobblestone",
+        "minecraft:cobbled_deepslate",
+        "minecraft:stone_bricks"
+      ].includes(name))) {
+        throw new Error("Building is missing an authored stone plinth");
+      }
+      if (!paletteNames.some(name => name.endsWith("_door"))) {
+        throw new Error("Building is missing a door");
+      }
     }
     const seen = new Set();
     for (const entry of root.blocks) {

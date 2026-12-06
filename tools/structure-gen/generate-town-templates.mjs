@@ -83,34 +83,40 @@ function addHouseModule(target, cfg) {
     width, depth, wallHeight, wall, roof, roofStairs, roofSlab, log,
     timber, doorOffset = Math.floor(width / 2), storeys = 2,
     balcony = false, dormers = 0, tower = false, asymmetric = false,
-    porch = false, chimney = false, courtyard = false
+    porch = false, chimney = false, courtyard = false,
+    ridgeAxis = "x", jetty = false, plinth = "minecraft:cobblestone",
+    trim = "minecraft:stone_bricks", flowerBoxes = false, sideWing = false
   } = cfg;
 
-  target.fill(0, 0, 0, width - 1, 0, depth - 1, block(cfg.floor));
+  target.fill(0, 0, 0, width - 1, 0, depth - 1, block(cfg.floor ?? "minecraft:polished_andesite"));
   target.fill(-1, 1, -1, width, 1, depth, slab(cfg.plinthSlab ?? "minecraft:stone_brick_slab"));
+  target.fill(0, 1, 0, width - 1, 2, depth - 1, block(plinth));
 
   for (let y = 2; y <= wallHeight; y++) {
+    const upper = y >= 4;
     for (let x = 0; x < width; x++) {
-      target.set(x, y, 0, block(wall));
-      target.set(x, y, depth - 1, block(wall));
+      const state = upper && y !== 4 && y !== wallHeight ? block(wall) : block(y < 4 ? plinth : timber);
+      target.set(x, y, 0, state);
+      target.set(x, y, depth - 1, state);
     }
     for (let z = 0; z < depth; z++) {
-      target.set(0, y, z, block(wall));
-      target.set(width - 1, y, z, block(wall));
+      const state = upper && y !== 4 && y !== wallHeight ? block(wall) : block(y < 4 ? plinth : timber);
+      target.set(0, y, z, state);
+      target.set(width - 1, y, z, state);
     }
   }
 
   for (const [x, z] of [[0, 0], [width - 1, 0], [0, depth - 1], [width - 1, depth - 1]]) {
-    for (let y = 2; y <= wallHeight; y++) target.set(x, y, z, logY(log));
+    for (let y = 1; y <= wallHeight; y++) target.set(x, y, z, logY(log));
   }
   for (let x = 3; x < width - 1; x += 3) {
-    for (let y = 2; y <= wallHeight; y++) {
+    for (let y = 4; y <= wallHeight; y++) {
       target.set(x, y, 0, logY(timber));
       target.set(x, y, depth - 1, logY(timber));
     }
   }
   for (let z = 3; z < depth - 1; z += 3) {
-    for (let y = 2; y <= wallHeight; y++) {
+    for (let y = 4; y <= wallHeight; y++) {
       target.set(0, y, z, logY(timber));
       target.set(width - 1, y, z, logY(timber));
     }
@@ -140,19 +146,31 @@ function addHouseModule(target, cfg) {
   target.set(doorX - 1, 4, depth, slab("minecraft:dark_oak_slab"));
   target.set(doorX, 4, depth, slab("minecraft:dark_oak_slab"));
   target.set(doorX + 1, 4, depth, slab("minecraft:dark_oak_slab"));
+  target.set(doorX - 1, 1, depth, stairs("minecraft:stone_brick_stairs", "south"));
+  target.set(doorX, 1, depth, stairs("minecraft:stone_brick_stairs", "south"));
+  target.set(doorX + 1, 1, depth, stairs("minecraft:stone_brick_stairs", "south"));
+  target.set(doorX - 2, 2, depth - 1, logY(timber));
+  target.set(doorX + 2, 2, depth - 1, logY(timber));
+  target.set(doorX - 2, 3, depth - 1, block(wall));
+  target.set(doorX + 2, 3, depth - 1, block(wall));
 
-  for (const y of [3, 6]) {
+  for (const y of [3, 7]) {
     if (y >= wallHeight) continue;
     for (let x = 2; x < width - 1; x += 3) {
       if (Math.abs(x - doorX) <= 1 && y === 3) continue;
       target.set(x, y, depth - 1, pane("minecraft:gray_stained_glass_pane"));
-      target.set(x, y - 1, depth - 1, slab("minecraft:dark_oak_slab"));
+      target.set(x, y + 1, depth - 1, stairs(roofStairs, "south", "top"));
       target.set(x - 1, y, depth - 1, logY(timber));
       target.set(x + 1, y, depth - 1, logY(timber));
+      if (flowerBoxes) {
+        target.set(x, y - 1, depth, block(mod(x, 2) ? "minecraft:potted_fern" : "minecraft:flower_pot"));
+      }
     }
     for (let z = 2; z < depth - 1; z += 3) {
       target.set(0, y, z, pane("minecraft:gray_stained_glass_pane"));
       target.set(width - 1, y, z, pane("minecraft:gray_stained_glass_pane"));
+      target.set(0, y + 1, z, stairs(roofStairs, "east", "top"));
+      target.set(width - 1, y + 1, z, stairs(roofStairs, "west", "top"));
     }
   }
 
@@ -164,22 +182,64 @@ function addHouseModule(target, cfg) {
       target.set(width - 2, 2 + step, 1 + step, stairs("minecraft:spruce_stairs", "east"));
     }
   }
+  if (storeys >= 3 && wallHeight >= 9) {
+    target.fill(1, 8, 1, width - 2, 8, depth - 2, slab("minecraft:dark_oak_slab"));
+    target.clear(doorX, 8, depth - 2);
+    target.clear(doorX, 8, depth - 1);
+  }
 
   const roofBase = wallHeight + 1;
-  const halfDepth = Math.floor(depth / 2);
-  for (let layer = 0; layer <= halfDepth; layer++) {
+  const roofSpan = ridgeAxis === "x" ? Math.floor(depth / 2) : Math.floor(width / 2);
+  for (let layer = 0; layer <= roofSpan; layer++) {
     const y = roofBase + layer;
-    const z1 = layer;
-    const z2 = depth - 1 - layer;
-    const inset = asymmetric && layer > 1 ? 1 : 0;
-    for (let x = -1 + inset; x <= width - inset; x++) {
-      if (layer === 0) {
-        target.set(x, y, z1 - 1, stairs(roofStairs, "south"));
-        target.set(x, y, z2 + 1, stairs(roofStairs, "north"));
+    if (ridgeAxis === "x") {
+      const z1 = layer;
+      const z2 = depth - 1 - layer;
+      const inset = asymmetric && layer > 2 ? 1 : 0;
+      for (let x = -1 + inset; x <= width - inset; x++) {
+        if (layer === 0) {
+          target.set(x, y, z1 - 1, stairs(roofStairs, "south"));
+          target.set(x, y, z2 + 1, stairs(roofStairs, "north"));
+        }
+        target.set(x, y, z1, block(roof));
+        target.set(x, y, z2, block(roof));
+        if (z1 === z2) target.set(x, y + 1, z1, slab(roofSlab));
       }
-      target.set(x, y, z1, block(roof));
-      target.set(x, y, z2, block(roof));
-      if (z1 === z2) target.set(x, y + 1, z1, slab(roofSlab));
+      if (layer <= Math.floor(wallHeight / 2)) {
+        const gableY = roofBase + layer;
+        const start = Math.min(layer, Math.max(0, depth - 1 - layer));
+        const end = Math.max(layer, depth - 1 - layer);
+        target.fill(0, gableY, start + 1, 0, gableY, end - 1, block(wall));
+        target.fill(width - 1, gableY, start + 1, width - 1, gableY, end - 1, block(wall));
+      }
+    } else {
+      const x1 = layer;
+      const x2 = width - 1 - layer;
+      const inset = asymmetric && layer > 2 ? 1 : 0;
+      for (let z = -1 + inset; z <= depth - inset; z++) {
+        if (layer === 0) {
+          target.set(x1 - 1, y, z, stairs(roofStairs, "east"));
+          target.set(x2 + 1, y, z, stairs(roofStairs, "west"));
+        }
+        target.set(x1, y, z, block(roof));
+        target.set(x2, y, z, block(roof));
+        if (x1 === x2) target.set(x1, y + 1, z, slab(roofSlab));
+      }
+      if (layer <= Math.floor(wallHeight / 2)) {
+        const gableY = roofBase + layer;
+        const start = Math.min(layer, Math.max(0, width - 1 - layer));
+        const end = Math.max(layer, width - 1 - layer);
+        target.fill(start + 1, gableY, 0, end - 1, gableY, 0, block(wall));
+        target.fill(start + 1, gableY, depth - 1, end - 1, gableY, depth - 1, block(wall));
+      }
+    }
+  }
+
+  if (jetty) {
+    const jettyY = storeys >= 3 ? 7 : 4;
+    target.fill(-1, jettyY, -1, width, jettyY, depth, slab("minecraft:dark_oak_slab"));
+    for (let x = 1; x < width - 1; x += 3) {
+      target.set(x, jettyY - 1, depth, stairs("minecraft:dark_oak_stairs", "north", "top"));
     }
   }
 
@@ -194,6 +254,7 @@ function addHouseModule(target, cfg) {
     for (let x = doorX - 2; x <= doorX + 2; x++) {
       target.set(x, 6, depth + 1, block("minecraft:dark_oak_fence"));
     }
+    target.set(doorX - 2, 7, depth + 1, block("minecraft:lantern"));
   }
 
   for (let index = 0; index < dormers; index++) {
@@ -214,6 +275,7 @@ function addHouseModule(target, cfg) {
     target.fill(0, 2, depth, width - 1, 2, depth + 1, slab("minecraft:dark_oak_slab"));
     target.set(0, 2, depth + 2, logY(log));
     target.set(width - 1, 2, depth + 2, logY(log));
+    target.set(doorX, 3, depth + 2, block("minecraft:lantern"));
   }
 
   if (chimney) {
@@ -221,13 +283,66 @@ function addHouseModule(target, cfg) {
     target.set(width - 2, roofBase + 5, 1, block("minecraft:campfire"));
   }
 
-  target.set(1, 1, 1, block("minecraft:red_bed"));
   target.set(1, 1, 1, bed("red", "east", "foot"));
   target.set(2, 1, 1, bed("red", "east", "head"));
   target.set(Math.max(1, doorX - 1), 1, 1, block("minecraft:barrel"));
   target.set(Math.min(width - 2, doorX + 1), 1, 1, block("minecraft:chest"));
   target.set(doorX, 3, Math.max(1, depth - 4), block("minecraft:lantern"));
   target.set(1, 1, depth - 2, block("minecraft:hay_block"));
+  target.set(Math.max(1, width - 3), 1, Math.max(1, depth - 3), block(trim));
+  target.set(Math.max(1, width - 3), 2, Math.max(1, depth - 3), block("minecraft:flower_pot"));
+  if (sideWing) {
+    addSideWing(target, cfg);
+  }
+}
+
+function addSideWing(target, cfg) {
+  const {
+    width, depth, wall, roofStairs, roofSlab, log, timber, plinth,
+    ridgeAxis = "x"
+  } = cfg;
+  const x1 = width + 1;
+  const x2 = width + 4;
+  const z1 = Math.max(2, Math.floor(depth / 3));
+  const z2 = Math.min(depth - 2, z1 + 7);
+  const floor = cfg.floor ?? "minecraft:polished_andesite";
+
+  target.fill(x1, 0, z1, x2, 0, z2, block(floor));
+  target.fill(x1, 1, z1, x2, 2, z2, block(plinth));
+  for (let y = 3; y <= 6; y++) {
+    for (let x = x1; x <= x2; x++) {
+      target.set(x, y, z1, block(y === 6 ? timber : wall));
+      target.set(x, y, z2, block(y === 6 ? timber : wall));
+    }
+    for (let z = z1; z <= z2; z++) {
+      target.set(x1, y, z, block(y === 6 ? timber : wall));
+      target.set(x2, y, z, block(y === 6 ? timber : wall));
+    }
+  }
+  for (const [x, z] of [[x1, z1], [x2, z1], [x1, z2], [x2, z2]]) {
+    target.fill(x, 1, z, x, 6, z, logY(log));
+  }
+  target.clear(x2, 3, z2);
+  target.clear(x2, 4, z2);
+  target.set(x2, 3, z2, state("minecraft:dark_oak_door", {
+    facing: "east", hinge: "right", half: "lower", open: "false", powered: "false"
+  }));
+  target.set(x2, 4, z2, state("minecraft:dark_oak_door", {
+    facing: "east", hinge: "right", half: "upper", open: "false", powered: "false"
+  }));
+  target.set(x2 + 1, 1, z2, stairs("minecraft:stone_brick_stairs", "west"));
+  for (let x = x1; x <= x2; x++) {
+    target.set(x, 7, z1, block(roofSlab));
+    target.set(x, 7, z2, block(roofSlab));
+  }
+  target.fill(x1, 6, z1 - 1, x2, 6, z2 + 1, block(timber));
+  for (let layer = 0; layer <= 2; layer++) {
+    const y = 7 + layer;
+    target.fill(x1 + layer, y, z1 - 1 + layer, x2 - layer, y, z2 + 1 - layer,
+      layer === 2 ? slab(roofSlab) : stairs(roofStairs, ridgeAxis === "x" ? "east" : "south"));
+  }
+  target.set(x2 - 1, 3, z1 - 1, block("minecraft:lantern"));
+  target.set(x2 - 1, 1, z1 - 1, block("minecraft:barrel"));
 }
 
 function addCivicModule(target, cfg) {
@@ -330,27 +445,27 @@ function addStallModule(target, primary, secondary) {
 }
 
 const houses = [
-  ["white_gable", 11, 9, 7, "minecraft:white_terracotta", "minecraft:dark_oak_planks", "minecraft:dark_oak_stairs", "minecraft:dark_oak_slab", "minecraft:dark_oak_log", "minecraft:dark_oak_log", { dormers: 1, balcony: false }],
-  ["brick_tower", 9, 11, 9, "minecraft:bricks", "minecraft:deepslate_tiles", "minecraft:deepslate_tile_stairs", "minecraft:deepslate_tile_slab", "minecraft:dark_oak_log", "minecraft:stripped_dark_oak_log", { dormers: 0, balcony: true, tower: true, chimney: true }],
-  ["sandstone_longhouse", 13, 9, 7, "minecraft:smooth_sandstone", "minecraft:spruce_planks", "minecraft:spruce_stairs", "minecraft:spruce_slab", "minecraft:spruce_log", "minecraft:stripped_spruce_log", { dormers: 1, porch: true }],
-  ["blue_cottage", 11, 9, 6, "minecraft:light_blue_terracotta", "minecraft:dark_oak_planks", "minecraft:dark_oak_stairs", "minecraft:dark_oak_slab", "minecraft:dark_oak_log", "minecraft:dark_oak_log", { dormers: 1, courtyard: true }],
-  ["timber_loft", 11, 11, 9, "minecraft:white_terracotta", "minecraft:spruce_planks", "minecraft:spruce_stairs", "minecraft:spruce_slab", "minecraft:dark_oak_log", "minecraft:stripped_dark_oak_log", { dormers: 0, balcony: true, storeys: 3, asymmetric: true }],
-  ["stone_keep", 9, 11, 10, "minecraft:stone_bricks", "minecraft:deepslate_tiles", "minecraft:deepslate_tile_stairs", "minecraft:deepslate_tile_slab", "minecraft:dark_oak_log", "minecraft:dark_oak_log", { dormers: 0, tower: true, chimney: true, asymmetric: true }],
-  ["cherry_double_gable", 11, 9, 7, "minecraft:white_terracotta", "minecraft:cherry_planks", "minecraft:cherry_stairs", "minecraft:cherry_slab", "minecraft:dark_oak_log", "minecraft:cherry_wood", { dormers: 2, balcony: true }],
-  ["courtyard_house", 13, 11, 6, "minecraft:bricks", "minecraft:dark_oak_planks", "minecraft:dark_oak_stairs", "minecraft:dark_oak_slab", "minecraft:dark_oak_log", "minecraft:dark_oak_log", { courtyard: true, porch: true }],
-  ["tall_painted_house", 9, 11, 10, "minecraft:light_blue_terracotta", "minecraft:deepslate_tiles", "minecraft:deepslate_tile_stairs", "minecraft:deepslate_tile_slab", "minecraft:dark_oak_log", "minecraft:stripped_dark_oak_log", { dormers: 1, balcony: true, tower: true, storeys: 3 }],
-  ["farm_cottage", 13, 9, 6, "minecraft:spruce_planks", "minecraft:dark_oak_planks", "minecraft:dark_oak_stairs", "minecraft:dark_oak_slab", "minecraft:dark_oak_log", "minecraft:spruce_log", { porch: true, courtyard: true }],
-  ["weaver_house", 9, 11, 8, "minecraft:white_terracotta", "minecraft:spruce_planks", "minecraft:spruce_stairs", "minecraft:spruce_slab", "minecraft:dark_oak_log", "minecraft:stripped_dark_oak_log", { balcony: true, dormers: 1, storeys: 3 }],
-  ["sunset_manor", 13, 11, 8, "minecraft:smooth_sandstone", "minecraft:cherry_planks", "minecraft:cherry_stairs", "minecraft:cherry_slab", "minecraft:dark_oak_log", "minecraft:stripped_dark_oak_log", { dormers: 2, balcony: true, chimney: true, courtyard: true }]
+  ["white_gable", 13, 11, 7, "minecraft:white_terracotta", "minecraft:dark_oak_planks", "minecraft:dark_oak_stairs", "minecraft:dark_oak_slab", "minecraft:dark_oak_log", "minecraft:dark_oak_log", { dormers: 1, balcony: false, ridgeAxis: "z", jetty: true, flowerBoxes: true, trim: "minecraft:andesite" }],
+  ["brick_tower", 11, 13, 10, "minecraft:bricks", "minecraft:deepslate_tiles", "minecraft:deepslate_tile_stairs", "minecraft:deepslate_tile_slab", "minecraft:dark_oak_log", "minecraft:stripped_dark_oak_log", { dormers: 0, balcony: true, tower: true, chimney: true, storeys: 3, ridgeAxis: "x", jetty: true }],
+  ["sandstone_longhouse", 17, 11, 7, "minecraft:smooth_sandstone", "minecraft:spruce_planks", "minecraft:spruce_stairs", "minecraft:spruce_slab", "minecraft:spruce_log", "minecraft:stripped_spruce_log", { dormers: 2, porch: true, ridgeAxis: "z", plinth: "minecraft:stone_bricks", sideWing: true }],
+  ["blue_cottage", 13, 11, 6, "minecraft:light_blue_terracotta", "minecraft:dark_oak_planks", "minecraft:dark_oak_stairs", "minecraft:dark_oak_slab", "minecraft:dark_oak_log", "minecraft:dark_oak_log", { dormers: 1, courtyard: true, ridgeAxis: "x", flowerBoxes: true, plinth: "minecraft:mossy_cobblestone" }],
+  ["timber_loft", 13, 13, 10, "minecraft:white_terracotta", "minecraft:spruce_planks", "minecraft:spruce_stairs", "minecraft:spruce_slab", "minecraft:dark_oak_log", "minecraft:stripped_dark_oak_log", { dormers: 1, balcony: true, storeys: 3, asymmetric: true, ridgeAxis: "z", jetty: true, flowerBoxes: true }],
+  ["stone_keep", 11, 15, 11, "minecraft:stone_bricks", "minecraft:deepslate_tiles", "minecraft:deepslate_tile_stairs", "minecraft:deepslate_tile_slab", "minecraft:dark_oak_log", "minecraft:dark_oak_log", { dormers: 0, tower: true, chimney: true, asymmetric: true, ridgeAxis: "x", plinth: "minecraft:cobbled_deepslate" }],
+  ["cherry_double_gable", 15, 11, 8, "minecraft:white_terracotta", "minecraft:cherry_planks", "minecraft:cherry_stairs", "minecraft:cherry_slab", "minecraft:dark_oak_log", "minecraft:cherry_wood", { dormers: 2, balcony: true, ridgeAxis: "z", jetty: true, flowerBoxes: true, trim: "minecraft:bricks" }],
+  ["courtyard_house", 15, 13, 7, "minecraft:bricks", "minecraft:dark_oak_planks", "minecraft:dark_oak_stairs", "minecraft:dark_oak_slab", "minecraft:dark_oak_log", "minecraft:dark_oak_log", { courtyard: true, porch: true, ridgeAxis: "x", plinth: "minecraft:andesite", sideWing: true }],
+  ["tall_painted_house", 11, 15, 11, "minecraft:light_blue_terracotta", "minecraft:deepslate_tiles", "minecraft:deepslate_tile_stairs", "minecraft:deepslate_tile_slab", "minecraft:dark_oak_log", "minecraft:stripped_dark_oak_log", { dormers: 1, balcony: true, tower: true, storeys: 3, ridgeAxis: "z", jetty: true }],
+  ["farm_cottage", 17, 11, 6, "minecraft:spruce_planks", "minecraft:dark_oak_planks", "minecraft:dark_oak_stairs", "minecraft:dark_oak_slab", "minecraft:dark_oak_log", "minecraft:spruce_log", { porch: true, courtyard: true, ridgeAxis: "x", plinth: "minecraft:stone_bricks", flowerBoxes: true }],
+  ["weaver_house", 11, 13, 9, "minecraft:white_terracotta", "minecraft:spruce_planks", "minecraft:spruce_stairs", "minecraft:spruce_slab", "minecraft:dark_oak_log", "minecraft:stripped_dark_oak_log", { balcony: true, dormers: 1, storeys: 3, ridgeAxis: "z", jetty: true, flowerBoxes: true }],
+  ["sunset_manor", 17, 13, 9, "minecraft:smooth_sandstone", "minecraft:cherry_planks", "minecraft:cherry_stairs", "minecraft:cherry_slab", "minecraft:dark_oak_log", "minecraft:stripped_dark_oak_log", { dormers: 2, balcony: true, chimney: true, courtyard: true, storeys: 3, ridgeAxis: "x", plinth: "minecraft:stone_bricks", sideWing: true }]
 ];
 
 const civics = [
-  ["smithy", 13, 11, 8, "minecraft:stone_bricks", "minecraft:deepslate_tiles", "minecraft:deepslate_tile_stairs", "minecraft:deepslate_tile_slab", "minecraft:dark_oak_log", "minecraft:dark_oak_log", "smithy"],
-  ["inn", 15, 11, 10, "minecraft:white_terracotta", "minecraft:dark_oak_planks", "minecraft:dark_oak_stairs", "minecraft:dark_oak_slab", "minecraft:dark_oak_log", "minecraft:stripped_dark_oak_log", "inn"],
-  ["granary", 13, 11, 9, "minecraft:spruce_planks", "minecraft:spruce_planks", "minecraft:spruce_stairs", "minecraft:spruce_slab", "minecraft:spruce_log", "minecraft:stripped_spruce_log", "granary"],
-  ["chapel", 11, 15, 10, "minecraft:smooth_sandstone", "minecraft:blue_terracotta", "minecraft:stone_brick_stairs", "minecraft:stone_brick_slab", "minecraft:dark_oak_log", "minecraft:smooth_sandstone", "chapel"],
-  ["barracks", 15, 11, 9, "minecraft:deepslate_bricks", "minecraft:deepslate_tiles", "minecraft:deepslate_tile_stairs", "minecraft:deepslate_tile_slab", "minecraft:dark_oak_log", "minecraft:stripped_dark_oak_log", "barracks"],
-  ["warehouse", 15, 11, 8, "minecraft:bricks", "minecraft:dark_oak_planks", "minecraft:dark_oak_stairs", "minecraft:dark_oak_slab", "minecraft:dark_oak_log", "minecraft:dark_oak_log", "warehouse"]
+  ["smithy", 17, 13, 8, "minecraft:stone_bricks", "minecraft:deepslate_tiles", "minecraft:deepslate_tile_stairs", "minecraft:deepslate_tile_slab", "minecraft:dark_oak_log", "minecraft:dark_oak_log", "smithy"],
+  ["inn", 19, 15, 11, "minecraft:white_terracotta", "minecraft:dark_oak_planks", "minecraft:dark_oak_stairs", "minecraft:dark_oak_slab", "minecraft:dark_oak_log", "minecraft:stripped_dark_oak_log", "inn"],
+  ["granary", 17, 13, 10, "minecraft:spruce_planks", "minecraft:spruce_planks", "minecraft:spruce_stairs", "minecraft:spruce_slab", "minecraft:spruce_log", "minecraft:stripped_spruce_log", "granary"],
+  ["chapel", 15, 19, 12, "minecraft:smooth_sandstone", "minecraft:deepslate_tiles", "minecraft:deepslate_tile_stairs", "minecraft:deepslate_tile_slab", "minecraft:dark_oak_log", "minecraft:smooth_sandstone", "chapel"],
+  ["barracks", 19, 15, 9, "minecraft:deepslate_bricks", "minecraft:deepslate_tiles", "minecraft:deepslate_tile_stairs", "minecraft:deepslate_tile_slab", "minecraft:dark_oak_log", "minecraft:stripped_dark_oak_log", "barracks"],
+  ["warehouse", 19, 15, 8, "minecraft:bricks", "minecraft:dark_oak_planks", "minecraft:dark_oak_stairs", "minecraft:dark_oak_slab", "minecraft:dark_oak_log", "minecraft:dark_oak_log", "warehouse"]
 ];
 
 function fromRow(row, civic = false) {
@@ -362,6 +477,14 @@ function fromRow(row, civic = false) {
   };
   if (civic) {
     cfg.kind = extra;
+    cfg.ridgeAxis = extra === "chapel" ? "z" : "x";
+    cfg.jetty = extra === "inn";
+    cfg.dormers = extra === "chapel" ? 0 : 2;
+    cfg.tower = extra === "chapel" || extra === "inn";
+    cfg.chimney = extra !== "warehouse";
+    cfg.flowerBoxes = extra === "inn" || extra === "barracks";
+    cfg.plinth = extra === "barracks" ? "minecraft:cobbled_deepslate" : "minecraft:cobblestone";
+    cfg.sideWing = extra === "inn" || extra === "chapel" || extra === "warehouse";
     return { name, cfg };
   }
   return { name, cfg: { ...cfg, ...extra } };
@@ -453,14 +576,16 @@ function emit(path, structure) {
 
 for (const row of houses) {
   const { name, cfg } = fromRow(row);
-  const structure = new Structure(name, cfg.width + 2, cfg.depth + 4, 1, 1);
+  const wingWidth = cfg.sideWing ? 5 : 0;
+  const structure = new Structure(name, cfg.width + 2 + wingWidth, cfg.depth + 4, 1, 1);
   addHouseModule(structure, { ...cfg, width: cfg.width, depth: cfg.depth });
   emit(`house/${name}.nbt`, structure);
 }
 
 for (const row of civics) {
   const { name, cfg } = fromRow(row, true);
-  const structure = new Structure(name, cfg.width + 2, cfg.depth + 5, 1, 1);
+  const wingWidth = cfg.sideWing ? 5 : 0;
+  const structure = new Structure(name, cfg.width + 2 + wingWidth, cfg.depth + 5, 1, 1);
   addCivicModule(structure, { ...cfg, width: cfg.width, depth: cfg.depth });
   emit(`civic/${name}.nbt`, structure);
 }

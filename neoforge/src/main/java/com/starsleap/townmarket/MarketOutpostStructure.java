@@ -28,13 +28,40 @@ public final class MarketOutpostStructure extends Structure {
         if (site == null) {
             return Optional.empty();
         }
+        MarketTownHeightGrid heights = sampleHeightGrid(context, site.origin());
         return Optional.of(new GenerationStub(
                 site.origin(),
                 builder -> builder.addPiece(new MarketOutpostPiece(
                         site.origin(),
-                        site.origin()
+                        site.origin(),
+                        heights
                 ))
         ));
+    }
+
+    private static MarketTownHeightGrid sampleHeightGrid(
+            GenerationContext context,
+            BlockPos origin
+    ) {
+        int span = MarketTownHeightGrid.EXTENT * 2;
+        int step = MarketTownHeightGrid.STEP;
+        int grid = span / step + 1;
+        int[] values = new int[grid * grid];
+        int minX = origin.getX() - MarketTownHeightGrid.EXTENT;
+        int minZ = origin.getZ() - MarketTownHeightGrid.EXTENT;
+        for (int z = 0; z < grid; z++) {
+            for (int x = 0; x < grid; x++) {
+                values[z * grid + x] = context.chunkGenerator()
+                        .getFirstOccupiedHeight(
+                                minX + x * step,
+                                minZ + z * step,
+                                Heightmap.Types.WORLD_SURFACE_WG,
+                                context.heightAccessor(),
+                                context.randomState()
+                        );
+            }
+        }
+        return new MarketTownHeightGrid(origin, step, grid, values);
     }
 
     private static StarterSite findLocalSite(GenerationContext context) {

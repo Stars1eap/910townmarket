@@ -37,6 +37,7 @@ public final class TeamStore {
     public Set<String> guideDeliveredPlayers = new LinkedHashSet<>();
     public Map<String, Double> vendorContributions = new LinkedHashMap<>();
     public Map<String, Long> guardGiftDays = new LinkedHashMap<>();
+    public Map<String, Long> npcServiceDays = new LinkedHashMap<>();
     public Map<String, String> dialogueNodes = new LinkedHashMap<>();
     public Set<String> vendorRewardedPlayers = new LinkedHashSet<>();
     public Set<String> marketStalls = new LinkedHashSet<>();
@@ -360,6 +361,13 @@ public final class TeamStore {
             guardGiftDays = new LinkedHashMap<>();
         } else {
             guardGiftDays.entrySet().removeIf(
+                    entry -> entry.getKey() == null || entry.getValue() == null
+            );
+        }
+        if (npcServiceDays == null) {
+            npcServiceDays = new LinkedHashMap<>();
+        } else {
+            npcServiceDays.entrySet().removeIf(
                     entry -> entry.getKey() == null || entry.getValue() == null
             );
         }

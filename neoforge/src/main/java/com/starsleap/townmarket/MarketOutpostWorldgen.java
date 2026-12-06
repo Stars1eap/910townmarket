@@ -69,9 +69,13 @@ final class MarketOutpostWorldgen {
                 return;
             }
             if (MarketOutpostDecorations.isMaterialized(level, origin)) {
+                MarketOutpostDecorations.setTownSpawn(level, origin);
                 MarketOutpostDecorations.enqueueRepair(level, origin);
             } else {
-                MarketOutpostDecorations.enqueueGeneration(level, origin);
+                TownMarketMod.LOGGER.info(
+                        "910 town structure is present at {} and will be generated with its chunks",
+                        origin
+                );
             }
         }));
     }

@@ -68,6 +68,8 @@ Outfit "merchant" "#405C58" "#273E3A" "#C49A42"
 Outfit "elder" "#4C4D4A" "#363735" "#B7A98D"
 Outfit "weaver" "#5D3F66" "#3E2F4A" "#C9A2D2"
 Outfit "smith" "#4A352E" "#2B211D" "#B77B47"
+Outfit "guard_officer" "#263B31" "#1A2820" "#D5B65D"
+Outfit "aviator" "#4A3A2E" "#263F5B" "#C79C48"
 
 function Hair([string]$name, [string]$color, [string]$accent, [int]$style) {
     Overlay (Join-Path $hairDir "$name.png") {
@@ -128,6 +130,13 @@ Accessory "scarf" {
     param($g)
     FillBox $g 18 18 20 3 "#A84F45"
     FillBox $g 30 21 4 8 "#C96B5A"
+}
+Accessory "goggles" {
+    param($g)
+    FillBox $g 8 10 8 1 "#2A211B"
+    FillBox $g 9 9 2 2 "#8EAEB2"
+    FillBox $g 13 9 2 2 "#8EAEB2"
+    FillBox $g 11 10 2 1 "#C69D50"
 }
 Accessory "special_halo" {
     param($g)

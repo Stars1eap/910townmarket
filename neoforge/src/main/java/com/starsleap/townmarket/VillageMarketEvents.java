@@ -25,12 +25,16 @@ public final class VillageMarketEvents {
                         ? "910城镇居民"
                         : target.getCustomName().getString();
                 boolean special = target.entityTags().contains(TownResident.SPECIAL_TAG);
+                String role = target instanceof TownResident resident
+                        ? resident.npcType()
+                        : "resident";
                 TownMarketMod.runNextTick(
                         player,
                         () -> ResidentDialogueMenu.open(
                                 player,
                                 name,
                                 special,
+                                role,
                                 target.getStringUUID()
                         )
                 );

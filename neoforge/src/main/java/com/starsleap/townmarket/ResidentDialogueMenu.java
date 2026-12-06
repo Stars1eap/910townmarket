@@ -41,6 +41,7 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
     private final SimpleContainer container;
     private final String residentName;
     private final boolean special;
+    private final String role;
     private final String dialogueKey;
     private boolean replied;
 
@@ -51,6 +52,7 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
             ServerPlayer player,
             String residentName,
             boolean special,
+            String role,
             String npcId
     ) {
         super(id, inventory, container);
@@ -60,6 +62,7 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
                 ? "910城镇居民"
                 : residentName;
         this.special = special;
+        this.role = role == null || role.isBlank() ? "resident" : role;
         this.dialogueKey = player.getUUID() + "|" + npcId;
         rebuildRoot();
     }
@@ -68,6 +71,7 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
             ServerPlayer player,
             String residentName,
             boolean special,
+            String role,
             String npcId
     ) {
         SimpleContainer container = new SimpleContainer(54);
@@ -79,6 +83,7 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
                         player,
                         residentName,
                         special,
+                        role,
                         npcId
                 ),
                 Component.literal("townmarket910:dialogue_resident")
@@ -94,9 +99,11 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
         clear();
         container.setItem(4, named(
                 Items.EMERALD,
-                residentName,
+                special ? TownNpcServices.title(role) + " · " + residentName : residentName,
                 returning
                         ? "镇民认出了你，放下手里的活。"
+                        : special
+                        ? "这位主城居民停下手里的工作，向你点了点头。"
                         : "镇民放下手里的活，朝你点了点头。",
                 returning
                         ? "“又见面了。上回说的话，我还记得。今天想聊什么？”"
@@ -107,8 +114,8 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
         option(12, Items.CAKE, "你对以后有什么期待？", "聊聊居民对未来生活的向往。");
         option(13, Items.COMPASS, "告辞", "结束交谈。");
         if (special) {
-            option(14, Items.EMERALD, "有什么委托吗？",
-                    "询问未来会开放的城镇任务。");
+            option(14, roleIcon(), TownNpcServices.optionLabel(role),
+                    "这是一项与主城建筑职能相关的日常服务。");
         }
         flush();
     }
@@ -147,24 +154,42 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
             setNode("resident:life");
             respond(LIFE_LINES);
         } else if (slotId == 14 && special && !replied) {
-            respondedPlaceholder();
+            performService();
         } else if (slotId == 13) {
             player.closeContainer();
         }
     }
 
-    private void respondedPlaceholder() {
+    private void performService() {
         replied = true;
-        setNode("resident:quest_placeholder");
+        setNode("resident:service:" + role);
+        String message = TownNpcServices.use(player, role);
+        TownNpcServices.message(player, role, message);
         clear();
         container.setItem(4, named(
                 Items.EMERALD,
-                residentName,
-                "“现在还没有需要你出手的事。”",
-                "“等城镇再热闹一些，我会把真正重要的委托交给你。”"
+                TownNpcServices.title(role) + " · " + residentName,
+                message,
+                "“910 城会记住每一次往来。”"
         ));
         option(13, Items.COMPASS, "结束对话", "结束交谈。");
         flush();
+    }
+
+    private net.minecraft.world.item.Item roleIcon() {
+        return switch (role) {
+            case "blacksmith" -> Items.IRON_INGOT;
+            case "innkeeper" -> Items.CAKE;
+            case "quartermaster" -> Items.CHEST;
+            case "priest" -> Items.GOLD_INGOT;
+            case "captain" -> Items.IRON_SWORD;
+            case "steward" -> Items.EMERALD;
+            case "baker" -> Items.BREAD;
+            case "gardener" -> Items.POPPY;
+            case "airship" -> Items.FIREWORK_ROCKET;
+            case "clerk" -> Items.WRITABLE_BOOK;
+            default -> Items.EMERALD;
+        };
     }
 
     private List<String> pickAnyLine() {

@@ -1,0 +1,301 @@
+[
+  {
+    "source": "中世纪大仓库.litematic",
+    "sourceSha256": "79FADD42BC5463299C4E6389F39AB35025ED045AB18E99C9EABB15B357FA98E8",
+    "sourceDataVersion": 4556,
+    "sourceAuthor": "X1111",
+    "converted": "medieval_grand_warehouse.nbt",
+    "convertedSize": {
+      "x": 44,
+      "y": 20,
+      "z": 25
+    },
+    "nonAirBlocks": 6009
+  },
+  {
+    "source": "中世纪小屋_四_面包店.litematic",
+    "sourceSha256": "4A246D153808A408B62179821A38D9C35B6C2404358A17B5FD9BA2A55DA98A95",
+    "sourceDataVersion": 3465,
+    "sourceAuthor": "",
+    "converted": "medieval_bakery.nbt",
+    "convertedSize": {
+      "x": 14,
+      "y": 16,
+      "z": 21
+    },
+    "nonAirBlocks": 1552
+  },
+  {
+    "source": "中世纪木桥.litematic",
+    "sourceSha256": "4AAC4810878048F5E7D07E03EDDD186E8E21442383C8BC4020A0E3AA286E9145",
+    "sourceDataVersion": 4438,
+    "sourceAuthor": "",
+    "converted": "medieval_bridge.nbt",
+    "convertedSize": {
+      "x": 7,
+      "y": 13,
+      "z": 39
+    },
+    "nonAirBlocks": 1132
+  },
+  {
+    "source": "中世纪村庄房屋_居民区.litematic",
+    "sourceSha256": "90725AFFF0686D6FB9FAB7399DD2BA0D76D2A1D85C37536572206B9C31FFF582",
+    "sourceDataVersion": 4438,
+    "sourceAuthor": "",
+    "converted": "medieval_residential.nbt",
+    "convertedSize": {
+      "x": 23,
+      "y": 28,
+      "z": 20
+    },
+    "nonAirBlocks": 2232
+  },
+  {
+    "source": "中世纪田野小屋.litematic",
+    "sourceSha256": "BC04168C16388ECF10A0BC8C117A4CE0B8345AB3B4A4CED3826E859A74095F5F",
+    "sourceDataVersion": 4556,
+    "sourceAuthor": "X1111",
+    "converted": "medieval_field_cottage.nbt",
+    "convertedSize": {
+      "x": 30,
+      "y": 19,
+      "z": 28
+    },
+    "nonAirBlocks": 2970
+  },
+  {
+    "source": "中世纪飞艇_短翼.litematic",
+    "sourceSha256": "AD52D1F30951D11C34D0BE47B8ED993C84D4F91E53ED7A6CACC27559507FBFCB",
+    "sourceDataVersion": 3465,
+    "sourceAuthor": "",
+    "converted": "airship_short_wing.nbt",
+    "convertedSize": {
+      "x": 17,
+      "y": 40,
+      "z": 38
+    },
+    "nonAirBlocks": 2084
+  },
+  {
+    "source": "交易大厅.litematic",
+    "sourceSha256": "9D94A0FFBB1CABDA5C8BBA4A37BCBAAE2A42E1253F5DAB841905BC0446AA5176",
+    "sourceDataVersion": 4189,
+    "sourceAuthor": "MassiveSpeck",
+    "converted": "trading_hall.nbt",
+    "convertedSize": {
+      "x": 45,
+      "y": 67,
+      "z": 86
+    },
+    "nonAirBlocks": 17104
+  },
+  {
+    "source": "仓库熔炉工坊.litematic",
+    "sourceSha256": "D8C037CBFB02354EBECB1118D525970AA575B13769A39CE3935C91ACAD3A1857",
+    "sourceDataVersion": 4189,
+    "sourceAuthor": "wyfly2421",
+    "converted": "warehouse_forge.nbt",
+    "convertedSize": {
+      "x": 33,
+      "y": 28,
+      "z": 22
+    },
+    "nonAirBlocks": 5409
+  },
+  {
+    "source": "利维坦灯塔.litematic",
+    "sourceSha256": "683234B9839A74101417996755B1DBFB6C7D28871F8FCB4E93B5D8109AAEF97B",
+    "sourceDataVersion": 3465,
+    "sourceAuthor": "",
+    "converted": "leviathan_lighthouse.nbt",
+    "convertedSize": {
+      "x": 33,
+      "y": 88,
+      "z": 42
+    },
+    "nonAirBlocks": 23011
+  },
+  {
+    "source": "哨塔小屋.litematic",
+    "sourceSha256": "A3CCD28CC5653F922A4F3040AC0ECEDE1CE3AB3816D0AA86A726FAFCA83C4E40",
+    "sourceDataVersion": 4671,
+    "sourceAuthor": "liumangxing_",
+    "converted": "watchtower_cottage.nbt",
+    "convertedSize": {
+      "x": 26,
+      "y": 29,
+      "z": 16
+    },
+    "nonAirBlocks": 2137
+  },
+  {
+    "source": "哭泣的爬行者神庙.litematic",
+    "sourceSha256": "BBCD99BDCA435B4EEBEA8998868CA9B0486004B00C71A3176D39B9DC794F33BC",
+    "sourceDataVersion": 4438,
+    "sourceAuthor": "",
+    "converted": "crying_creeper_temple.nbt",
+    "convertedSize": {
+      "x": 33,
+      "y": 59,
+      "z": 41
+    },
+    "nonAirBlocks": 14196
+  },
+  {
+    "source": "壁炉小屋.litematic",
+    "sourceSha256": "5BF8AADD92FA8750497B724E62D7590657368D3F5CC31F151DB71039DDCAB29F",
+    "sourceDataVersion": 3465,
+    "sourceAuthor": "JPCore",
+    "converted": "hearth_cottage.nbt",
+    "convertedSize": {
+      "x": 36,
+      "y": 35,
+      "z": 41
+    },
+    "nonAirBlocks": 10236
+  },
+  {
+    "source": "大型中世纪酒馆.litematic",
+    "sourceSha256": "505D7754E08EA2DC10CCC904F33BB62E9FCB942176278D71C2D8712F932FAD43",
+    "sourceDataVersion": 3953,
+    "sourceAuthor": "MassiveSpeck",
+    "converted": "grand_medieval_tavern.nbt",
+    "convertedSize": {
+      "x": 36,
+      "y": 54,
+      "z": 73
+    },
+    "nonAirBlocks": 13341
+  },
+  {
+    "source": "大型公会仓库.litematic",
+    "sourceSha256": "E4E5AD23153F613E8F646854B77C9B71161C4B7CEBB6FF94AB1B1B479A5AAC21",
+    "sourceDataVersion": 4440,
+    "sourceAuthor": "Eileen_chun",
+    "converted": "grand_guild_warehouse.nbt",
+    "convertedSize": {
+      "x": 21,
+      "y": 28,
+      "z": 59
+    },
+    "nonAirBlocks": 9967
+  },
+  {
+    "source": "幽匿神殿.litematic",
+    "sourceSha256": "3F5FA4048D6BAF978653E972857A0237887D129851E4D88020C281F9F049B2B7",
+    "sourceDataVersion": 3465,
+    "sourceAuthor": "GraySun8151",
+    "converted": "sculk_temple.nbt",
+    "convertedSize": {
+      "x": 38,
+      "y": 62,
+      "z": 71
+    },
+    "nonAirBlocks": 10300
+  },
+  {
+    "source": "樱花日式小屋.litematic",
+    "sourceSha256": "281BDF0FEB3222F5F68505FBC1D7FBB1AE8E19BF2520506440DCB161A5A2CDCC",
+    "sourceDataVersion": 4189,
+    "sourceAuthor": "MassiveSpeck",
+    "converted": "sakura_cottage.nbt",
+    "convertedSize": {
+      "x": 31,
+      "y": 49,
+      "z": 48
+    },
+    "nonAirBlocks": 10924
+  },
+  {
+    "source": "池塘樱花树.litematic",
+    "sourceSha256": "8F2B0652D9A3240EB7E2BFFAED2D58080E4CBE2A8B0F1F03F5C9256DC6F97D73",
+    "sourceDataVersion": 4438,
+    "sourceAuthor": "",
+    "converted": "cherry_pond.nbt",
+    "convertedSize": {
+      "x": 21,
+      "y": 20,
+      "z": 21
+    },
+    "nonAirBlocks": 3197
+  },
+  {
+    "source": "班德尔酒馆.litematic",
+    "sourceSha256": "A55DC273ADFB85FC5DCC03D73C4A9972BBD600D2C01A2C8B4BEA236B9B43E80A",
+    "sourceDataVersion": 3953,
+    "sourceAuthor": "MassiveSpeck",
+    "converted": "bandel_tavern.nbt",
+    "convertedSize": {
+      "x": 29,
+      "y": 33,
+      "z": 33
+    },
+    "nonAirBlocks": 4724
+  },
+  {
+    "source": "石砖钟楼.litematic",
+    "sourceSha256": "713099A388BFEFEF2D042EC3BAE37DAB4DD4FDDEE1F32C46B6551E5FC2CB72F0",
+    "sourceDataVersion": 3465,
+    "sourceAuthor": "",
+    "converted": "stone_brick_clocktower.nbt",
+    "convertedSize": {
+      "x": 29,
+      "y": 91,
+      "z": 29
+    },
+    "nonAirBlocks": 19721
+  },
+  {
+    "source": "碧蓝之家.litematic",
+    "sourceSha256": "088C7A55E6AA9530754A88A6EBE850780B6D854BCFBB87CB0B214C44BCAEEA9E",
+    "sourceDataVersion": 4189,
+    "sourceAuthor": "MassiveSpeck",
+    "converted": "azure_house.nbt",
+    "convertedSize": {
+      "x": 49,
+      "y": 63,
+      "z": 69
+    },
+    "nonAirBlocks": 18375
+  },
+  {
+    "source": "苍樱别墅.litematic",
+    "sourceSha256": "78F187FD66CC439D8EE3B1686B30F1B00402259C3B11EFB45FE7C0E382DD63C5",
+    "sourceDataVersion": 4903,
+    "sourceAuthor": "maidong1",
+    "converted": "azure_cherry_manor.nbt",
+    "convertedSize": {
+      "x": 55,
+      "y": 43,
+      "z": 47
+    },
+    "nonAirBlocks": 15554
+  },
+  {
+    "source": "酒桶小木屋.litematic",
+    "sourceSha256": "29D09CE9013A467F55C59785547053C96255D7F0FF77460B5FD80BA65EE9D440",
+    "sourceDataVersion": 3465,
+    "sourceAuthor": "",
+    "converted": "barrel_cabin.nbt",
+    "convertedSize": {
+      "x": 13,
+      "y": 8,
+      "z": 11
+    },
+    "nonAirBlocks": 454
+  },
+  {
+    "source": "飞艇驿站塔.litematic",
+    "sourceSha256": "8934EF82371EE26D851C596305E5722B354EAF11A55809398A2D6DFB96D4D220",
+    "sourceDataVersion": 3465,
+    "sourceAuthor": "",
+    "converted": "airship_station_tower.nbt",
+    "convertedSize": {
+      "x": 41,
+      "y": 57,
+      "z": 41
+    },
+    "nonAirBlocks": 9925
+  }
+]

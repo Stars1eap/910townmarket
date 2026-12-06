@@ -108,7 +108,7 @@ public final class TownResident extends PathfinderMob {
         return entityData.get(NPC_TYPE);
     }
 
-    private void setNpcType(String value) {
+    void setNpcType(String value) {
         entityData.set(NPC_TYPE, value == null || value.isBlank() ? "resident" : value);
     }
 

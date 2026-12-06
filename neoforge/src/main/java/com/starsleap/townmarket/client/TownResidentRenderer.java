@@ -35,7 +35,7 @@ public final class TownResidentRenderer extends HumanoidMobRenderer<
         state.female = TownResident.isFemaleVariant(state.variant);
         state.child = TownResident.isChildVariant(state.variant);
         state.elder = TownResident.isElderVariant(state.variant);
-        state.specialQuestGiver = "special_quest_giver".equals(entity.npcType());
+        state.specialQuestGiver = entity.entityTags().contains(TownResident.SPECIAL_TAG);
         NpcSkinProfile profile = NpcSkinProfiles.get(
                 state.variant,
                 state.specialQuestGiver

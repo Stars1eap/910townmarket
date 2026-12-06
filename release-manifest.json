@@ -1,15 +1,15 @@
 {
   "version": "0.0.3",
-  "buildRevision": 2,
-  "builtAt": "2026-12-06T13:20:03.1231892+08:00",
+  "buildRevision": 5,
+  "builtAt": "2026-12-06T15:59:31.1066606+08:00",
   "artifact": "townmarket910-neoforge-0.0.3.jar",
-  "sha256": "F4C0EA41F1EE605292BBFF4BB0F22B5A7744928A2B268B2B5CA26B635E23E6D8",
+  "sha256": "3912B5DE23C2DAD73CC9175504F588A991C2AE798A85E535A643193DCFDFD80F",
   "buildOutput": "D:\\Cloud_Note\\910mod\\neoforge\\build\\libs\\townmarket910-neoforge-0.0.3.jar",
   "repositoryCopy": "D:\\Cloud_Note\\910mod\\townmarket910-neoforge-0.0.3.jar",
   "testInstance": "C:\\Users\\Starsleap\\Desktop\\MC\\.minecraft\\versions\\910 菜市场 v0.0.2 · 隔离测试\\mods\\townmarket910-neoforge-0.0.3.jar",
-  "backupDirectory": "D:\\Cloud_Note\\910mod\\deployment-backups\\release-v0.0.3-20261206-132001",
+  "backupDirectory": "D:\\Cloud_Note\\910mod\\deployment-backups\\release-v0.0.3-20261206-155929",
   "releaseNote": ".github/changelogs/v0.0.3.md",
   "publishedTag": "v0.0.3",
-  "stabilizationTag": "v0.0.3-r2",
+  "stabilizationTag": "v0.0.3-r5",
   "worldConfig": "<world>/data/townmarket910/config/"
 }
