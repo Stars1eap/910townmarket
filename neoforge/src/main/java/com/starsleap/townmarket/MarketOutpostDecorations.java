@@ -159,7 +159,7 @@ final class MarketOutpostDecorations {
         }));
     }
 
-    private static void materialize(ServerLevel level, BlockPos origin) {
+    static void materialize(ServerLevel level, BlockPos origin) {
         TownMarketTownBuilder.build(
                 origin,
                 RandomSource.create(

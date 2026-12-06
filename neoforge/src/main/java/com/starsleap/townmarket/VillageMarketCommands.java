@@ -178,6 +178,39 @@ public final class VillageMarketCommands {
             }
             return 1;
         }
+        if (StarterTownGenerator.isPreparing(level)) {
+            if (!teleport) {
+                player.sendSystemMessage(Component.literal(
+                        "新世界的 910 城镇正在自动生成，完成后即可查询坐标。"
+                ).withStyle(ChatFormatting.AQUA));
+                return 1;
+            }
+            UUID playerId = player.getUUID();
+            player.sendSystemMessage(Component.literal(
+                    "新世界的 910 城镇正在自动生成；完成后会自动传送到北门外集合点。"
+            ).withStyle(ChatFormatting.AQUA));
+            StarterTownGenerator.whenReady(level, site -> {
+                ServerPlayer current = level.getServer()
+                        .getPlayerList()
+                        .getPlayer(playerId);
+                if (current == null || current.isRemoved()) {
+                    return;
+                }
+                if (site == null) {
+                    current.sendSystemMessage(Component.literal(
+                            "自动生成 910 城镇失败，请查看 latest.log。"
+                    ).withStyle(ChatFormatting.RED));
+                    return;
+                }
+                queueTeleport(
+                        current,
+                        level,
+                        northApproach(site),
+                        "自动生成城镇北门外集合点"
+                );
+            });
+            return 1;
+        }
         player.sendSystemMessage(Component.literal(
                 "正在通过世界生成结构查找最近的 910 城镇；不会临时创建建筑。"
         ).withStyle(ChatFormatting.AQUA));
@@ -193,8 +226,8 @@ public final class VillageMarketCommands {
             );
             if (found == null) {
                 player.sendSystemMessage(Component.literal(
-                        "附近没有找到自然生成的 910 城镇。"
-                                + "请使用包含当前版本数据包的新世界。"
+                        "附近没有找到自然生成的 910 城镇，"
+                                + "请确认新世界使用当前版本创建。"
                 ).withStyle(ChatFormatting.YELLOW));
                 return;
             }
@@ -624,6 +657,7 @@ public final class VillageMarketCommands {
 
     private record StallLocation(String dimension, BlockPos pos) {
     }
+
 
     record StallSummary(int index, String dimension, BlockPos pos, double distance) {
     }
