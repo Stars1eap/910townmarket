@@ -132,6 +132,7 @@ public final class TownResident extends PathfinderMob {
         }
         resident.setVariant(variant);
         resident.setPersistenceRequired();
+        resident.setPermanentlyInvulnerable(true);
         resident.getNavigation().setCanOpenDoors(true);
         resident.getNavigation().setCanFloat(false);
         resident.getNavigation().setMaxVisitedNodesMultiplier(0.8F);

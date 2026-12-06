@@ -71,7 +71,7 @@ public final class MarketGuideMenu extends TownMarketMenu {
                     "新世界的910城镇",
                     "每座使用当前版本创建的新世界都会在世界生成阶段，于世界原点附近生成一座 910菜市场城镇。它不再依附或替换普通村庄。",
                     List.of(
-                            new Entry("info:vendor-find", "从世界原点附近寻找 910 旗帜、城墙和中央市场；城镇选址会优先使用干燥缓坡", Items.LANTERN),
+                            new Entry("info:vendor-find", "从世界原点附近寻找 910 城门与城墙；城镇会在独立平整基座上生成", Items.LANTERN),
                             new Entry("info:vendor-worldgen", "城镇由世界生成创建；运行期间不会在脚下建房，也不会向旧存档补种建筑", Items.MAP),
                             new Entry("info:vendor-admin", "管理员可在“910菜市场城镇”中读取世界生成结构并传送到北门外，不会手工建城", ModItems.GUIDE_BOOK.get()),
                             new Entry("info:vendor-npc", "右键中央市场的掮客“阿玖”，打开贡献、货架和低价回收界面", ModItems.MARKET_CRATE.get()),

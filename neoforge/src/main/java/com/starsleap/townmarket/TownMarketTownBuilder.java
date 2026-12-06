@@ -41,19 +41,18 @@ import java.util.List;
  * retained as functional mod blocks.
  */
 final class TownMarketTownBuilder {
-    static final int CITY_EDGE = 72;
-    static final int WALL_EDGE = 74;
-    static final int MOAT_OUTER = 82;
-    static final int CITY_CLEAR_RADIUS = 88;
+    static final int CITY_EDGE = 56;
+    static final int WALL_EDGE = 58;
+    static final int MOAT_OUTER = 66;
+    static final int CITY_CLEAR_RADIUS = 68;
 
     private static final int[][] STALL_CENTERS = {
-            {0, -25}, {14, -20}, {22, -8}, {23, 8},
-            {16, 20}, {4, 25},
-            {-10, 23}, {-22, 14}, {-24, 0}, {-20, -14}
+            {0, -25}, {13, -21}, {22, -10}, {24, 2},
+            {19, 16}, {8, 24}, {-8, 24}, {-19, 16},
+            {-24, 2}, {-22, -10}
     };
     private static final int[][] FUNCTION_CENTERS = {
-            {-38, -40}, {38, -40}, {-38, 40}, {38, 40},
-            {-20, 44}, {20, 44}
+            {-44, -44}, {44, -44}, {-44, 44}, {44, 44}
     };
     private static final int[][] HOUSE_CENTERS = createHouseCenters();
     private static final int[][] HOUSE_CHEST_OFFSETS = {{-2, -1}, {2, -1}};
@@ -186,48 +185,76 @@ final class TownMarketTownBuilder {
         buildResidentialDistrict(city, random);
         buildRoadNetwork(city);
         buildFortifications(city);
-        buildAdaptiveMoatAndBridges(city);
         buildCrestAndSkyline(city);
-        buildGardensAndStreetDetails(city, random);
-        fillVacantLots(city, random);
+        buildStructuredLandscaping(city, random);
         return floor.offset(0, 1, -10);
     }
 
     private static void buildBase(Builder city) {
-        // No global flattening. Roads, plazas and buildings adapt to the local
-        // surface and only receive shallow footings where their footprint
-        // actually needs support.
+        int radius = CITY_CLEAR_RADIUS;
+        city.elevation = 0;
+        city.fill(-radius, radius, 1, 34, -radius, radius,
+                Blocks.AIR.defaultBlockState());
+        city.fill(-radius, radius, -8, -1, -radius, radius,
+                Blocks.STONE_BRICKS.defaultBlockState());
+        for (int x = -radius; x <= radius; x++) {
+            for (int z = -radius; z <= radius; z++) {
+                Block surface = Math.floorMod(x * 13 + z * 17, 9) == 0
+                        ? Blocks.COARSE_DIRT
+                        : Blocks.GRASS_BLOCK;
+                city.setAtLevel(x, 0, z, surface.defaultBlockState());
+            }
+        }
+        city.flatSite = true;
+        for (int coordinate = -radius; coordinate <= radius; coordinate++) {
+            for (int y = -20; y <= -1; y++) {
+                BlockState retaining = Math.floorMod(coordinate + y, 7) == 0
+                        ? Blocks.MOSSY_STONE_BRICKS.defaultBlockState()
+                        : Blocks.STONE_BRICKS.defaultBlockState();
+                city.setAtLevel(coordinate, y, -radius, retaining);
+                city.setAtLevel(coordinate, y, radius,
+                        Math.floorMod(coordinate - y, 9) == 0
+                                ? Blocks.MOSSY_STONE_BRICKS.defaultBlockState()
+                                : retaining);
+                city.setAtLevel(-radius, y, coordinate, retaining);
+                city.setAtLevel(radius, y, coordinate,
+                        Math.floorMod(coordinate + y, 9) == 0
+                                ? Blocks.MOSSY_STONE_BRICKS.defaultBlockState()
+                                : retaining);
+            }
+        }
     }
 
     private static void buildRoadNetwork(Builder city) {
-        // Gate-to-market routes are spline-like, not straight axes. The small
-        // lateral drift disappears at both endpoints so gates and plazas remain
-        // connected while the middle of each road bends around the terrain.
-        paveCurve(city, 2, -29, -3, -74, 4, 101, PathStyle.MAIN);
-        paveCurve(city, -2, 29, 3, 74, 4, 211, PathStyle.MAIN);
-        paveCurve(city, 29, 1, 74, -3, 4, 307, PathStyle.MAIN);
-        paveCurve(city, -29, -1, -74, 2, 4, 401, PathStyle.MAIN);
+        paveRoad(city, -3, 3, -WALL_EDGE, -21);
+        paveRoad(city, -3, 3, 21, WALL_EDGE);
+        paveRoad(city, -WALL_EDGE, -21, -3, 3);
+        paveRoad(city, 21, WALL_EDGE, -3, 3);
 
-        paveOrganicRing(city, 34, 3, PathStyle.MAIN, 503);
-        paveOrganicRing(city, 57, 2, PathStyle.ALLEY, 607);
-
-        for (int[] function : FUNCTION_CENTERS) {
-            int targetRadius = Math.abs(function[0]) + Math.abs(function[1]) > 68 ? 57 : 34;
-            double angle = Math.atan2(function[1], function[0]);
-            int ringX = (int) Math.round(Math.cos(angle) * targetRadius);
-            int ringZ = (int) Math.round(Math.sin(angle) * targetRadius);
-            paveCurve(
-                    city,
-                    function[0],
-                    function[1],
-                    ringX,
-                    ringZ,
-                    2,
-                    function[0] * 31 + function[1] * 17,
-                    PathStyle.ALLEY
-            );
+        for (int x = -36; x <= 36; x++) {
+            for (int z = -36; z <= 36; z++) {
+                int distanceSqr = x * x + z * z;
+                if (distanceSqr >= 32 * 32 && distanceSqr <= 35 * 35) {
+                    city.setGround(x, 0, z,
+                            Math.floorMod(x + z, 5) == 0
+                                    ? Blocks.POLISHED_ANDESITE.defaultBlockState()
+                                    : Blocks.ANDESITE.defaultBlockState());
+                }
+            }
         }
-        placeRoadLanterns(city);
+
+        for (int coordinate = -50; coordinate <= 50; coordinate += 10) {
+            if (Math.abs(coordinate) > 8) {
+                city.set(coordinate, 1, -3, Blocks.STONE_BRICK_WALL.defaultBlockState());
+                city.set(coordinate, 2, -3, Blocks.LANTERN.defaultBlockState());
+                city.set(coordinate, 1, 3, Blocks.STONE_BRICK_WALL.defaultBlockState());
+                city.set(coordinate, 2, 3, Blocks.LANTERN.defaultBlockState());
+                city.set(-3, 1, coordinate, Blocks.STONE_BRICK_WALL.defaultBlockState());
+                city.set(-3, 2, coordinate, Blocks.LANTERN.defaultBlockState());
+                city.set(3, 1, coordinate, Blocks.STONE_BRICK_WALL.defaultBlockState());
+                city.set(3, 2, coordinate, Blocks.LANTERN.defaultBlockState());
+            }
+        }
     }
 
     private static void paveCurve(
@@ -391,34 +418,32 @@ final class TownMarketTownBuilder {
     }
 
     private static void buildGrandMarket(Builder city, RandomSource random) {
-        city.reserve(-30, 30, -30, 30);
-        city.useGroundAt(-28, 28, -28, 28);
-        city.padCircle(28, Blocks.STONE_BRICKS.defaultBlockState());
-        city.clear(-28, 28, 1, 18, -28, 28);
+        city.reserve(-24, 24, -24, 24);
+        city.useGroundAt(-22, 22, -22, 22);
+        city.padCircle(22, Blocks.STONE_BRICKS.defaultBlockState());
+        city.clear(-22, 22, 1, 18, -22, 22);
 
-        for (int x = -28; x <= 28; x++) {
-            for (int z = -28; z <= 28; z++) {
-                if (x * x + z * z > 28 * 28) {
+        for (int x = -22; x <= 22; x++) {
+            for (int z = -22; z <= 22; z++) {
+                if (x * x + z * z > 22 * 22) {
                     continue;
                 }
                 BlockState paving = marketPaving(x, z);
                 city.set(x, 0, z, paving);
-                if (x * x + z * z >= 27 * 27) {
-                    city.set(x, 1, z, Blocks.STONE_BRICK_SLAB.defaultBlockState());
-                    if (Math.floorMod(x + z, 9) == 0) {
-                        city.set(x, 1, z, Blocks.STONE_BRICK_WALL.defaultBlockState());
-                        city.set(x, 2, z, Blocks.LANTERN.defaultBlockState());
-                    }
+                if (x * x + z * z >= 21 * 21) {
+                    city.set(x, 0, z, Math.floorMod(x + z, 3) == 0
+                            ? Blocks.CHISELED_STONE_BRICKS.defaultBlockState()
+                            : Blocks.POLISHED_ANDESITE.defaultBlockState());
                 }
             }
         }
         placeMarketTemplate(city, MARKET_FOUNTAIN, 0, 0, Direction.SOUTH);
-        placeMarketTemplate(city, MARKET_CANOPY, 0, -15, Direction.SOUTH);
-        placeMarketTemplate(city, MARKET_CANOPY, 15, 0, Direction.EAST);
-        placeMarketTemplate(city, MARKET_CANOPY, 0, 15, Direction.NORTH);
-        placeMarketTemplate(city, MARKET_CANOPY, -15, 0, Direction.WEST);
-        city.set(0, 1, -12, ModBlocks.MARKET_CRATE.get().defaultBlockState());
-        city.set(0, 4, -12, Blocks.LANTERN.defaultBlockState());
+        placeMarketTemplate(city, MARKET_CANOPY, 0, -13, Direction.SOUTH);
+        placeMarketTemplate(city, MARKET_CANOPY, 13, 0, Direction.EAST);
+        placeMarketTemplate(city, MARKET_CANOPY, 0, 13, Direction.NORTH);
+        placeMarketTemplate(city, MARKET_CANOPY, -13, 0, Direction.WEST);
+        city.set(0, 1, -10, ModBlocks.MARKET_CRATE.get().defaultBlockState());
+        city.set(0, 4, -10, Blocks.LANTERN.defaultBlockState());
 
         for (int index = 0; index < STALL_CENTERS.length; index++) {
             int[] stall = STALL_CENTERS[index];
@@ -439,7 +464,6 @@ final class TownMarketTownBuilder {
                             .setValue(HorizontalDirectionalBlock.FACING, Direction.SOUTH)
             );
         }
-        placeGroundCrest(city, -5, 9, 0, Blocks.WOOL.black(), Blocks.WOOL.yellow());
     }
 
     private static boolean placeMarketTemplate(
@@ -476,16 +500,16 @@ final class TownMarketTownBuilder {
 
     private static BlockState marketPaving(int x, int z) {
         int value = Math.floorMod(x * 31 + z * 17, 20);
-        if (value < 12) {
-            return Blocks.SMOOTH_QUARTZ.defaultBlockState();
+        if (value < 8) {
+            return Blocks.STONE_BRICKS.defaultBlockState();
         }
-        if (value < 17) {
+        if (value < 14) {
             return Blocks.POLISHED_ANDESITE.defaultBlockState();
         }
-        if (value < 19) {
-            return Blocks.CRACKED_STONE_BRICKS.defaultBlockState();
+        if (value < 18) {
+            return Blocks.ANDESITE.defaultBlockState();
         }
-        return Blocks.MOSSY_STONE_BRICKS.defaultBlockState();
+        return Blocks.CHISELED_STONE_BRICKS.defaultBlockState();
     }
 
     private static void buildFountain(Builder city) {
@@ -1221,16 +1245,14 @@ final class TownMarketTownBuilder {
             if (Math.abs(coordinate) <= 7) {
                 continue;
             }
-            int wave = Math.abs(coordinate) <= 12
-                    ? 0
-                    : (int) Math.round(Math.sin(coordinate * 0.093) * 1.6);
+            int wave = 0;
             for (int offset = 0; offset < 2; offset++) {
                 buildAdaptiveWallCell(city, coordinate, -WALL_EDGE + wave + offset, Direction.NORTH, offset);
                 buildAdaptiveWallCell(city, coordinate, WALL_EDGE + wave + offset, Direction.SOUTH, offset);
                 buildAdaptiveWallCell(city, -WALL_EDGE + wave + offset, coordinate, Direction.WEST, offset);
                 buildAdaptiveWallCell(city, WALL_EDGE + wave + offset, coordinate, Direction.EAST, offset);
             }
-            if (Math.floorMod(coordinate, 6) == 0) {
+            if (Math.floorMod(coordinate, 12) == 0) {
                 city.setGround(coordinate, 0, -WALL_EDGE + wave - 1,
                         Blocks.STRIPPED_DARK_OAK_LOG.defaultBlockState());
                 city.setGround(coordinate, 1, -WALL_EDGE + wave - 1,
@@ -1250,24 +1272,13 @@ final class TownMarketTownBuilder {
                 city.setGround(coordinate, 8, -WALL_EDGE + wave - 1,
                         Blocks.STONE_BRICK_WALL.defaultBlockState());
             }
-            if (Math.floorMod(coordinate, 18) == 0) {
-                city.setGround(coordinate, 1, -WALL_EDGE + wave + 2,
-                        switch (Math.floorMod(coordinate, 5)) {
-                            case 0 -> Blocks.BARREL.defaultBlockState();
-                            case 1 -> Blocks.ANVIL.defaultBlockState();
-                            case 2 -> Blocks.WATER_CAULDRON.defaultBlockState();
-                            default -> Blocks.CHEST.defaultBlockState();
-                        });
-            }
         }
         for (int coordinate = -CITY_EDGE; coordinate <= CITY_EDGE; coordinate += 2) {
             if (Math.abs(coordinate) <= 7) {
                 continue;
             }
             int battlementY = Math.floorMod(coordinate, 6) == 0 ? 9 : 8;
-            int wave = Math.abs(coordinate) <= 12
-                    ? 0
-                    : (int) Math.round(Math.sin(coordinate * 0.093) * 1.6);
+            int wave = 0;
             city.setGround(coordinate, battlementY, -WALL_EDGE + wave,
                     Blocks.STONE_BRICK_WALL.defaultBlockState());
             city.setGround(coordinate, battlementY, WALL_EDGE + wave + 1,
@@ -1295,12 +1306,12 @@ final class TownMarketTownBuilder {
             Direction outward,
             int layer
     ) {
-        int damage = pathHash(x / 5, z / 5, 910);
+        int damage = 100;
         for (int y = -2; y <= 7; y++) {
             BlockState state;
             if (y <= 1) {
                 state = wallFoundation(x + y, z - y);
-            } else if (y <= 6) {
+            } else if (y <= 7) {
                 state = wallBlock(x + y, z - y);
             } else {
                 state = Blocks.STONE_BRICK_SLAB.defaultBlockState();
@@ -1337,8 +1348,28 @@ final class TownMarketTownBuilder {
         city.pad(cx - 4, cx + 4, cz - 4, cz + 4,
                 Blocks.COBBLESTONE.defaultBlockState());
         city.clear(cx - 5, cx + 5, 1, 28, cz - 5, cz + 5);
-        city.fill(cx - 4, cx + 4, 1, 20, cz - 4, cz + 4,
-                Blocks.DEEPSLATE_BRICKS.defaultBlockState());
+        for (int y = 1; y <= 20; y++) {
+            BlockState wallState = Math.floorMod(y, 6) == 0
+                    ? Blocks.STONE_BRICKS.defaultBlockState()
+                    : Math.floorMod(y, 6) == 3
+                    ? Blocks.CHISELED_DEEPSLATE.defaultBlockState()
+                    : Blocks.DEEPSLATE_BRICKS.defaultBlockState();
+            for (int x = cx - 4; x <= cx + 4; x++) {
+                for (int z = cz - 4; z <= cz + 4; z++) {
+                    boolean edge = x == cx - 4 || x == cx + 4
+                            || z == cz - 4 || z == cz + 4;
+                    if (edge) {
+                        city.set(x, y, z, wallState);
+                    }
+                }
+            }
+        }
+        for (int y : new int[]{12, 16}) {
+            city.clear(cx - 1, cx + 1, y, y + 1, cz - 4, cz - 4);
+            city.clear(cx - 1, cx + 1, y, y + 1, cz + 4, cz + 4);
+            city.clear(cx - 4, cx - 4, y, y + 1, cz - 1, cz + 1);
+            city.clear(cx + 4, cx + 4, y, y + 1, cz - 1, cz + 1);
+        }
         city.fill(cx - 5, cx + 5, 19, 19, cz - 5, cz + 5,
                 Blocks.STONE_BRICKS.defaultBlockState());
         for (int x = cx - 5; x <= cx + 5; x++) {
@@ -1357,29 +1388,95 @@ final class TownMarketTownBuilder {
     }
 
     private static void buildGatehouse(Builder city, int cx, int cz) {
-        city.useGroundAt(cx - 11, cx + 11, cz - 5, cz + 5);
-        city.pad(cx - 10, cx + 10, cz - 4, cz + 4,
+        boolean eastWest = cx != 0;
+        int halfX = eastWest ? 4 : 10;
+        int halfZ = eastWest ? 10 : 4;
+        city.useGroundAt(cx - halfX - 1, cx + halfX + 1,
+                cz - halfZ - 1, cz + halfZ + 1);
+        city.pad(cx - halfX, cx + halfX, cz - halfZ, cz + halfZ,
                 Blocks.STONE_BRICKS.defaultBlockState());
-        city.clear(cx - 11, cx + 11, 1, 25, cz - 5, cz + 5);
-        city.fill(cx - 10, cx + 10, 6, 18, cz - 3, cz + 3,
-                Blocks.STONE_BRICKS.defaultBlockState());
-        for (int x = cx - 10; x <= cx + 10; x++) {
-            for (int y = 7; y <= 10; y++) {
-                if (Math.abs(x - cx) <= 5) {
-                    city.set(x, y, cz - 4, Blocks.AIR.defaultBlockState());
-                    city.set(x, y, cz + 4, Blocks.AIR.defaultBlockState());
+        city.clear(cx - halfX - 1, cx + halfX + 1,
+                1, 25, cz - halfZ - 1, cz + halfZ + 1);
+        for (int y = 1; y <= 18; y++) {
+            BlockState wallState = y >= 12
+                    ? Blocks.STONE_BRICKS.defaultBlockState()
+                    : Blocks.DEEPSLATE_BRICKS.defaultBlockState();
+            for (int x = cx - halfX; x <= cx + halfX; x++) {
+                for (int z = cz - halfZ; z <= cz + halfZ; z++) {
+                    boolean edge = x == cx - halfX || x == cx + halfX
+                            || z == cz - halfZ || z == cz + halfZ;
+                    if (edge) {
+                        city.set(x, y, z, wallState);
+                    }
                 }
             }
         }
-        city.fill(cx - 11, cx + 11, 19, 19, cz - 4, cz + 4,
-                Blocks.STONE_BRICK_SLAB.defaultBlockState());
-        for (int x = cx - 11; x <= cx + 11; x += 2) {
-            city.set(x, 20, cz - 4, Blocks.STONE_BRICK_WALL.defaultBlockState());
-            city.set(x, 20, cz + 4, Blocks.STONE_BRICK_WALL.defaultBlockState());
+        if (eastWest) {
+            city.clear(cx - halfX, cx + halfX, 1, 7,
+                    cz - 5, cz + 5);
+        } else {
+            city.clear(cx - 5, cx + 5, 1, 7,
+                    cz - halfZ, cz + halfZ);
         }
-        for (int x : new int[]{cx - 10, cx + 10}) {
-            city.set(x, 11, cz - 4, ModBlocks.MARKET_BANNER.get().defaultBlockState());
-            city.set(x, 12, cz - 4, Blocks.WOOL.yellow().defaultBlockState());
+        city.fill(cx - halfX - 1, cx + halfX + 1, 19, 19,
+                cz - halfZ - 1, cz + halfZ + 1,
+                Blocks.STONE_BRICK_SLAB.defaultBlockState());
+        if (eastWest) {
+            for (int z = cz - halfZ; z <= cz + halfZ; z += 2) {
+                city.set(cx - halfX, 20, z,
+                        Blocks.STONE_BRICK_WALL.defaultBlockState());
+                city.set(cx + halfX, 20, z,
+                        Blocks.STONE_BRICK_WALL.defaultBlockState());
+            }
+        } else {
+            for (int x = cx - halfX; x <= cx + halfX; x += 2) {
+                city.set(x, 20, cz - halfZ,
+                        Blocks.STONE_BRICK_WALL.defaultBlockState());
+                city.set(x, 20, cz + halfZ,
+                        Blocks.STONE_BRICK_WALL.defaultBlockState());
+            }
+        }
+        addGateCrest(city, cx, cz);
+    }
+
+    private static void addGateCrest(Builder city, int cx, int cz) {
+        Block background = Blocks.WOOL.blue();
+        Block foreground = Blocks.WOOL.yellow();
+        int halfWidth = CREST_910[0].length() / 2;
+        if (cz != 0) {
+            int innerZ = cz > 0 ? cz - 4 : cz + 4;
+            int outerZ = cz > 0 ? cz + 4 : cz - 4;
+            city.fill(cx - halfWidth - 2, cx + halfWidth + 2, 10, 20,
+                    innerZ, innerZ, Blocks.DEEPSLATE_TILES.defaultBlockState());
+            city.fill(cx - halfWidth - 1, cx + halfWidth + 1, 11, 19,
+                    innerZ, innerZ, background.defaultBlockState());
+            placeCrest(city, cx - halfWidth, innerZ, 12, true,
+                    background, foreground, cz > 0);
+            city.fill(cx - halfWidth - 2, cx + halfWidth + 2, 10, 20,
+                    outerZ, outerZ, Blocks.DEEPSLATE_TILES.defaultBlockState());
+            city.fill(cx - halfWidth - 1, cx + halfWidth + 1, 11, 19,
+                    outerZ, outerZ, background.defaultBlockState());
+            placeCrest(city, cx - halfWidth, outerZ, 12, true,
+                    background, foreground, cz <= 0);
+        } else {
+            int innerX = cx > 0 ? cx - 4 : cx + 4;
+            int outerX = cx > 0 ? cx + 4 : cx - 4;
+            city.fill(innerX, innerX, 10, 20,
+                    cz - halfWidth - 2, cz + halfWidth + 2,
+                    Blocks.DEEPSLATE_TILES.defaultBlockState());
+            city.fill(innerX, innerX, 11, 19,
+                    cz - halfWidth - 1, cz + halfWidth + 1,
+                    background.defaultBlockState());
+            placeCrest(city, innerX, cz - halfWidth, 12, false,
+                    background, foreground, false);
+            city.fill(outerX, outerX, 10, 20,
+                    cz - halfWidth - 2, cz + halfWidth + 2,
+                    Blocks.DEEPSLATE_TILES.defaultBlockState());
+            city.fill(outerX, outerX, 11, 19,
+                    cz - halfWidth - 1, cz + halfWidth + 1,
+                    background.defaultBlockState());
+            placeCrest(city, outerX, cz - halfWidth, 12, false,
+                    background, foreground, cx > 0);
         }
     }
 
@@ -1393,6 +1490,12 @@ final class TownMarketTownBuilder {
         }
         if (value == 2) {
             return Blocks.CHISELED_STONE_BRICKS.defaultBlockState();
+        }
+        if (value == 3) {
+            return Blocks.DEEPSLATE_TILES.defaultBlockState();
+        }
+        if (value == 4) {
+            return Blocks.POLISHED_ANDESITE.defaultBlockState();
         }
         return Blocks.STONE_BRICKS.defaultBlockState();
     }
@@ -1537,10 +1640,6 @@ final class TownMarketTownBuilder {
     }
 
     private static void buildCrestAndSkyline(Builder city) {
-        city.useGroundAt(-10, 10, -76, -69);
-        placeCrest(city, -8, -75, 8, true, Blocks.WOOL.blue(), Blocks.WOOL.yellow());
-        city.useGroundAt(-10, 10, 69, 76);
-        placeCrest(city, -8, 75, 8, true, Blocks.WOOL.blue(), Blocks.WOOL.yellow());
         for (int[] pos : new int[][]{
                 {-60, -60}, {60, -60}, {-60, 60}, {60, 60}
         }) {
@@ -1548,6 +1647,48 @@ final class TownMarketTownBuilder {
             city.setGround(pos[0], 2, pos[1], Blocks.WOOL.yellow().defaultBlockState());
             city.setGround(pos[0], 3, pos[1], Blocks.LANTERN.defaultBlockState());
         }
+    }
+
+    private static void buildStructuredLandscaping(Builder city, RandomSource random) {
+        for (int[] center : new int[][]{
+                {-29, -29}, {29, -29}, {-29, 29}, {29, 29}
+        }) {
+            int cx = center[0];
+            int cz = center[1];
+            if (!city.canReserve(cx - 4, cx + 4, cz - 4, cz + 4)) {
+                continue;
+            }
+            city.reserve(cx - 4, cx + 4, cz - 4, cz + 4);
+            city.clear(cx - 4, cx + 4, 1, 7, cz - 4, cz + 4);
+            for (int x = cx - 3; x <= cx + 3; x++) {
+                for (int z = cz - 3; z <= cz + 3; z++) {
+                    city.set(x, 0, z, Blocks.GRASS_BLOCK.defaultBlockState());
+                    boolean edge = Math.abs(x - cx) == 3 || Math.abs(z - cz) == 3;
+                    if (edge && Math.floorMod(x * 5 + z * 7, 3) == 0) {
+                        city.set(x, 1, z, flower(random).defaultBlockState());
+                    }
+                }
+            }
+            city.set(cx, 1, cz, Blocks.DARK_OAK_FENCE.defaultBlockState());
+            city.set(cx, 2, cz, Blocks.LANTERN.defaultBlockState());
+            city.set(cx - 2, 1, cz + 2,
+                    Blocks.DARK_OAK_STAIRS.defaultBlockState()
+                            .setValue(StairBlock.FACING, Direction.EAST));
+            city.set(cx + 2, 1, cz - 2,
+                    Blocks.DARK_OAK_STAIRS.defaultBlockState()
+                            .setValue(StairBlock.FACING, Direction.WEST));
+        }
+    }
+
+    private static Block flower(RandomSource random) {
+        return switch (random.nextInt(6)) {
+            case 0 -> Blocks.POPPY;
+            case 1 -> Blocks.DANDELION;
+            case 2 -> Blocks.AZURE_BLUET;
+            case 3 -> Blocks.CORNFLOWER;
+            case 4 -> Blocks.OXEYE_DAISY;
+            default -> Blocks.ALLIUM;
+        };
     }
 
     private static void buildGardensAndStreetDetails(Builder city, RandomSource random) {
@@ -1762,12 +1903,18 @@ final class TownMarketTownBuilder {
             int baseY,
             boolean alongX,
             Block background,
-            Block foreground
+            Block foreground,
+            boolean reverseColumns
     ) {
         for (int row = 0; row < CREST_910.length; row++) {
             String pattern = CREST_910[row];
             for (int column = 0; column < pattern.length(); column++) {
-                Block block = pattern.charAt(column) == '1' ? foreground : background;
+                int sourceColumn = reverseColumns
+                        ? pattern.length() - 1 - column
+                        : column;
+                Block block = pattern.charAt(sourceColumn) == '1'
+                        ? foreground
+                        : background;
                 city.set(
                         alongX ? startX + column : startX,
                         baseY + row,
@@ -1796,22 +1943,10 @@ final class TownMarketTownBuilder {
     }
 
     private static int[][] createHouseCenters() {
-        List<int[]> result = new ArrayList<>();
-        for (int x : new int[]{-64, 64}) {
-            for (int z : new int[]{-48, -24, 24, 48}) {
-                result.add(new int[]{x, z});
-            }
-        }
-        for (int z : new int[]{-64, 64}) {
-            for (int x : new int[]{-48, -24, 24, 48}) {
-                result.add(new int[]{x, z});
-            }
-        }
-        result.add(new int[]{-20, -32});
-        result.add(new int[]{20, 32});
-        result.add(new int[]{-32, 20});
-        result.add(new int[]{32, -20});
-        return result.toArray(int[][]::new);
+        return new int[][]{
+                {-14, -45}, {14, -45}, {-45, -14}, {45, -14},
+                {-14, 45}, {14, 45}, {-45, 14}, {45, 14}
+        };
     }
 
     static List<BlockPos> bannerPositions(BlockPos floor) {
@@ -1922,7 +2057,7 @@ final class TownMarketTownBuilder {
                 "",
                 0,
                 "",
-                ""
+                "townmarket910_population_vendor"
         ));
         for (int index = 0; index < STALL_CENTERS.length; index++) {
             int[] stall = STALL_CENTERS[index];
@@ -1932,7 +2067,7 @@ final class TownMarketTownBuilder {
                     "910 摊主",
                     index,
                     "",
-                    ""
+                    "townmarket910_population_stall_" + (index + 1)
             ));
         }
         int[][] memberOffsets = {
@@ -1984,7 +2119,7 @@ final class TownMarketTownBuilder {
                     SPECIAL_NAMES.get(index),
                     specialVariants[index],
                     "",
-                    ""
+                    "townmarket910_population_special_" + (index + 1)
             ));
         }
         List<BlockPos> guardPositions = guardPositions(floor);
@@ -1996,7 +2131,7 @@ final class TownMarketTownBuilder {
                     "",
                     0,
                     roles.get(index),
-                    ""
+                    "townmarket910_population_guard_" + (index + 1)
             ));
         }
         tasks.sort(Comparator.comparingInt(task -> switch (task.kind()) {
@@ -2016,11 +2151,18 @@ final class TownMarketTownBuilder {
     }
 
     static BlockPos findSpawnNear(ServerLevel level, BlockPos target) {
-        for (int distance = 0; distance <= 12; distance++) {
-            for (int direction : new int[]{1, -1}) {
-                BlockPos candidate = target.offset(0, distance * direction, 0);
-                if (hasSpawnRoom(level, candidate)) {
-                    return candidate;
+        for (int radius = 0; radius <= 8; radius++) {
+            for (int dx = -radius; dx <= radius; dx++) {
+                for (int dz = -radius; dz <= radius; dz++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) {
+                        continue;
+                    }
+                    for (int dy : new int[]{1, 0, -1, 2, -2, 3, -3}) {
+                        BlockPos candidate = target.offset(dx, dy, dz);
+                        if (hasSpawnRoom(level, candidate)) {
+                            return candidate;
+                        }
+                    }
                 }
             }
         }
@@ -2029,40 +2171,50 @@ final class TownMarketTownBuilder {
 
     static boolean populationTaskExists(ServerLevel level, PopulationTask task) {
         net.minecraft.world.phys.AABB near =
-                new net.minecraft.world.phys.AABB(task.pos()).inflate(2.0, 9.0, 2.0);
+                new net.minecraft.world.phys.AABB(task.pos()).inflate(160.0, 64.0, 160.0);
         return switch (task.kind()) {
             case VENDOR -> !level.getEntitiesOfClass(
                     MarketVendor.class,
-                    near.inflate(12.0)
+                    near,
+                    vendor -> vendor.entityTags().contains(task.tag())
             ).isEmpty();
             case STALL -> !level.getEntitiesOfClass(
                     Villager.class,
                     near,
-                    villager -> villager.entityTags().contains("townmarket910_stall_vendor")
+                    villager -> villager.entityTags().contains(task.tag())
             ).isEmpty();
             case FAMILY -> !level.getEntitiesOfClass(
                     TownResident.class,
                     near,
                     resident -> resident.entityTags().contains(task.tag())
-                            || resident.getCustomName() != null
-                            && task.name().equals(resident.getCustomName().getString())
             ).isEmpty();
             case SPECIAL -> !level.getEntitiesOfClass(
                     TownResident.class,
                     near,
-                    resident -> resident.entityTags().contains(TownResident.SPECIAL_TAG)
+                    resident -> resident.entityTags().contains(task.tag())
             ).isEmpty();
-            case GUARD -> !level.getEntitiesOfClass(MarketGuard.class, near).isEmpty();
+            case GUARD -> !level.getEntitiesOfClass(
+                    MarketGuard.class,
+                    near,
+                    guard -> guard.entityTags().contains(task.tag())
+            ).isEmpty();
         };
     }
 
     static boolean spawnPopulationTask(ServerLevel level, PopulationTask task) {
         return switch (task.kind()) {
-            case VENDOR -> VillageMarketStall.spawnConfiguredVendor(
-                    level,
-                    task.pos(),
-                    180.0F
-            ) != null;
+            case VENDOR -> {
+                MarketVendor vendor = VillageMarketStall.spawnConfiguredVendor(
+                        level,
+                        task.pos(),
+                        180.0F
+                );
+                if (vendor == null) {
+                    yield false;
+                }
+                vendor.addTag(task.tag());
+                yield true;
+            }
             case STALL -> {
                 Villager vendor = net.minecraft.world.entity.EntityTypes.VILLAGER.spawn(
                         level,
@@ -2073,6 +2225,7 @@ final class TownMarketTownBuilder {
                     yield false;
                 }
                 vendor.setPersistenceRequired();
+                vendor.setPermanentlyInvulnerable(true);
                 vendor.setNoAi(true);
                 vendor.setVillagerData(vendor.getVillagerData()
                         .withProfession(
@@ -2084,6 +2237,7 @@ final class TownMarketTownBuilder {
                 vendor.setCustomName(Component.literal("910 摊主"));
                 vendor.setCustomNameVisible(false);
                 vendor.addTag("townmarket910_stall_vendor");
+                vendor.addTag(task.tag());
                 yield true;
             }
             case FAMILY -> {
@@ -2099,18 +2253,32 @@ final class TownMarketTownBuilder {
                 resident.addTag(task.tag());
                 yield true;
             }
-            case SPECIAL -> TownResident.spawnSpecial(
-                    level,
-                    task.pos(),
-                    task.variant(),
-                    task.name()
-            ) != null;
-            case GUARD -> MarketGuard.spawn(
-                    level,
-                    task.pos(),
-                    guardFacing(task.role()),
-                    task.role()
-            ) != null;
+            case SPECIAL -> {
+                TownResident resident = TownResident.spawnSpecial(
+                        level,
+                        task.pos(),
+                        task.variant(),
+                        task.name()
+                );
+                if (resident == null) {
+                    yield false;
+                }
+                resident.addTag(task.tag());
+                yield true;
+            }
+            case GUARD -> {
+                MarketGuard guard = MarketGuard.spawn(
+                        level,
+                        task.pos(),
+                        guardFacing(task.role()),
+                        task.role()
+                );
+                if (guard == null) {
+                    yield false;
+                }
+                guard.addTag(task.tag());
+                yield true;
+            }
         };
     }
 
@@ -2124,20 +2292,20 @@ final class TownMarketTownBuilder {
     private static List<BlockPos> guardPositions(BlockPos floor) {
         List<BlockPos> positions = new ArrayList<>();
         for (int z : new int[]{-WALL_EDGE, WALL_EDGE}) {
-            for (int x : new int[]{-51, -33, -15, 15, 33, 51}) {
-                positions.add(floor.offset(x, 15, z));
+            for (int x : new int[]{-45, -15, 15, 45}) {
+                positions.add(floor.offset(x, 8, z));
             }
         }
         for (int x : new int[]{-WALL_EDGE, WALL_EDGE}) {
-            for (int z : new int[]{-51, -33, -15, 15, 33, 51}) {
-                positions.add(floor.offset(x, 15, z));
+            for (int z : new int[]{-45, -15, 15, 45}) {
+                positions.add(floor.offset(x, 8, z));
             }
         }
         positions.addAll(List.of(
-                floor.offset(0, 1, -72),
-                floor.offset(0, 1, 72),
-                floor.offset(-72, 1, 0),
-                floor.offset(72, 1, 0),
+                floor.offset(0, 1, -54),
+                floor.offset(0, 1, 54),
+                floor.offset(-54, 1, 0),
+                floor.offset(54, 1, 0),
                 floor.offset(-18, 1, -18),
                 floor.offset(18, 1, -18),
                 floor.offset(-18, 1, 18),
@@ -2157,7 +2325,7 @@ final class TownMarketTownBuilder {
     private static List<String> guardRoles() {
         List<String> roles = new ArrayList<>();
         for (int side = 0; side < 4; side++) {
-            for (int guard = 0; guard < 6; guard++) {
+            for (int guard = 0; guard < 4; guard++) {
                 roles.add("城墙巡逻");
             }
         }
@@ -2271,6 +2439,7 @@ final class TownMarketTownBuilder {
         private final HeightSampler heightSampler;
         private final TemplatePlacer templatePlacer;
         private final boolean[][] reserved = new boolean[185][185];
+        private boolean flatSite;
         private int elevation;
 
         private Builder(
@@ -2332,6 +2501,9 @@ final class TownMarketTownBuilder {
         }
 
         private int groundAt(int x, int z) {
+            if (flatSite) {
+                return 0;
+            }
             int surface = heightSampler.surfaceY(
                     floor.getX() + x,
                     floor.getZ() + z

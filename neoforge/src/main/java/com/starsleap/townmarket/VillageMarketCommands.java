@@ -30,7 +30,7 @@ import java.util.concurrent.CompletableFuture;
 public final class VillageMarketCommands {
     private static final int TELEPORT_LOAD_RADIUS = 8;
     private static final int REFRESH_LOAD_RADIUS = 6;
-    private static final int NORTH_APPROACH_OFFSET = -120;
+    private static final int NORTH_APPROACH_OFFSET = -70;
     private static final Map<UUID, Long> LAST_EMPTY_FEEDBACK = new HashMap<>();
 
     private VillageMarketCommands() {

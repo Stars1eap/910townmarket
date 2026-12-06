@@ -57,13 +57,13 @@ const allJava = walk(javaRoot, ".java")
   .map(file => readFileSync(file, "utf8"))
   .join("\n");
 
-if (!town.includes("new int[]{-48, -24, 24, 48}")) {
-  fail("Expected authored residence clusters");
+if (!town.includes("{-14, -45}, {14, -45}, {-45, -14}, {45, -14}")) {
+  fail("Expected authored symmetric residence lots");
 }
 if (!town.includes('"城墙巡逻"')) {
   fail("Wall patrol guard role is missing");
 }
-if (!town.includes("for (int guard = 0; guard < 6; guard++)")) {
+if (!town.includes("for (int guard = 0; guard < 4; guard++)")) {
   fail("Wall guard role allocation is missing");
 }
 if (!loader.includes("int budget = 5")) {
@@ -71,6 +71,27 @@ if (!loader.includes("int budget = 5")) {
 }
 if (!loader.includes("center.cursor = (center.cursor + 1) % center.tasks.size()")) {
   fail("NPC queue cursor is missing");
+}
+for (const marker of [
+  "city.flatSite = true",
+  "private boolean flatSite",
+  "positions.add(floor.offset(x, 8, z))",
+  "resident.entityTags().contains(task.tag())",
+  "guard.entityTags().contains(task.tag())",
+  "vendor.addTag(task.tag())",
+  "resident.setPermanentlyInvulnerable(true)"
+]) {
+  if (![town, loader, readFileSync(join(javaRoot, "TownResident.java"), "utf8")]
+      .join("\n")
+      .includes(marker)) {
+    fail(`Town integrity invariant missing: ${marker}`);
+  }
+}
+if (town.includes("buildAdaptiveMoatAndBridges(city);")) {
+  fail("The legacy terrain-cutting moat was reintroduced");
+}
+if (town.includes("fillVacantLots(city, random);")) {
+  fail("Procedural vacant-lot clutter was reintroduced");
 }
 for (const marker of [
   "TELEPORT_LOAD_RADIUS = 8",

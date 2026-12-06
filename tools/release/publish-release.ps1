@@ -23,6 +23,24 @@ $modsRoot = (Resolve-Path -LiteralPath (Join-Path $instanceRoot 'mods')).Path
 $installedJar = Join-Path $modsRoot $artifactName
 $timestamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $backupRoot = Join-Path $projectRoot "deployment-backups\release-v$version-$timestamp"
+$releaseManifestPath = Join-Path $projectRoot 'release-manifest.json'
+$buildRevision = 1
+if (Test-Path -LiteralPath $releaseManifestPath) {
+    try {
+        $previousManifest = Get-Content -LiteralPath $releaseManifestPath -Raw |
+                ConvertFrom-Json
+        if ($previousManifest.version -eq $version) {
+            $previousRevision = if ($previousManifest.buildRevision) {
+                [int]$previousManifest.buildRevision
+            } else {
+                1
+            }
+            $buildRevision = $previousRevision + 1
+        }
+    } catch {
+        throw "Could not read previous release manifest: $releaseManifestPath"
+    }
+}
 
 $env:JAVA_HOME = $JavaHome
 $env:Path = (Join-Path $JavaHome 'bin') + ';' + $env:Path
@@ -45,7 +63,10 @@ Get-ChildItem -LiteralPath $modsRoot -Filter 'townmarket910-neoforge-*.jar' -Fil
             )) {
                 throw "Refusing to move unexpected mod JAR: $resolved"
             }
-            Move-Item -LiteralPath $resolved -Destination (Join-Path $backupRoot $_.Name)
+            Copy-Item -LiteralPath $resolved -Destination (Join-Path $backupRoot $_.Name) -Force
+            if (-not $_.Name.Equals($artifactName, [StringComparison]::OrdinalIgnoreCase)) {
+                Move-Item -LiteralPath $resolved -Destination (Join-Path $backupRoot "retired-$($_.Name)")
+            }
         }
 
 Copy-Item -LiteralPath $buildJar -Destination $rootJar -Force
@@ -73,6 +94,7 @@ if ($buildHash -ne $rootHash -or $buildHash -ne $installedHash) {
 
 $manifest = [ordered]@{
     version = $version
+    buildRevision = $buildRevision
     builtAt = (Get-Date).ToString('o')
     artifact = $artifactName
     sha256 = $buildHash
@@ -81,17 +103,19 @@ $manifest = [ordered]@{
     testInstance = $installedJar
     backupDirectory = $backupRoot
     releaseNote = ".github/changelogs/v$version.md"
-    gitTag = "v$version"
+    publishedTag = "v$version"
+    stabilizationTag = "v$version-r$buildRevision"
     worldConfig = '<world>/data/townmarket910/config/'
 }
 $manifest |
         ConvertTo-Json |
-        Set-Content -LiteralPath (Join-Path $projectRoot 'release-manifest.json') -Encoding utf8NoBOM
+        Set-Content -LiteralPath $releaseManifestPath -Encoding utf8NoBOM
 $manifest |
         ConvertTo-Json |
         Set-Content -LiteralPath (Join-Path $backupRoot 'release.json') -Encoding utf8NoBOM
 
 Write-Output "Version: $version"
+Write-Output "Build revision: r$buildRevision"
 Write-Output "SHA-256: $buildHash"
 Write-Output "Installed: $installedJar"
 Write-Output "Backup: $backupRoot"

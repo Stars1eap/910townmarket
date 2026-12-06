@@ -89,6 +89,9 @@ final class TownNpcLoader {
             } else {
                 break;
             }
+            if (!taskChunkLoaded(level, task.pos())) {
+                continue;
+            }
             if (TownMarketTownBuilder.populationTaskExists(level, task)) {
                 continue;
             }
@@ -182,6 +185,9 @@ final class TownNpcLoader {
                     ) <= visibleDistance)) {
                 continue;
             }
+            if (!taskChunkLoaded(level, task.pos())) {
+                continue;
+            }
             BlockPos spawnPos = TownMarketTownBuilder.findSpawnNear(level, task.pos());
             if (TownMarketTownBuilder.populationTaskExists(level, task)
                     || spawnPos == null) {
@@ -225,6 +231,10 @@ final class TownNpcLoader {
             nearest = Math.min(nearest, player.distanceToSqr(entity));
         }
         return nearest;
+    }
+
+    private static boolean taskChunkLoaded(ServerLevel level, BlockPos pos) {
+        return level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) != null;
     }
 
     private static void loadSavedCenters(MinecraftServer server) {
