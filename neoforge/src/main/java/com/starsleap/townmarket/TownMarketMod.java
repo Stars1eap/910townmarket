@@ -45,6 +45,7 @@ import net.neoforged.neoforge.event.entity.player.AdvancementEvent;
 import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
 import net.neoforged.neoforge.event.entity.player.ItemFishedEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -110,6 +111,10 @@ public final class TownMarketMod {
         market = defaultMarket;
         aePresent = ModList.get().isLoaded("ae2");
         NeoForge.EVENT_BUS.addListener(TownMarketMod::registerCommands);
+        NeoForge.EVENT_BUS.addListener(TownDefense::checkSpawn);
+        NeoForge.EVENT_BUS.addListener(TownDefense::checkMobPosition);
+        NeoForge.EVENT_BUS.addListener(TownDefense::protectResident);
+        NeoForge.EVENT_BUS.addListener(TownDefense::checkGuardArrow);
         NeoForge.EVENT_BUS.addListener(TownMarketMod::onPlayerLogin);
         NeoForge.EVENT_BUS.addListener(TownMarketMod::onChangedDimension);
         NeoForge.EVENT_BUS.addListener(TownMarketMod::onServerTick);
@@ -120,6 +125,7 @@ public final class TownMarketMod {
         NeoForge.EVENT_BUS.addListener(TownMarketMod::onItemCrafted);
         NeoForge.EVENT_BUS.addListener(SkinAutoMapper::onLogin);
         NeoForge.EVENT_BUS.addListener(SkinAutoMapper::onServerTick);
+        NeoForge.EVENT_BUS.addListener(TownMarketMod::onLevelLoad);
         NeoForge.EVENT_BUS.addListener(TownMarketMod::onServerStarted);
         NeoForge.EVENT_BUS.addListener(TownMarketMod::onServerStopping);
         NeoForge.EVENT_BUS.addListener(PriceHintEvents::onItemTooltip);
@@ -980,6 +986,12 @@ public final class TownMarketMod {
         }
     }
 
+    private static void onLevelLoad(LevelEvent.Load event) {
+        if (event.getLevel() instanceof ServerLevel level) {
+            MarketTownPlacement.prepare(level);
+        }
+    }
+
     private static void onServerStarted(ServerStartedEvent event) {
         try {
             loadWorldData(event.getServer());
@@ -1006,7 +1018,6 @@ public final class TownMarketMod {
         MARKET_RETURN_VIEWS.clear();
         PREPARED_TRADES.clear();
         VendorService.reset();
-        MarketOutpostDecorations.reset();
         TownNpcLoader.reset();
         MarketOutpostWorldgen.reset();
         SkinAutoMapper.reset();
@@ -1037,6 +1048,7 @@ public final class TownMarketMod {
     }
 
     private static void onServerStopping(ServerStoppingEvent event) {
+        MarketOutpostDecorations.discardCanopyCleanups(event.getServer());
         save();
     }
 
@@ -1122,7 +1134,7 @@ public final class TownMarketMod {
     private static int tickCounter;
 
     private static void onServerTick(ServerTickEvent.Post event) {
-        MarketOutpostDecorations.tick(event.getServer());
+        MarketOutpostDecorations.cleanMarketCanopies(event.getServer());
         TownNpcLoader.tick(event.getServer());
         tickCounter++;
         if (tickCounter < 100) {

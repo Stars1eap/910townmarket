@@ -24,6 +24,7 @@ final class TownNpcServices {
             case "baker" -> "面包师";
             case "gardener" -> "园丁";
             case "airship" -> "飞艇管理员";
+            case "gatekeeper" -> "城门值守";
             case "clerk" -> "市政书记";
             default -> "特殊居民";
         };
@@ -40,6 +41,7 @@ final class TownNpcServices {
             case "baker" -> "领取今日面包";
             case "gardener" -> "领取今日花束";
             case "airship" -> "询问北门航线";
+            case "gatekeeper" -> "问问怎样走到集市";
             case "clerk" -> "查阅城镇手册";
             default -> "聊聊这座城";
         };
@@ -50,7 +52,7 @@ final class TownNpcServices {
         long day = player.level().getGameTime() / 24000L;
         Long used = TownMarketMod.teamStore().npcServiceDays.get(key);
         boolean repeatable = switch (role) {
-            case "quartermaster", "captain", "steward", "airship", "clerk" -> true;
+            case "quartermaster", "captain", "steward", "airship", "gatekeeper", "clerk" -> true;
             default -> false;
         };
         if (!repeatable && used != null && used == day) {
@@ -118,6 +120,7 @@ final class TownNpcServices {
                         + "。飞行器只停在外围，不会穿过主城。”";
             }
             case "clerk" -> "市政书记展开一本蓝金封皮的册子：“市场、团队、任务和城规都能从 910 手册查询。”";
+            case "gatekeeper" -> "伊森指了指主街：“往南走，绕过交易厅就是摊位。左边是铁匠铺，右边的旅店有热饭。”";
             default -> "居民和你聊了几句今天的集市和天气。";
         };
         if (!repeatable) {

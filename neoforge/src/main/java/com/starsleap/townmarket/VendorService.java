@@ -347,6 +347,12 @@ public final class VendorService {
         return session;
     }
 
+    static boolean canTalk(ServerPlayer player) {
+        VendorSession session = SESSIONS.get(player.getUUID().toString());
+        return session != null && session.dimension().equals(player.level().dimension().identifier().toString())
+                && player.blockPosition().distSqr(session.pos()) <= 144;
+    }
+
     private static String stackName(String itemId) {
         Identifier id = Identifier.tryParse(itemId);
         return id == null

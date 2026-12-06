@@ -7,10 +7,10 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ChunkResult;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
@@ -26,129 +26,136 @@ final class MarketOutpostWorldgen {
             Registries.STRUCTURE,
             Identifier.fromNamespaceAndPath(TownMarketMod.MOD_ID, "market_town")
     );
-    private static final Map<
-            ResourceKey<Level>,
-            CompletableFuture<BlockPos>
-            > LOCATING = new ConcurrentHashMap<>();
+    private static final Map<ServerLevel, CompletableFuture<BlockPos>> LOCATING = new ConcurrentHashMap<>();
+    private static final Map<ServerLevel, MarketOutpostPiece> RESOLVED = new ConcurrentHashMap<>();
+    private static final Map<ChunkLoad, CompletableFuture<Void>> LOADING = new ConcurrentHashMap<>();
 
     private MarketOutpostWorldgen() {
     }
 
     static void reset() {
         LOCATING.clear();
+        RESOLVED.clear();
+        LOADING.clear();
+    }
+
+    static BlockPos resolvedOrigin(ServerLevel level) {
+        MarketOutpostPiece piece = RESOLVED.get(level);
+        return piece == null ? null : piece.townOrigin();
+    }
+
+    static boolean isCompact(ServerLevel level) {
+        MarketOutpostPiece piece = RESOLVED.get(level);
+        return piece != null && piece.isCompact();
+    }
+
+    static MarketTownHeightGrid compactTerrain(ServerLevel level) {
+        MarketOutpostPiece piece = RESOLVED.get(level);
+        return piece != null && piece.isCompact() ? piece.heights() : null;
+    }
+
+    static boolean hasLegacyTown(ServerLevel level) {
+        MarketOutpostPiece piece = RESOLVED.get(level);
+        return piece != null && !piece.isCompact();
     }
 
     static CompletableFuture<BlockPos> locate(ServerLevel level) {
         synchronized (LOCATING) {
-            ResourceKey<Level> dimension = level.dimension();
-            CompletableFuture<BlockPos> existing = LOCATING.get(dimension);
+            CompletableFuture<BlockPos> existing = LOCATING.get(level);
             if (existing != null) {
                 return existing;
             }
-            CompletableFuture<BlockPos> created = startLocate(level);
-            LOCATING.put(dimension, created);
-            created.whenComplete((ignored, error) -> LOCATING.remove(dimension, created));
+            ChunkPos source = level.getChunkSource().getGeneratorState().getDimensionOrigin();
+            CompletableFuture<BlockPos> created = loadChunks(level, source, SOURCE_LOAD_RADIUS)
+                    .thenCompose(ignored -> {
+                        MarketOutpostPiece piece = readTownPiece(level, source);
+                        if (piece == null) {
+                            return CompletableFuture.completedFuture(null);
+                        }
+                        if (!piece.isCompact()) {
+                            RESOLVED.put(level, piece);
+                        }
+                        BlockPos origin = piece.townOrigin();
+                        return loadChunks(level, ChunkPos.containing(origin), 0).thenApply(loaded -> {
+                            if (!MarketOutpostDecorations.isMaterialized(level, origin)) {
+                                return null;
+                            }
+                            RESOLVED.put(level, piece);
+                            return origin;
+                        });
+                    });
+            LOCATING.put(level, created);
+            created.whenComplete((origin, error) -> LOCATING.remove(level, created));
             return created;
         }
     }
 
     static void recover(MinecraftServer server) {
         ServerLevel level = server.overworld();
-        if (level == null) {
-            return;
-        }
         locate(level).whenComplete((origin, error) -> server.execute(() -> {
             if (error != null) {
-                TownMarketMod.LOGGER.error(
-                        "Failed to recover the 910 worldgen town",
-                        error
-                );
+                TownMarketMod.LOGGER.error("Failed to recover the 910 worldgen town", error);
                 return;
             }
             if (origin == null) {
                 return;
             }
-            if (MarketOutpostDecorations.isMaterialized(level, origin)) {
-                MarketOutpostDecorations.setTownSpawn(level, origin);
-                MarketOutpostDecorations.enqueueRepair(level, origin);
-            } else {
-                TownMarketMod.LOGGER.info(
-                        "910 town structure is present at {} and will be generated with its chunks",
-                        origin
-                );
+            TownMarketMod.LOGGER.info("Resolved 910 worldgen town {} from source chunk {}",
+                    origin, level.getChunkSource().getGeneratorState().getDimensionOrigin());
+            TownNpcLoader.register(level, origin);
+            if (VillageMarketStall.isRecorded(level, origin)) {
+                return;
             }
+            BlockPos approach = MarketOutpostDecorations.northApproach(level, origin);
+            loadChunks(level, ChunkPos.containing(approach), 1).whenComplete((loaded, loadError) -> {
+                if (loadError == null && !VillageMarketStall.isRecorded(level, origin)) {
+                    MarketOutpostDecorations.setTownSpawn(level, origin);
+                    VillageMarketStall.rememberPlacement(level, origin);
+                } else if (loadError != null) {
+                    TownMarketMod.LOGGER.warn("Failed to prepare the 910 town spawn at {}", approach, loadError);
+                    VillageMarketStall.rememberPlacement(level, origin);
+                }
+            });
         }));
     }
 
-    private static CompletableFuture<BlockPos> startLocate(ServerLevel level) {
-        CompletableFuture<BlockPos> result = new CompletableFuture<>();
+    static CompletableFuture<Void> loadChunks(ServerLevel level, ChunkPos chunk, int radius) {
+        ChunkLoad key = new ChunkLoad(level, chunk, radius);
+        CompletableFuture<Void> future = new CompletableFuture<>();
+        CompletableFuture<Void> pending = LOADING.putIfAbsent(key, future);
+        if (pending != null) {
+            return pending;
+        }
         level.getServer().execute(() -> {
-            ChunkPos dimensionOrigin;
             try {
-                dimensionOrigin = level.getChunkSource()
-                        .getGeneratorState()
-                        .getDimensionOrigin();
-            } catch (RuntimeException exception) {
-                result.completeExceptionally(exception);
-                return;
+                level.getChunkSource().addTicketAndLoadWithRadius(TicketType.PLAYER_LOADING, chunk, radius)
+                        .whenComplete((result, error) -> level.getServer().execute(() -> {
+                            try {
+                                if (error != null) {
+                                    future.completeExceptionally(error);
+                                } else if (result instanceof ChunkResult<?> loaded && !loaded.isSuccess()) {
+                                    future.completeExceptionally(new IllegalStateException(loaded.getError()));
+                                } else {
+                                    future.complete(null);
+                                }
+                            } finally {
+                                level.getChunkSource().removeTicketWithRadius(TicketType.PLAYER_LOADING, chunk, radius);
+                                LOADING.remove(key, future);
+                            }
+                        }));
+            } catch (RuntimeException error) {
+                LOADING.remove(key, future);
+                level.getChunkSource().removeTicketWithRadius(TicketType.PLAYER_LOADING, chunk, radius);
+                future.completeExceptionally(error);
             }
-
-            ChunkPos sourceChunk = new ChunkPos(
-                    dimensionOrigin.x(),
-                    dimensionOrigin.z()
-            );
-            CompletableFuture<?> load;
-            try {
-                load = level.getChunkSource().addTicketAndLoadWithRadius(
-                        TicketType.PLAYER_LOADING,
-                        sourceChunk,
-                        SOURCE_LOAD_RADIUS
-                );
-            } catch (RuntimeException exception) {
-                result.completeExceptionally(exception);
-                return;
-            }
-
-            load.whenComplete((ignored, error) -> level.getServer().execute(() -> {
-                BlockPos townOrigin = null;
-                try {
-                    if (error != null) {
-                        result.completeExceptionally(error);
-                        return;
-                    }
-                    townOrigin = readTownOrigin(level, sourceChunk);
-                } catch (RuntimeException exception) {
-                    result.completeExceptionally(exception);
-                    return;
-                } finally {
-                    try {
-                        level.getChunkSource().removeTicketWithRadius(
-                                TicketType.PLAYER_LOADING,
-                                sourceChunk,
-                                SOURCE_LOAD_RADIUS
-                        );
-                    } catch (RuntimeException exception) {
-                        TownMarketMod.LOGGER.warn(
-                                "Failed to release 910 worldgen source ticket at {}",
-                                sourceChunk,
-                                exception
-                        );
-                    }
-                }
-                if (townOrigin != null) {
-                    TownMarketMod.LOGGER.info(
-                            "Resolved 910 worldgen town {} from source chunk {}",
-                            townOrigin,
-                            sourceChunk
-                    );
-                }
-                result.complete(townOrigin);
-            }));
         });
-        return result;
+        return future;
     }
 
-    private static BlockPos readTownOrigin(ServerLevel level, ChunkPos sourceChunk) {
+    private record ChunkLoad(ServerLevel level, ChunkPos chunk, int radius) {
+    }
+
+    private static MarketOutpostPiece readTownPiece(ServerLevel level, ChunkPos sourceChunk) {
         HolderGetter<Structure> structures = level.registryAccess()
                 .lookupOrThrow(Registries.STRUCTURE);
         Holder<Structure> structure = structures.get(STRUCTURE_KEY).orElse(null);
@@ -174,7 +181,7 @@ final class MarketOutpostWorldgen {
 
         for (StructurePiece piece : start.getPieces()) {
             if (piece instanceof MarketOutpostPiece townPiece) {
-                return townPiece.townOrigin();
+                return townPiece;
             }
         }
         return null;

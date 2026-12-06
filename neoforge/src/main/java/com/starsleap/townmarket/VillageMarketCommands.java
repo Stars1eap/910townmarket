@@ -12,7 +12,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.level.TicketType;
 import net.minecraft.server.permissions.Permissions;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -25,11 +24,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
 
 public final class VillageMarketCommands {
-    private static final int TELEPORT_LOAD_RADIUS = 19;
-    private static final int REFRESH_LOAD_RADIUS = 19;
+    private static final int TELEPORT_LOAD_RADIUS = 2;
     private static final Map<UUID, Long> LAST_EMPTY_FEEDBACK = new HashMap<>();
 
     private VillageMarketCommands() {
@@ -94,7 +91,7 @@ public final class VillageMarketCommands {
                 .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
         for (int index = 0; index < stalls.size(); index++) {
             StallLocation stall = stalls.get(index);
-            BlockPos destination = northApproach(stall);
+            BlockPos destination = northApproach(player, stall);
             player.sendSystemMessage(Component.literal(
                     "[" + (index + 1) + "] " + shortDimension(stall.dimension)
                             + " · " + directionTo(player, destination)
@@ -132,7 +129,7 @@ public final class VillageMarketCommands {
             }
             return 0;
         }
-        BlockPos destination = northApproach(stall);
+        BlockPos destination = northApproach(player, stall);
         double distance = Math.sqrt(player.distanceToSqr(
                 destination.getX() + 0.5,
                 destination.getY() + 1,
@@ -160,7 +157,7 @@ public final class VillageMarketCommands {
         StallLocation recorded = nearestLocation(player);
         if (recorded != null && recorded.dimension.equals(
                 level.dimension().identifier().toString())) {
-            BlockPos destination = northApproach(recorded);
+            BlockPos destination = northApproach(level, recorded.pos);
             player.sendSystemMessage(Component.literal(
                     "世界生成城镇：" + directionTo(player, destination)
                             + " · 北门内主街 " + destination.getX() + ", "
@@ -168,24 +165,6 @@ public final class VillageMarketCommands {
             ).withStyle(ChatFormatting.GREEN));
             if (teleport) {
                 beginTownArrival(player, level, recorded.pos);
-            }
-            return 1;
-        }
-        BlockPos pendingOrigin =
-                MarketOutpostDecorations.findPendingBuildNear(
-                        level,
-                        player.blockPosition(),
-                        1536.0 * 1536.0
-                );
-        if (pendingOrigin != null) {
-            if (teleport) {
-                beginTownArrival(player, level, pendingOrigin);
-            } else {
-                player.sendSystemMessage(Component.literal(
-                        "世界生成城镇正在准备：中心 "
-                                + pendingOrigin.getX() + ", " + pendingOrigin.getZ()
-                                + "；完成后可定位并传送。"
-                ).withStyle(ChatFormatting.YELLOW));
             }
             return 1;
         }
@@ -219,7 +198,7 @@ public final class VillageMarketCommands {
                 ).withStyle(ChatFormatting.YELLOW));
                 return;
             }
-            BlockPos destination = northApproach(found);
+            BlockPos destination = northApproach(level, found);
             double distance = Math.sqrt(current.distanceToSqr(
                     destination.getX() + 0.5,
                     destination.getY() + 1,
@@ -271,134 +250,23 @@ public final class VillageMarketCommands {
         return 1;
     }
 
-    private static void beginTownArrival(
-            ServerPlayer player,
-            ServerLevel level,
-            BlockPos origin
-    ) {
-        BlockPos pending = MarketOutpostDecorations.findPendingBuildNear(
-                level,
-                origin,
-                1.0
-        );
-        if (pending == null) {
-            queueTeleport(
-                    player,
-                    level,
-                    MarketOutpostDecorations.townArrival(origin),
-                    "北门内主街",
-                    origin
-            );
-            return;
-        }
-
-        UUID playerId = player.getUUID();
-        player.sendSystemMessage(Component.literal(
-                "[910] 城镇区块加载中，请稍候..."
-        ).withStyle(ChatFormatting.YELLOW));
-        MarketOutpostDecorations.whenMaterialized(
-                level,
-                pending,
-                readyOrigin -> {
-                    ServerPlayer current = level.getServer()
-                            .getPlayerList()
-                            .getPlayer(playerId);
-                    if (current == null || current.isRemoved()) {
-                        return;
-                    }
-                    if (readyOrigin == null) {
-                        current.sendSystemMessage(Component.literal(
-                                "[910] 城镇构建失败，请查看 latest.log。"
-                        ).withStyle(ChatFormatting.RED));
-                        return;
-                    }
-                    queueTeleport(
-                            current,
-                            level,
-                            MarketOutpostDecorations.townArrival(readyOrigin),
-                            "北门内主街",
-                            readyOrigin
-                    );
-                }
-        );
+    private static void beginTownArrival(ServerPlayer player, ServerLevel level, BlockPos origin) {
+        queueTeleport(player, level, MarketOutpostDecorations.townArrival(level, origin), "北门内主街", origin);
     }
 
-    private static void beginTownRefresh(
-            ServerPlayer player,
-            ServerLevel level,
-            BlockPos origin
-    ) {
-        BlockPos pending = MarketOutpostDecorations.findPendingBuildNear(
-                level,
-                origin,
-                1.0
-        );
-        if (pending != null) {
-            UUID playerId = player.getUUID();
-            player.sendSystemMessage(Component.literal(
-                    "[910] 城镇区块加载中，请稍候..."
-            ).withStyle(ChatFormatting.YELLOW));
-            MarketOutpostDecorations.whenMaterialized(
-                    level,
-                    pending,
-                    readyOrigin -> {
-                        ServerPlayer current = level.getServer()
-                                .getPlayerList()
-                                .getPlayer(playerId);
-                        if (current == null || current.isRemoved()) {
-                            return;
-                        }
-                        if (readyOrigin == null) {
-                            current.sendSystemMessage(Component.literal(
-                                    "[910] 城镇构建失败，请查看 latest.log。"
-                            ).withStyle(ChatFormatting.RED));
-                            return;
-                        }
-                        refreshKnownTown(current, level, readyOrigin);
-                    }
-            );
-            return;
-        }
-        if (!MarketOutpostDecorations.isMaterialized(level, origin)) {
-            player.sendSystemMessage(Component.literal(
-                    "该 910 城镇还没有完成世界生成。请先定位并靠近，或重新打开城镇后传送。"
-            ).withStyle(ChatFormatting.YELLOW));
-            return;
-        }
-        refreshKnownTown(player, level, origin);
-    }
-
-    private static void refreshKnownTown(
-            ServerPlayer player,
-            ServerLevel level,
-            BlockPos origin
-    ) {
-        player.sendSystemMessage(Component.literal(
-                "正在重载已生成结构的旗帜、库存和 NPC；不会新增建筑。"
-        ).withStyle(ChatFormatting.AQUA));
-        ChunkPos chunk = new ChunkPos(origin.getX() >> 4, origin.getZ() >> 4);
-        level.getChunkSource().addTicketAndLoadWithRadius(
-                TicketType.PLAYER_LOADING,
-                chunk,
-                REFRESH_LOAD_RADIUS
-        ).whenComplete((ignored, error) -> level.getServer().execute(() -> {
-            level.getChunkSource().removeTicketWithRadius(
-                    TicketType.PLAYER_LOADING,
-                    chunk,
-                    REFRESH_LOAD_RADIUS
-            );
-            if (error != null) {
-                player.sendSystemMessage(Component.literal(
-                        "结构区块重载失败。"
-                ).withStyle(ChatFormatting.RED));
+    private static void beginTownRefresh(ServerPlayer player, ServerLevel level, BlockPos origin) {
+        MarketOutpostWorldgen.locate(level).whenComplete((found, error) -> level.getServer().execute(() -> {
+            if (player.isRemoved()) {
                 return;
             }
-            TownNpcLoader.register(level, origin);
-            VillageMarketStall.rememberPlacement(level, origin);
+            if (error != null || !origin.equals(found)) {
+                player.sendSystemMessage(Component.literal("当前存档没有可刷新的 910 城镇。")
+                        .withStyle(ChatFormatting.YELLOW));
+                return;
+            }
             MarketOutpostDecorations.repair(level, origin);
-            player.sendSystemMessage(Component.literal(
-                    "结构刷新完成：已恢复旗帜、库存箱和 NPC，没有生成新建筑。"
-            ).withStyle(ChatFormatting.GREEN));
+            player.sendSystemMessage(Component.literal("已刷新当前加载区块中的城镇旗帜、库存箱和 NPC 登记。")
+                    .withStyle(ChatFormatting.GREEN));
         }));
     }
 
@@ -455,70 +323,30 @@ public final class VillageMarketCommands {
         player.closeContainer();
         var server = level.getServer();
         UUID playerId = player.getUUID();
-        player.sendSystemMessage(Component.literal(
-                "正在准备通往" + destinationName + "的安全落点…"
-        ).withStyle(ChatFormatting.AQUA));
-        server.execute(() -> {
+        player.sendSystemMessage(Component.literal("正在准备通往" + destinationName + "的安全落点…")
+                .withStyle(ChatFormatting.AQUA));
+        MarketOutpostWorldgen.locate(level).whenComplete((found, locateError) -> server.execute(() -> {
             ServerPlayer current = server.getPlayerList().getPlayer(playerId);
             if (current == null || current.isRemoved()) {
                 return;
             }
-            ChunkPos chunk = new ChunkPos(center.getX() >> 4, center.getZ() >> 4);
-            CompletableFuture<?> load;
-            try {
-                load = level.getChunkSource().addTicketAndLoadWithRadius(
-                        TicketType.PLAYER_LOADING,
-                        chunk,
-                        TELEPORT_LOAD_RADIUS
-                );
-            } catch (RuntimeException exception) {
-                TownMarketMod.LOGGER.error(
-                        "Failed to queue 910 teleport chunk for {} at {}",
-                        player.getGameProfile().name(),
-                        center,
-                        exception
-                );
-                current.sendSystemMessage(Component.literal(
-                        "无法准备目标区域，本次传送已取消。"
-                ).withStyle(ChatFormatting.RED));
+            if (locateError != null || !townOrigin.equals(found)) {
+                current.sendSystemMessage(Component.literal("当前存档没有可传送的 910 城镇。")
+                        .withStyle(ChatFormatting.YELLOW));
                 return;
             }
-            load.whenComplete((ignored, error) -> server.execute(() -> {
+            ChunkPos chunk = new ChunkPos(center.getX() >> 4, center.getZ() >> 4);
+            MarketOutpostWorldgen.loadChunks(level, chunk, TELEPORT_LOAD_RADIUS).whenComplete((ignored, error) ->
+                    server.execute(() -> {
                 try {
-                    level.getChunkSource().removeTicketWithRadius(
-                            TicketType.PLAYER_LOADING,
-                            chunk,
-                            TELEPORT_LOAD_RADIUS
-                    );
                     ServerPlayer readyPlayer = server.getPlayerList().getPlayer(playerId);
                     if (readyPlayer == null || readyPlayer.isRemoved()) {
                         return;
                     }
                     if (error != null) {
-                        TownMarketMod.LOGGER.error(
-                                "Failed to load 910 teleport destination for {} at {}",
-                                readyPlayer.getGameProfile().name(),
-                                center,
-                                error
-                        );
-                        readyPlayer.sendSystemMessage(Component.literal(
-                                "目标区域加载失败，传送已取消，请稍后重试。"
-                        ).withStyle(ChatFormatting.RED));
-                        return;
-                    }
-                    BlockPos pendingOrigin = MarketOutpostDecorations.findPendingBuildNear(
-                            level,
-                            townOrigin,
-                            1.0
-                    );
-                    if (pendingOrigin != null) {
-                        beginTownArrival(readyPlayer, level, townOrigin);
-                        return;
-                    }
-                    if (!MarketOutpostDecorations.isMaterialized(level, townOrigin)) {
-                        readyPlayer.sendSystemMessage(Component.literal(
-                                "城镇区块已加载，但建筑还没有完成世界生成，请稍后重试。"
-                        ).withStyle(ChatFormatting.YELLOW));
+                        TownMarketMod.LOGGER.error("Failed to load 910 teleport destination at {}", center, error);
+                        readyPlayer.sendSystemMessage(Component.literal("目标区域加载失败，传送已取消，请稍后重试。")
+                                .withStyle(ChatFormatting.RED));
                         return;
                     }
                     TownNpcLoader.register(level, townOrigin);
@@ -578,7 +406,7 @@ public final class VillageMarketCommands {
                     }
                 }
             }));
-        });
+        }));
     }
 
     private static BlockPos findSafeLanding(ServerLevel level, BlockPos center) {
@@ -619,12 +447,15 @@ public final class VillageMarketCommands {
                 && floorState.isFaceSturdy(level, floor, Direction.UP);
     }
 
-    private static BlockPos northApproach(StallLocation stall) {
-        return northApproach(stall.pos);
+    private static BlockPos northApproach(ServerPlayer player, StallLocation stall) {
+        Identifier id = Identifier.tryParse(stall.dimension);
+        ServerLevel level = id == null ? player.level() : player.level().getServer().getLevel(
+                net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, id));
+        return northApproach(level == null ? player.level() : level, stall.pos);
     }
 
-    private static BlockPos northApproach(BlockPos center) {
-        return MarketOutpostDecorations.townArrival(center);
+    private static BlockPos northApproach(ServerLevel level, BlockPos center) {
+        return MarketOutpostDecorations.townArrival(level, center);
     }
 
     private static StallLocation nearestLocation(ServerPlayer player) {
@@ -633,7 +464,7 @@ public final class VillageMarketCommands {
                         player.level().dimension().identifier().toString()
                 ))
                 .min(Comparator.comparingDouble(stall -> {
-                    BlockPos gate = northApproach(stall);
+                    BlockPos gate = northApproach(player, stall);
                     return player.distanceToSqr(
                             gate.getX() + 0.5,
                             gate.getY() + 1,
@@ -644,6 +475,11 @@ public final class VillageMarketCommands {
     }
 
     private static List<StallLocation> stalls(ServerPlayer player) {
+        ServerLevel overworld = player.level().getServer().overworld();
+        BlockPos resolved = MarketOutpostWorldgen.resolvedOrigin(overworld);
+        if (resolved != null && VillageMarketStall.isRecorded(overworld, resolved)) {
+            return List.of(new StallLocation(overworld.dimension().identifier().toString(), resolved));
+        }
         return TownMarketMod.teamStore().marketStalls.stream()
                 .map(VillageMarketCommands::parse)
                 .filter(java.util.Objects::nonNull)
@@ -659,7 +495,7 @@ public final class VillageMarketCommands {
         List<StallSummary> result = new ArrayList<>();
         for (int index = 0; index < stalls.size(); index++) {
             StallLocation stall = stalls.get(index);
-            BlockPos gate = northApproach(stall);
+            BlockPos gate = northApproach(player, stall);
             double distance = Math.sqrt(player.distanceToSqr(
                     gate.getX() + 0.5,
                     gate.getY() + 1,

@@ -3,6 +3,8 @@ package com.starsleap.townmarket;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.levelgen.structure.StructureType;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType;
+import net.minecraft.world.level.levelgen.structure.placement.StructurePlacement;
+import com.mojang.serialization.MapCodec;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -12,6 +14,11 @@ public final class ModStructures {
             DeferredRegister.create(Registries.STRUCTURE_TYPE, TownMarketMod.MOD_ID);
     public static final DeferredRegister<StructurePieceType> STRUCTURE_PIECES =
             DeferredRegister.create(Registries.STRUCTURE_PIECE, TownMarketMod.MOD_ID);
+    private static final DeferredRegister<MapCodec<? extends StructurePlacement>> PLACEMENTS =
+            DeferredRegister.create(Registries.STRUCTURE_PLACEMENT, TownMarketMod.MOD_ID);
+    static {
+        PLACEMENTS.register("market_town", () -> MarketTownPlacement.CODEC);
+    }
 
     public static final DeferredHolder<StructureType<?>, StructureType<MarketOutpostStructure>>
             MARKET_TOWN_TYPE = STRUCTURE_TYPES.register(
@@ -29,5 +36,6 @@ public final class ModStructures {
     public static void register(IEventBus modBus) {
         STRUCTURE_TYPES.register(modBus);
         STRUCTURE_PIECES.register(modBus);
+        PLACEMENTS.register(modBus);
     }
 }

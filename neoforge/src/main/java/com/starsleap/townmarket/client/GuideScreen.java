@@ -1,5 +1,6 @@
 package com.starsleap.townmarket.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.starsleap.townmarket.TownMarketMenu;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -8,10 +9,12 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemLore;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public final class GuideScreen extends AbstractContainerScreen<TownMarketMenu> {
@@ -20,23 +23,26 @@ public final class GuideScreen extends AbstractContainerScreen<TownMarketMenu> {
             19, 20, 21, 22, 23, 24, 25,
             28, 29, 30, 31, 32, 33, 34
     };
-    private static final int VIRTUAL_WIDTH = 520;
-    private static final int VIRTUAL_HEIGHT = 260;
-    private static final int HEADER = 32;
-    private static final int FOOTER = 34;
-    private static final int MAX_ROWS = 10;
+    private static final int WIDTH = 520;
+    private static final int HEIGHT = 296;
+    private static final int LIST_TOP = 57;
+    private static final int LIST_BOTTOM = 254;
+    private static final int LIST_HEIGHT = LIST_BOTTOM - LIST_TOP;
+    private static final int TEXT_X = 43;
+    private static final int LINE_HEIGHT = 12;
+    private static final int SCROLL_STEP = 36;
+    private static final List<Button> BUTTONS = List.of(
+            new Button(45, 12, 263, 86), new Button(47, 104, 263, 78),
+            new Button(51, 332, 263, 80), new Button(49, 418, 263, 90),
+            new Button(53, 443, 13, 65)
+    );
+    private ItemStack lastChapter = ItemStack.EMPTY;
+    private long openedAt = System.currentTimeMillis();
+    private long changedAt = openedAt;
+    private int scroll;
 
-    public GuideScreen(
-            TownMarketMenu menu,
-            Inventory inventory,
-            Component title
-    ) {
-        super(menu, inventory, title, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
-    }
-
-    @Override
-    protected void init() {
-        super.init();
+    public GuideScreen(TownMarketMenu menu, Inventory inventory, Component title) {
+        super(menu, inventory, title, WIDTH, HEIGHT);
     }
 
     @Override
@@ -45,153 +51,136 @@ public final class GuideScreen extends AbstractContainerScreen<TownMarketMenu> {
 
     @Override
     public void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        float scale = uiScale();
-        float originX = originX(scale);
-        float originY = originY(scale);
-        graphics.pose().pushMatrix();
-        graphics.pose().translate(originX, originY);
-        graphics.pose().scale(scale, scale);
-
-        int footerTop = VIRTUAL_HEIGHT - FOOTER;
-        graphics.fill(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT, 0xFFF5EDDE);
-        graphics.fill(0, 0, VIRTUAL_WIDTH, HEADER, 0xFF176B63);
-        graphics.fill(0, HEADER, VIRTUAL_WIDTH, footerTop, 0xFFFFFCF5);
-        graphics.fill(0, footerTop, VIRTUAL_WIDTH, VIRTUAL_HEIGHT, 0xFFE4D8C0);
-        graphics.fill(0, HEADER, VIRTUAL_WIDTH, HEADER + 2, 0xFF2A8C80);
-
+        UiViewport viewport = viewport();
+        double x = viewport.toVirtualX(mouseX);
+        double y = viewport.toVirtualY(mouseY);
         Font font = minecraft.font;
-        ItemStack chapterCard = menu.getSlot(4).getItem();
-        String chapter = chapterCard.isEmpty()
-                ? ""
-                : chapterCard.getHoverName().getString();
-        text(graphics, font, "910菜市场手册", 12, 11, 0xFFFFFFFF);
-        text(graphics, font, trim(font, chapter, 215), 100, 11, 0xFFE7F7F3);
-        String page = pageText();
-        text(graphics, font, page, 330, 11, 0xFFD8F1EC);
-        drawActionButton(graphics, font, 53, VIRTUAL_WIDTH - 66, 5, 58, 20,
-                inverseX(mouseX), inverseY(mouseY));
+        ItemStack chapter = chapter();
+        List<Row> rows = rows(font);
+        float reveal = UiMotion.fadeIn(openedAt, 190L);
+        float chapterReveal = UiMotion.fadeIn(changedAt, 175L);
 
-        int count = Math.min(entryCount(), MAX_ROWS);
-        int listTop = HEADER + 6;
-        int rowHeight = Math.max(
-                17,
-                Math.min(36, (footerTop - listTop - 5) / Math.max(1, count))
-        );
-        int shown = 0;
-        for (int index : ENTRY_SLOTS) {
-            ItemStack stack = menu.getSlot(index).getItem();
-            if (stack.isEmpty()) {
-                continue;
-            }
-            if (shown >= count) {
-                break;
-            }
-            int rowY = listTop + shown * rowHeight;
-            int background = shown % 2 == 0 ? 0xFFF8F3EA : 0xFFFFFCF7;
-            graphics.fill(8, rowY, VIRTUAL_WIDTH - 8, rowY + rowHeight - 2, background);
-            graphics.fill(8, rowY, 10, rowY + rowHeight - 2, 0xFFB79D6B);
-
-            int centerY = rowY + rowHeight / 2;
-            int stepX = 22;
-            graphics.fill(stepX - 7, centerY - 7, stepX + 7, centerY + 7, 0xFF2A8C80);
-            String step = String.valueOf(shown + 1);
-            text(graphics, font, step,
-                    stepX - font.width(step) / 2,
-                    centerY - 4,
-                    0xFFFFFFFF);
-            graphics.item(stack, 36, centerY - 8);
-
-            String action = trim(font, stack.getHoverName().getString(), 205);
-            String description = lore(stack).isEmpty()
-                    ? ""
-                    : trim(font, lore(stack).getFirst().getString(), 248);
-            text(graphics, font, action, 58, centerY - 4, 0xFF164E48);
-            text(graphics, font, description, 260, centerY - 4, 0xFF746858);
-
-            if (shown + 1 < count) {
-                graphics.fill(stepX, rowY + rowHeight - 6,
-                        stepX + 1, rowY + rowHeight + 2, 0xFFB7D2CA);
-            }
-            double virtualMouseX = inverseX(mouseX);
-            double virtualMouseY = inverseY(mouseY);
-            if (inside(virtualMouseX, virtualMouseY, 8, rowY,
-                    VIRTUAL_WIDTH - 16, rowHeight - 2)) {
-                graphics.setTooltipForNextFrame(font, stack, mouseX, mouseY);
-            }
-            shown++;
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(viewport.originX(), viewport.originY());
+        graphics.pose().scale(viewport.scale(), viewport.scale());
+        graphics.fill(2, 3, WIDTH + 2, HEIGHT + 3, UiMotion.alpha(0xFF071411, 0.56F * reveal));
+        graphics.fill(0, 0, WIDTH, HEIGHT, UiMotion.blend(0xFF162522, 0xFFF1E9DB, reveal));
+        graphics.fillGradient(0, 0, WIDTH, 48, 0xFF1C4038, 0xFF142F29);
+        UiMotion.headerGlint(graphics, 0, 47, WIDTH, openedAt);
+        graphics.fill(0, 48, WIDTH, 49, 0xFFC29D5E);
+        if (!chapter.isEmpty()) {
+            graphics.item(chapter, 14, 15);
         }
+        graphics.text(font, "910 菜市场手册", 39, 10, 0xFFECDBB3, false);
+        String heading = chapter.isEmpty() ? "" : chapter.getHoverName().getString();
+        graphics.text(font, font.plainSubstrByWidth(heading, 292), 39, 26, 0xFFF8F6EF, false);
+        if (inside(x, y, 39, 23, 295, 14) && font.width(heading) > 292) {
+            graphics.setTooltipForNextFrame(Component.literal(heading), mouseX, mouseY);
+        }
+        String page = pageLabel(chapter);
+        graphics.text(font, page, 427 - font.width(page), 20, 0xFFC9D9CF, false);
+        graphics.fill(11, LIST_TOP, WIDTH - 11, LIST_BOTTOM, 0xFFFCF8EE);
 
-        int buttonY = VIRTUAL_HEIGHT - 27;
-        drawActionButton(graphics, font, 45, 8, buttonY, 58, 20,
-                inverseX(mouseX), inverseY(mouseY));
-        drawActionButton(graphics, font, 47, 70, buttonY, 58, 20,
-                inverseX(mouseX), inverseY(mouseY));
-        drawActionButton(graphics, font, 51, 366, buttonY, 64, 20,
-                inverseX(mouseX), inverseY(mouseY));
-        drawActionButton(graphics, font, 49, 434, buttonY, 58, 20,
-                inverseX(mouseX), inverseY(mouseY));
+        graphics.enableScissor(11, LIST_TOP, WIDTH - 11, LIST_BOTTOM);
+        int rowY = LIST_TOP - scroll;
+        for (Row row : rows) {
+            if (rowY + row.height() > LIST_TOP && rowY < LIST_BOTTOM) {
+                boolean hover = inside(x, y, 14, LIST_TOP, WIDTH - 35, LIST_HEIGHT)
+                        && inside(x, y, 14, rowY, WIDTH - 35, row.height() - 2);
+                drawRow(graphics, font, row, rowY, hover, chapterReveal);
+            }
+            rowY += row.height();
+        }
+        graphics.disableScissor();
+        drawScrollbar(graphics, totalHeight(rows));
+        for (Button button : BUTTONS) {
+            drawButton(graphics, font, button, x, y, mouseX, mouseY);
+        }
         graphics.pose().popMatrix();
+    }
+
+    private static void drawRow(GuiGraphicsExtractor graphics, Font font, Row row, int y,
+                                boolean hover, float reveal) {
+        int end = y + row.height() - 2;
+        graphics.fill(14, y, WIDTH - 21, end, hover ? 0xFFEAEFE5 : 0xFFFCF8EE);
+        graphics.fill(14, end, WIDTH - 21, end + 1, 0xFFE7DCCC);
+        if (hover) {
+            graphics.fill(14, y, 16, end, 0xFFAA8450);
+        }
+        graphics.item(row.stack(), 20, y + 6);
+        int lineY = y + 6;
+        for (FormattedCharSequence line : row.title()) {
+            graphics.text(font, line, TEXT_X, lineY, UiMotion.blend(0xFFA6AB96, 0xFF1A4137, reveal), false);
+            lineY += LINE_HEIGHT;
+        }
+        for (FormattedCharSequence line : row.description()) {
+            graphics.text(font, line, TEXT_X, lineY + 2, UiMotion.blend(0xFFB3AE9B, 0xFF534C41, reveal), false);
+            lineY += LINE_HEIGHT;
+        }
+    }
+
+    private void drawScrollbar(GuiGraphicsExtractor graphics, int totalHeight) {
+        if (totalHeight <= LIST_HEIGHT) {
+            return;
+        }
+        int thumb = Math.max(16, LIST_HEIGHT * LIST_HEIGHT / totalHeight);
+        int thumbY = LIST_TOP + scroll * (LIST_HEIGHT - thumb) / (totalHeight - LIST_HEIGHT);
+        graphics.fill(WIDTH - 18, LIST_TOP, WIDTH - 14, LIST_BOTTOM, 0xFFE7DCCC);
+        graphics.fill(WIDTH - 18, thumbY, WIDTH - 14, thumbY + thumb, 0xFF927652);
+    }
+
+    private void drawButton(GuiGraphicsExtractor graphics, Font font, Button button, double x, double y,
+                            int mouseX, int mouseY) {
+        ItemStack stack = menu.getSlot(button.slot()).getItem();
+        if (stack.isEmpty()) {
+            return;
+        }
+        boolean hover = button.contains(x, y);
+        boolean headerButton = button.slot() == 53;
+        int fill = headerButton ? (hover ? 0xFF46695A : 0xFF2D4F43) : (hover ? 0xFF345F51 : 0xFF244B40);
+        graphics.fill(button.x(), button.y(), button.x() + button.width(), button.y() + 22, fill);
+        graphics.item(stack, button.x() + 4, button.y() + 3);
+        graphics.text(font, font.plainSubstrByWidth(stack.getHoverName().getString(), button.width() - 27),
+                button.x() + 23, button.y() + 7, 0xFFF6F0E2, false);
+        if (hover) {
+            graphics.setTooltipForNextFrame(font, stack, mouseX, mouseY);
+        }
     }
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        double x = inverseX(event.x());
-        double y = inverseY(event.y());
-        int listTop = HEADER + 6;
-        int footerTop = VIRTUAL_HEIGHT - FOOTER;
-        int count = Math.min(entryCount(), MAX_ROWS);
-        int rowHeight = Math.max(
-                17,
-                Math.min(36, (footerTop - listTop - 5) / Math.max(1, count))
-        );
-        int shown = 0;
-        for (int index : ENTRY_SLOTS) {
-            if (menu.getSlot(index).getItem().isEmpty()) {
-                continue;
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) {
+            return false;
+        }
+        UiViewport viewport = viewport();
+        double x = viewport.toVirtualX(event.x());
+        double y = viewport.toVirtualY(event.y());
+        for (Button button : BUTTONS) {
+            if (button.contains(x, y)) {
+                return click(button.slot());
             }
-            if (shown >= count) {
-                break;
+        }
+        if (inside(x, y, 14, LIST_TOP, WIDTH - 35, LIST_HEIGHT)) {
+            int rowY = LIST_TOP - scroll;
+            for (Row row : rows(minecraft.font)) {
+                if (inside(x, y, 14, rowY, WIDTH - 35, row.height() - 2)) {
+                    return click(row.slot());
+                }
+                rowY += row.height();
             }
-            int rowY = listTop + shown * rowHeight;
-            if (inside(x, y, 8, rowY, VIRTUAL_WIDTH - 16, rowHeight - 2)) {
-                clickButton(index);
-                return true;
-            }
-            shown++;
-        }
-
-        int buttonY = VIRTUAL_HEIGHT - 27;
-        if (inside(x, y, 8, buttonY, 58, 20)) {
-            clickButton(45);
-            return true;
-        }
-        if (inside(x, y, 70, buttonY, 58, 20)) {
-            clickButton(47);
-            return true;
-        }
-        if (inside(x, y, 366, buttonY, 64, 20)) {
-            clickButton(51);
-            return true;
-        }
-        if (inside(x, y, 434, buttonY, 58, 20)) {
-            clickButton(49);
-            return true;
-        }
-        if (inside(x, y, VIRTUAL_WIDTH - 66, 5, 58, 20)) {
-            clickButton(53);
-            return true;
         }
         return false;
     }
 
     @Override
-    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
-        return false;
-    }
-
-    @Override
-    public boolean mouseReleased(MouseButtonEvent event) {
-        return false;
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        UiViewport viewport = viewport();
+        if (scrollY == 0 || !inside(viewport.toVirtualX(mouseX), viewport.toVirtualY(mouseY),
+                11, LIST_TOP, WIDTH - 22, LIST_HEIGHT)) {
+            return false;
+        }
+        scrollBy(scrollY > 0 ? -SCROLL_STEP : SCROLL_STEP);
+        return true;
     }
 
     @Override
@@ -200,91 +189,74 @@ public final class GuideScreen extends AbstractContainerScreen<TownMarketMenu> {
             onClose();
             return true;
         }
-        hoveredSlot = null;
+        if (event.isLeft() || event.isRight()) {
+            return click(event.isLeft() ? 45 : 47);
+        }
+        if (event.isUp() || event.isDown()) {
+            scrollBy(event.isUp() ? -SCROLL_STEP : SCROLL_STEP);
+            return true;
+        }
+        if (event.key() == InputConstants.KEY_PAGEUP || event.key() == InputConstants.KEY_PAGEDOWN) {
+            scrollBy(event.key() == InputConstants.KEY_PAGEUP ? -LIST_HEIGHT : LIST_HEIGHT);
+            return true;
+        }
         return super.keyPressed(event);
     }
 
-    private int entryCount() {
-        int count = 0;
-        for (int index : ENTRY_SLOTS) {
-            if (!menu.getSlot(index).getItem().isEmpty()) {
-                count++;
+    private ItemStack chapter() {
+        ItemStack chapter = menu.getSlot(4).getItem();
+        if (!ItemStack.matches(lastChapter, chapter)) {
+            lastChapter = chapter.copy();
+            changedAt = System.currentTimeMillis();
+            scroll = 0;
+        }
+        return chapter;
+    }
+
+    private List<Row> rows(Font font) {
+        List<Row> rows = new ArrayList<>();
+        for (int slot : ENTRY_SLOTS) {
+            ItemStack stack = menu.getSlot(slot).getItem();
+            if (stack.isEmpty()) {
+                continue;
             }
-        }
-        return count;
-    }
-
-    private String pageText() {
-        for (Component line : lore(menu.getSlot(4).getItem())) {
-            String value = line.getString();
-            if (value.startsWith("第 ")) {
-                return value;
+            int textWidth = WIDTH - TEXT_X - 29;
+            List<FormattedCharSequence> title = font.split(Component.literal(stack.getHoverName().getString()), textWidth);
+            List<FormattedCharSequence> details = new ArrayList<>();
+            for (Component line : lore(stack)) {
+                details.addAll(font.split(Component.literal(line.getString()), textWidth));
             }
+            rows.add(new Row(slot, stack, title, details, Math.max(28, 12 + (title.size() + details.size()) * LINE_HEIGHT)));
         }
-        return "";
+        clampScroll(totalHeight(rows));
+        return rows;
     }
 
-    private void clickButton(int index) {
-        if (minecraft.gameMode != null) {
-            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, index);
+    private static int totalHeight(List<Row> rows) {
+        return rows.stream().mapToInt(Row::height).sum();
+    }
+
+    private void scrollBy(int amount) {
+        int total = totalHeight(rows(minecraft.font));
+        scroll += amount;
+        clampScroll(total);
+    }
+
+    private void clampScroll(int total) {
+        scroll = Math.clamp(scroll, 0, Math.max(0, total - LIST_HEIGHT));
+    }
+
+    private boolean click(int slot) {
+        if (minecraft.gameMode == null || menu.getSlot(slot).getItem().isEmpty()) {
+            return false;
         }
+        minecraft.gameMode.handleInventoryButtonClick(menu.containerId, slot);
+        return true;
     }
 
-    private void drawActionButton(
-            GuiGraphicsExtractor graphics,
-            Font font,
-            int index,
-            int x,
-            int y,
-            int width,
-            int height,
-            double mouseX,
-            double mouseY
-    ) {
-        ItemStack stack = menu.getSlot(index).getItem();
-        if (stack.isEmpty()) {
-            return;
-        }
-        boolean hover = inside(mouseX, mouseY, x, y, width, height);
-        graphics.fill(x, y, x + width, y + height,
-                hover ? 0xFF2A8C80 : 0xFF176B63);
-        graphics.item(stack, x + 4, y + (height - 16) / 2);
-        String label = stack.getHoverName().getString();
-        if (index == 49) {
-            if (label.contains("玩家指南")) {
-                label = "玩家指南";
-            } else if (label.contains("管理员")) {
-                label = "管理员";
-            }
-        } else if (index == 51) {
-            label = "任务";
-        }
-        text(graphics, font, trim(font, label, width - 25),
-                x + 23, y + 6, 0xFFFFFFFF);
-    }
-
-    private float uiScale() {
-        return viewport().scale();
-    }
-
-    private float originX(float scale) {
-        return viewport().originX();
-    }
-
-    private float originY(float scale) {
-        return viewport().originY();
-    }
-
-    private double inverseX(double mouseX) {
-        return viewport().toVirtualX(mouseX);
-    }
-
-    private double inverseY(double mouseY) {
-        return viewport().toVirtualY(mouseY);
-    }
-
-    private UiViewport viewport() {
-        return UiViewport.fit(width, height, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
+    private static String pageLabel(ItemStack stack) {
+        return lore(stack).stream().map(Component::getString).filter(line -> line.startsWith("第 "))
+                .findFirst().orElse("");
     }
 
     private static List<Component> lore(ItemStack stack) {
@@ -292,22 +264,21 @@ public final class GuideScreen extends AbstractContainerScreen<TownMarketMenu> {
         return lore == null ? List.of() : lore.lines();
     }
 
-    private static String trim(Font font, String text, int width) {
-        return font.plainSubstrByWidth(text, Math.max(8, width));
+    private static boolean inside(double x, double y, int left, int top, int width, int height) {
+        return x >= left && x < left + width && y >= top && y < top + height;
     }
 
-    private static void text(
-            GuiGraphicsExtractor graphics,
-            Font font,
-            String value,
-            int x,
-            int y,
-            int color
-    ) {
-        graphics.text(font, value, x, y, color, false);
+    private UiViewport viewport() {
+        return UiViewport.fit(width, height, WIDTH, HEIGHT);
     }
 
-    private static boolean inside(double x, double y, int rx, int ry, int rw, int rh) {
-        return x >= rx && x < rx + rw && y >= ry && y < ry + rh;
+    private record Button(int slot, int x, int y, int width) {
+        boolean contains(double mouseX, double mouseY) {
+            return inside(mouseX, mouseY, x, y, width, 22);
+        }
+    }
+
+    private record Row(int slot, ItemStack stack, List<FormattedCharSequence> title,
+                       List<FormattedCharSequence> description, int height) {
     }
 }

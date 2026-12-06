@@ -78,6 +78,19 @@
     "nonAirBlocks": 2084
   },
   {
+    "source": "中式灯笼路灯.litematic",
+    "sourceSha256": "D145D721DDB65452C8E874B178DFDAF4824ED3EAD1503C20CA396B325276869B",
+    "sourceDataVersion": 3465,
+    "sourceAuthor": "",
+    "converted": "chinese_street_lantern.nbt",
+    "convertedSize": {
+      "x": 3,
+      "y": 10,
+      "z": 7
+    },
+    "nonAirBlocks": 34
+  },
+  {
     "source": "交易大厅.litematic",
     "sourceSha256": "9D94A0FFBB1CABDA5C8BBA4A37BCBAAE2A42E1253F5DAB841905BC0446AA5176",
     "sourceDataVersion": 4189,
@@ -102,6 +115,19 @@
       "z": 22
     },
     "nonAirBlocks": 5409
+  },
+  {
+    "source": "公会大厅.litematic",
+    "sourceSha256": "9D94A0FFBB1CABDA5C8BBA4A37BCBAAE2A42E1253F5DAB841905BC0446AA5176",
+    "sourceDataVersion": 4189,
+    "sourceAuthor": "MassiveSpeck",
+    "converted": "guild_hall.nbt",
+    "convertedSize": {
+      "x": 45,
+      "y": 67,
+      "z": 86
+    },
+    "nonAirBlocks": 17104
   },
   {
     "source": "利维坦灯塔.litematic",
@@ -141,6 +167,19 @@
       "z": 41
     },
     "nonAirBlocks": 14196
+  },
+  {
+    "source": "城门.litematic",
+    "sourceSha256": "FEEF0BB04FF1BBC31A9DEDD4E2D4C1126847EB4E730F2EBF92FAE4EF6802D1AF",
+    "sourceDataVersion": 4790,
+    "sourceAuthor": "QINGCHENG5711",
+    "converted": "town_gate.nbt",
+    "convertedSize": {
+      "x": 19,
+      "y": 28,
+      "z": 27
+    },
+    "nonAirBlocks": 3307
   },
   {
     "source": "壁炉小屋.litematic",
@@ -221,6 +260,19 @@
     "nonAirBlocks": 3197
   },
   {
+    "source": "渔夫小屋.litematic",
+    "sourceSha256": "4AEF6F294590F48B85D277E4AAF3702A1F0319EFF06BB33C9936EADF1FDD7876",
+    "sourceDataVersion": 3953,
+    "sourceAuthor": "MassiveSpeck",
+    "converted": "fisher_cottage.nbt",
+    "convertedSize": {
+      "x": 28,
+      "y": 34,
+      "z": 36
+    },
+    "nonAirBlocks": 2527
+  },
+  {
     "source": "班德尔酒馆.litematic",
     "sourceSha256": "A55DC273ADFB85FC5DCC03D73C4A9972BBD600D2C01A2C8B4BEA236B9B43E80A",
     "sourceDataVersion": 3953,
@@ -232,6 +284,32 @@
       "z": 33
     },
     "nonAirBlocks": 4724
+  },
+  {
+    "source": "生存小屋1.litematic",
+    "sourceSha256": "AC374D91A16F4F02CFE4A69626A9964F01C667B568203DBAFBAA998C1C97F697",
+    "sourceDataVersion": 3465,
+    "sourceAuthor": "",
+    "converted": "farm_cottage_1.nbt",
+    "convertedSize": {
+      "x": 26,
+      "y": 20,
+      "z": 24
+    },
+    "nonAirBlocks": 2877
+  },
+  {
+    "source": "生存小屋2.litematic",
+    "sourceSha256": "C8135CAB4301E94DBF05E9E59F9074686810BFEB662AB5356A6EAF4B8D26015A",
+    "sourceDataVersion": 5023,
+    "sourceAuthor": "ztttt123",
+    "converted": "farm_cottage_2.nbt",
+    "convertedSize": {
+      "x": 24,
+      "y": 19,
+      "z": 28
+    },
+    "nonAirBlocks": 3469
   },
   {
     "source": "石砖钟楼.litematic",
@@ -273,6 +351,19 @@
     "nonAirBlocks": 15554
   },
   {
+    "source": "茶坊.litematic",
+    "sourceSha256": "90A7A0CAF01CEF8C1D98A95605730AC3DC7A64A52F7881C0F8369BCE87D95C88",
+    "sourceDataVersion": 3465,
+    "sourceAuthor": "JPCore",
+    "converted": "tea_house.nbt",
+    "convertedSize": {
+      "x": 38,
+      "y": 34,
+      "z": 39
+    },
+    "nonAirBlocks": 5365
+  },
+  {
     "source": "酒桶小木屋.litematic",
     "sourceSha256": "29D09CE9013A467F55C59785547053C96255D7F0FF77460B5FD80BA65EE9D440",
     "sourceDataVersion": 3465,
@@ -284,6 +375,58 @@
       "z": 11
     },
     "nonAirBlocks": 454
+  },
+  {
+    "source": "风车1.litematic",
+    "sourceSha256": "F23D03F615F5B4BC5698CCBB97370653108FD59762A7E57AF31C33F9F7FFC325",
+    "sourceDataVersion": 3465,
+    "sourceAuthor": "",
+    "converted": "farm_windmill_1.nbt",
+    "convertedSize": {
+      "x": 32,
+      "y": 31,
+      "z": 32
+    },
+    "nonAirBlocks": 3106
+  },
+  {
+    "source": "风车2.litematic",
+    "sourceSha256": "4ED7519AC7127C345372DEA32DA823A18D80F7AC0DC6EA7E5AEDDB7AE58AB323",
+    "sourceDataVersion": 3465,
+    "sourceAuthor": "",
+    "converted": "farm_windmill_2.nbt",
+    "convertedSize": {
+      "x": 11,
+      "y": 24,
+      "z": 15
+    },
+    "nonAirBlocks": 962
+  },
+  {
+    "source": "风车3.litematic",
+    "sourceSha256": "B1CBA99BC99BACC89FF95EFA5F424B05EAF12F952D4BB7AAB97045D3258B907A",
+    "sourceDataVersion": 4438,
+    "sourceAuthor": "",
+    "converted": "farm_windmill_3.nbt",
+    "convertedSize": {
+      "x": 14,
+      "y": 26,
+      "z": 16
+    },
+    "nonAirBlocks": 912
+  },
+  {
+    "source": "风车磨坊.litematic",
+    "sourceSha256": "A97C4B28D725EC8468E561A1759E3FD268738C45151661F7C14EC3CE5F255E2A",
+    "sourceDataVersion": 4435,
+    "sourceAuthor": "wyfly2421",
+    "converted": "farm_windmill.nbt",
+    "convertedSize": {
+      "x": 29,
+      "y": 40,
+      "z": 20
+    },
+    "nonAirBlocks": 2852
   },
   {
     "source": "飞艇驿站塔.litematic",

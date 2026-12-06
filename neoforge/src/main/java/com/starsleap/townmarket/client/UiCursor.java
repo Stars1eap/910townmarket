@@ -54,6 +54,7 @@ final class UiCursor {
     static boolean isMarketScreen(Screen screen) {
         return screen instanceof MarketScreen
                 || screen instanceof GuideScreen
+                || screen instanceof TownJournalScreen
                 || screen instanceof StageMapScreen
                 || screen instanceof TeamManageScreen
                 || screen instanceof TeamSetupScreen

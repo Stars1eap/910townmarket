@@ -1,6 +1,7 @@
 package com.starsleap.townmarket;
 
 import net.minecraft.core.HolderGetter;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
@@ -42,8 +43,14 @@ public final class MarketBanners {
         if (!(level.getBlockEntity(pos) instanceof BannerBlockEntity banner)) {
             return;
         }
+        applyPatterns(banner, level.registryAccess());
+        level.sendBlockUpdated(pos, banner.getBlockState(), banner.getBlockState(),
+                net.minecraft.world.level.block.Block.UPDATE_ALL);
+    }
+
+    static void applyPatterns(BannerBlockEntity banner, RegistryAccess registries) {
         HolderGetter<BannerPattern> patterns =
-                level.registryAccess().lookupOrThrow(Registries.BANNER_PATTERN);
+                registries.lookupOrThrow(Registries.BANNER_PATTERN);
         BannerPatternLayers.Builder layers = new BannerPatternLayers.Builder()
                 .addIfRegistered(patterns, BORDER, DyeColor.YELLOW)
                 .addIfRegistered(patterns, MARKET_910, DyeColor.YELLOW);
@@ -51,11 +58,5 @@ public final class MarketBanners {
                 .set(DataComponents.BANNER_PATTERNS, layers.build())
                 .build());
         banner.setChanged();
-        level.sendBlockUpdated(
-                pos,
-                banner.getBlockState(),
-                banner.getBlockState(),
-                net.minecraft.world.level.block.Block.UPDATE_ALL
-        );
     }
 }

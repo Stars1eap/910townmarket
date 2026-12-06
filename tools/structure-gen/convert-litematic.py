@@ -10,10 +10,25 @@ import nbtlib
 
 
 DATA_VERSION = 5023
+LATEST_TEMPLATES = {
+    "城门": "town_gate",
+    "中式灯笼路灯": "chinese_street_lantern",
+    "风车磨坊": "farm_windmill",
+    "风车1": "farm_windmill_1",
+    "风车2": "farm_windmill_2",
+    "风车3": "farm_windmill_3",
+    "渔夫小屋": "fisher_cottage",
+    "生存小屋1": "farm_cottage_1",
+    "生存小屋2": "farm_cottage_2",
+    "公会大厅": "guild_hall",
+
+}
 NAMES = {
+    **LATEST_TEMPLATES,
     "飞艇驿站塔": "airship_station_tower",
     "中世纪小屋_四_面包店": "medieval_bakery",
     "班德尔酒馆": "bandel_tavern",
+    "茶坊": "tea_house",
     "中世纪村庄房屋_居民区": "medieval_residential",
     "中世纪飞艇_短翼": "airship_short_wing",
     "哨塔小屋": "watchtower_cottage",
@@ -36,6 +51,8 @@ NAMES = {
     "樱花日式小屋": "sakura_cottage",
 }
 REPLACEMENTS = {
+    "minecraft:grass": "minecraft:short_grass",
+    "minecraft:chain": "minecraft:iron_chain",
     "diagonalfences:minecraft/cherry_fence": "minecraft:cherry_fence",
     "diagonalfences:minecraft/pale_oak_fence": "minecraft:pale_oak_fence",
 }
@@ -72,12 +89,15 @@ def convert(source: Path):
     root = nbtlib.load(source)
     metadata = root["Metadata"]
     blocks = []
-    for region_name, region in root["Regions"].items():
+    # Existing town templates keep their released coordinates and door anchors.
+    legacy_orientation = source.stem not in LATEST_TEMPLATES
+    for region in root["Regions"].values():
         size = {key: int(value) for key, value in region["Size"].items()}
         position = {
             key: int(value) for key, value in region["Position"].items()
         }
         sx, sy, sz = abs(size["x"]), abs(size["y"]), abs(size["z"])
+        minimum = {axis: position[axis] + min(0, size[axis] + 1) for axis in "xyz"}
         palette = [
             palette_entry(entry)
             for entry in region["BlockStatePalette"]
@@ -98,12 +118,20 @@ def convert(source: Path):
                         "minecraft:void_air",
                     }:
                         continue
-                    blocks.append((
-                        position["x"] + (x if size["x"] > 0 else -x),
-                        position["y"] + (y if size["y"] > 0 else -y),
-                        position["z"] + (z if size["z"] > 0 else -z),
-                        block,
-                    ))
+                    template = NAMES[source.stem]
+                    if template == "fisher_cottage" and block["Name"] == "minecraft:water":
+                        continue
+                    if template == "town_gate" and (y == 0 or not 24 <= z <= 50 or block["Name"] in {
+                        "minecraft:dirt", "minecraft:grass_block", "minecraft:short_grass", "minecraft:sunflower",
+                    }):
+                        continue
+                    if legacy_orientation:
+                        x_world = position["x"] + (x if size["x"] > 0 else -x)
+                        y_world = position["y"] + (y if size["y"] > 0 else -y)
+                        z_world = position["z"] + (z if size["z"] > 0 else -z)
+                    else:
+                        x_world, y_world, z_world = minimum["x"] + x, minimum["y"] + y, minimum["z"] + z
+                    blocks.append((x_world, y_world, z_world, block))
     if not blocks:
         raise ValueError(f"{source.name}: no non-air blocks")
 
@@ -145,10 +173,10 @@ def convert(source: Path):
         ),
         "palette": nbtlib.List[nbtlib.Compound](
             nbtlib.Compound({
-                "Name": nbtlib.String(entry["Name"]),
+                "id": nbtlib.String(entry["Name"]),
                 **(
                     {
-                        "Properties": nbtlib.Compound({
+                        "properties": nbtlib.Compound({
                             key: nbtlib.String(value)
                             for key, value in entry["Properties"].items()
                         })
@@ -182,6 +210,34 @@ def convert(source: Path):
     return output, manifest
 
 
+def match_watchtower_to_gate(source):
+    matched = nbtlib.File(source)
+    replacements = {
+        "sandstone": "stone_bricks", "packed_mud": "smooth_stone", "mud_bricks": "stone_bricks",
+        "granite": "polished_andesite", "brown_concrete": "calcite", "brown_wool": "calcite",
+        "oak_planks": "spruce_planks", "stripped_oak_log": "stripped_spruce_log", "oak_wood": "spruce_wood",
+    }
+    palette = matched["palette"]
+    for index, state in enumerate(list(palette)):
+        name = str(state["id"]).removeprefix("minecraft:")
+        if name in replacements:
+            replacement = nbtlib.Compound(state)
+            replacement["id"] = nbtlib.String("minecraft:" + replacements[name])
+            palette[index] = replacement
+    for block in matched["blocks"]:
+        state = palette[int(block["state"])]
+        name = str(state["id"])
+        y = int(block["pos"][1])
+        if y >= 23 and name in {"minecraft:spruce_stairs", "minecraft:spruce_slab"}:
+            cap = nbtlib.Compound(state)
+            cap["id"] = nbtlib.String(name.replace("spruce", "deepslate_tile"))
+            if cap not in palette:
+                palette.append(cap)
+            block["state"] = nbtlib.Int(palette.index(cap))
+    matched.gzipped = True
+    return matched
+
+
 def main():
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -199,6 +255,8 @@ def main():
         target = output_dir / f"{name}.nbt"
         structure.gzipped = True
         structure.save(target)
+        if name == "watchtower_cottage":
+            match_watchtower_to_gate(nbtlib.load(target)).save(output_dir / "matched_watchtower.nbt")
         manifest.append(details)
         print(
             f"{source.stem} -> {target.name}: "

@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:book",
+    "minecraft:gold_nugget",
+    "minecraft:blue_dye"
+  ],
+  "result": {
+    "id": "townmarket910:town_journal",
+    "count": 1
+  }
+}

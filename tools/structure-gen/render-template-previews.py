@@ -57,7 +57,7 @@ def shade(color, factor: float):
 
 def parse_structure(path: Path):
     root = nbtlib.load(path)
-    palette = [str(entry["Name"]) for entry in root["palette"]]
+    palette = [str(entry["id"]) for entry in root["palette"]]
     blocks = {}
     for entry in root["blocks"]:
         x, y, z = (int(value) for value in entry["pos"])

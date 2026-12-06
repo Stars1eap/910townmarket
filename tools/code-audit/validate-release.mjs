@@ -31,7 +31,7 @@ for (const file of walk(resources, ".json")) {
 }
 
 const blocks = readdirSync(join(resources, "assets", "townmarket910", "blockstates"))
-  .filter(name => name.startsWith("market_") && name.endsWith(".json"))
+  .filter(name => name.endsWith(".json"))
   .map(name => name.slice(0, -5));
 for (const block of blocks) {
   for (const path of [
@@ -48,6 +48,21 @@ for (const block of blocks) {
   }
 }
 
+for (const path of [
+  "assets/townmarket910/models/block/town_notice_board.json",
+  "assets/townmarket910/textures/block/town_notice_board.png",
+  "assets/townmarket910/items/town_journal.json",
+  "assets/townmarket910/models/item/town_journal.json",
+  "assets/townmarket910/textures/item/town_journal.png",
+  "data/townmarket910/recipe/town_journal.json"
+]) {
+  try {
+    statSync(join(resources, path));
+  } catch {
+    fail(`Missing town journal or notice board resource: ${path}`);
+  }
+}
+
 const town = readFileSync(join(javaRoot, "TownMarketTownBuilder.java"), "utf8");
 const loader = readFileSync(join(javaRoot, "TownNpcLoader.java"), "utf8");
 const main = readFileSync(join(javaRoot, "TownMarketMod.java"), "utf8");
@@ -57,15 +72,15 @@ const allJava = walk(javaRoot, ".java")
   .map(file => readFileSync(file, "utf8"))
   .join("\n");
 
-if (!town.includes("static final int CITY_CLEAR_RADIUS = 250")
-    || !town.includes("static final int WALL_FEET_Y = 9")) {
-  fail("Expected the authored 500-block medieval city scale");
+if (!town.includes("buildDistrictCenter(city)") || !town.includes("buildDistrictOutskirts(city, random)")) {
+  fail("Expanded towns must generate a market district and outlying lots");
 }
-if (!town.includes('"城墙巡逻"')) {
-  fail("Wall patrol guard role is missing");
+if (!town.includes('"城墙巡逻"') || !town.includes('npcRoute("wall:" + index')) {
+  fail("Wall patrols must use authored routes on the wall deck");
 }
-if (!town.includes("for (int guard = 0; guard < 14; guard++)")) {
-  fail("Wall guard role allocation is missing");
+if (!town.includes('templateId("imported/watchtower_cottage")')
+    || !town.includes("place(WATCHTOWER_COTTAGE")) {
+  fail("Expanded wall towers must place the imported watchtower cottage");
 }
 if (!town.includes("buildOrganicWall(city)")) {
   fail("Curved organic city wall is missing");
@@ -90,9 +105,6 @@ if (!town.includes("buildMainGatehouse(city, northGateZ())")
 }
 if (!town.includes("boolean reverseColumns = faceZ == cz - halfDepth")) {
   fail("Gate crests must use the explicit north/south viewing orientation");
-}
-if (!town.includes("decorateTemplateBanners(level, floor)")) {
-  fail("Building 910 banners must be initialized after town materialization");
 }
 if (!town.includes("new boolean[RESERVE_RADIUS * 2 + 1]")) {
   fail("The building reservation grid no longer matches the 500-block city");
@@ -138,13 +150,23 @@ const worldgenStructure = readFileSync(
   join(javaRoot, "MarketOutpostStructure.java"),
   "utf8"
 );
-if (!worldgenPiece.includes("TownMarketTownBuilder.build(")
-    || !worldgenPiece.includes("chunkBounds.isInside(position)")) {
+const townPlan = readFileSync(join(javaRoot, "TownGenerationPlan.java"), "utf8");
+if (!worldgenStructure.includes("BiomeTags.IS_OCEAN") || !worldgenPiece.includes('"Harbor"')
+    || !town.includes("buildHarbor(city)")) {
+  fail("Harbors must use coastal biome detection and persist their selected location");
+}
+const townPlacement = readFileSync(join(javaRoot, "MarketTownPlacement.java"), "utf8");
+if (!worldgenPiece.includes("placeChunk(world, chunkPos, chunkBounds)")
+    || !townPlan.includes("chunks.get(chunk.pack())")
+    || !townPlan.includes("Math.min(x2, bounds.maxX())")
+    || !townPlan.includes("MarketBanners.applyPatterns")) {
   fail("Town generation must run through bounded structure pieces");
 }
-if (!worldgenStructure.includes("sampleHeightGrid(context, site.origin())")
+if (!worldgenStructure.includes("MarketTownPlacement.tileBounds")
+    || !townPlacement.includes("TILE_CHUNKS = 8")
+    || !worldgenStructure.includes("Heightmap.Types.OCEAN_FLOOR_WG")
     || !worldgenStructure.includes("MarketTownHeightGrid")) {
-  fail("Worldgen terrain sampling must be captured in the structure piece");
+  fail("Town starts must tile the site and share surface and seabed data");
 }
 if (worldgenPiece.includes("MarketOutpostDecorations.enqueueGeneration")) {
   fail("Worldgen must not launch the old whole-city background materializer");
@@ -156,7 +178,7 @@ if (town.includes("fillVacantLots(city, random);")) {
   fail("Procedural vacant-lot clutter was reintroduced");
 }
 for (const marker of [
-  "TELEPORT_LOAD_RADIUS = 19",
+  "TELEPORT_LOAD_RADIUS = 2",
   "NO_LEGACY_IMPORT",
   "NpcAiThrottle.canRepath",
   "hasSpawnRoom",

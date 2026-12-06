@@ -38,6 +38,10 @@ public final class ModBlocks {
                     .noOcclusion()
                     .sound(SoundType.WOOD)
     );
+    public static final DeferredBlock<TownNoticeBoardBlock> TOWN_NOTICE_BOARD = BLOCKS.registerBlock(
+            "town_notice_board", TownNoticeBoardBlock::new,
+            properties -> properties.mapColor(MapColor.WOOD).strength(1.5F).sound(SoundType.WOOD)
+    );
     private ModBlocks() {
     }
 

@@ -27,6 +27,9 @@ public final class ModItems {
             GuideBookItem::new,
             properties -> properties.stacksTo(1).rarity(Rarity.UNCOMMON)
     );
+    public static final DeferredItem<Item> TOWN_JOURNAL = ITEMS.registerItem(
+            "town_journal", TownJournalItem::new, properties -> properties.stacksTo(1)
+    );
     public static final DeferredItem<Item> TERMINAL_CORE = ITEMS.registerItem(
             "terminal_core",
             Item::new,
@@ -58,6 +61,8 @@ public final class ModItems {
             ITEMS.registerSimpleBlockItem("market_stock_chest", ModBlocks.MARKET_STOCK_CHEST);
     public static final DeferredItem<net.minecraft.world.item.BlockItem> MARKET_BANNER =
             ITEMS.registerSimpleBlockItem("market_banner", ModBlocks.MARKET_BANNER);
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> TOWN_NOTICE_BOARD =
+            ITEMS.registerSimpleBlockItem("town_notice_board", ModBlocks.TOWN_NOTICE_BOARD);
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> TOWN_MARKET_TAB =
             CREATIVE_TABS.register(
                     "townmarket910",
@@ -67,6 +72,7 @@ public final class ModItems {
                             .displayItems((parameters, output) -> {
                                 output.accept(MARKET_TERMINAL.get());
                                 output.accept(GUIDE_BOOK.get());
+                                output.accept(TOWN_JOURNAL.get());
                                 output.accept(TERMINAL_CORE.get());
                                 output.accept(EMERALD_BUNDLE.get());
                                 output.accept(IRON_BUNDLE.get());
@@ -75,6 +81,7 @@ public final class ModItems {
                                 output.accept(MARKET_CRATE.get());
                                 output.accept(MARKET_STOCK_CHEST.get());
                                 output.accept(MARKET_BANNER.get());
+                                output.accept(TOWN_NOTICE_BOARD.get());
                             })
                             .build()
             );

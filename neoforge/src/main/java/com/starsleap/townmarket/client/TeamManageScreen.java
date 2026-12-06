@@ -1,14 +1,13 @@
 package com.starsleap.townmarket.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.starsleap.townmarket.TownMarketMenu;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.input.PreeditEvent;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -16,46 +15,63 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemLore;
 
 import java.util.List;
+import java.util.stream.IntStream;
 
 public final class TeamManageScreen extends AbstractContainerScreen<TownMarketMenu> {
-    private static final int BASE_WIDTH = 620;
-    private static final int BASE_HEIGHT = 360;
+    private static final int BASE_WIDTH = 580;
+    private static final int BASE_HEIGHT = 330;
+    private static final int PANEL_WIDTH = 274;
+    private static final int LIST_TOP = 116;
+    private static final int LIST_BOTTOM = 285;
+    private static final int ROW_TOP = 141;
+    private static final int ROW_HEIGHT = 21;
+    private static final int VISIBLE_ROWS = 6;
+    private static final int LEFT = 12;
+    private static final int RIGHT = 294;
+    private static final int FIELD_X = 145;
+    private static final int FIELD_Y = 89;
+    private static final int FIELD_WIDTH = 329;
+    private static final int CONFIRM_X = 130;
+    private static final int CONFIRM_Y = 107;
+    private static final int CONFIRM_WIDTH = 320;
+    private static final int CONFIRM_HEIGHT = 116;
+    private static final int TEXT = 0xFFF0E5CB;
+    private static final int MUTED = 0xFFAEBCAD;
+    private static final int GOLD = 0xFFD6B573;
+    private static final String[] ACTIONS = {"成员列表", "使用指南", "团队授权", "返回市场"};
+
+    private long openedAt;
+    private long confirmationOpenedAt;
     private EditBox teamName;
+    private int playersOffset;
+    private int teamsOffset;
     private String pendingTeamId = "";
     private String pendingTeamName = "";
-    private boolean joinConfirmOpen;
 
-    public TeamManageScreen(
-            TownMarketMenu menu,
-            Inventory inventory,
-            Component title
-    ) {
-        super(
-                menu,
-                inventory,
-                title,
-                BASE_WIDTH,
-                BASE_HEIGHT
-        );
+    public TeamManageScreen(TownMarketMenu menu, Inventory inventory, Component title) {
+        super(menu, inventory, title, BASE_WIDTH, BASE_HEIGHT);
     }
 
     @Override
     protected void init() {
         super.init();
-        leftPos = 0;
-        topPos = 0;
-        teamName = new EditBox(
-                minecraft.font,
-                leftPos + 24,
-                topPos + 86,
-                Math.max(100, imageWidth - 160),
-                18,
-                Component.literal("新团队名")
-        );
-        teamName.setHint(Component.literal("新的团队名称"));
+        if (openedAt == 0L) {
+            openedAt = System.currentTimeMillis();
+        }
+        String draft = teamName == null ? "" : teamName.getValue();
+        UiViewport viewport = viewport();
+        int x = (int) Math.ceil(viewport.originX() + (FIELD_X + 4) * viewport.scale());
+        int right = (int) Math.floor(viewport.originX() + (FIELD_X + FIELD_WIDTH - 4) * viewport.scale());
+        int y = Math.round(viewport.originY() + (FIELD_Y + 10) * viewport.scale() - minecraft.font.lineHeight / 2.0F);
+        teamName = addRenderableWidget(new EditBox(minecraft.font, x, y, Math.max(1, right - x),
+                Math.max(9, Math.round(18 * viewport.scale())), Component.literal("新的团队名称")));
+        teamName.setHint(Component.literal("输入新名称"));
         teamName.setMaxLength(16);
+        teamName.setBordered(false);
+        teamName.setTextColor(TEXT);
+        teamName.setTextColorUneditable(MUTED);
         teamName.setTextShadow(false);
-        addRenderableWidget(teamName);
+        teamName.setValue(draft);
     }
 
     @Override
@@ -65,348 +81,242 @@ public final class TeamManageScreen extends AbstractContainerScreen<TownMarketMe
     @Override
     public void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         UiViewport viewport = viewport();
+        double vx = viewport.toVirtualX(mouseX);
+        double vy = viewport.toVirtualY(mouseY);
+        Font font = minecraft.font;
+        float reveal = UiMotion.fadeIn(openedAt, 200L);
+        boolean confirmOpen = confirmationOpen();
+        boolean canRename = canRename();
+        teamName.setEditable(canRename);
+        teamName.active = canRename;
+        if ((!canRename || confirmOpen) && teamName.isFocused()) {
+            setFocused(null);
+        }
+
         graphics.pose().pushMatrix();
         graphics.pose().translate(viewport.originX(), viewport.originY());
         graphics.pose().scale(viewport.scale(), viewport.scale());
-        int virtualMouseX = (int) viewport.toVirtualX(mouseX);
-        int virtualMouseY = (int) viewport.toVirtualY(mouseY);
-        int x = leftPos;
-        int y = topPos;
-        graphics.fill(x, y, x + imageWidth, y + 30, 0xFF176B63);
-        graphics.fill(x, y + 30, x + imageWidth, y + imageHeight, 0xFFF5EDDE);
-        graphics.fill(x + 12, y + 37, x + imageWidth - 12, y + 67, 0xFFFFFCF5);
-        graphics.fill(x + 15, y + 80, x + imageWidth - 115, y + 110, 0xFFD7CEBE);
-        graphics.fill(x + 17, y + 82, x + imageWidth - 117, y + 108, 0xFFFFFEFA);
-
-        Font font = minecraft.font;
-        text(graphics, font, "团队中心", x + 12, y + 9, 0xFFFFFFFF);
-        drawButton(graphics, font, x + imageWidth - 62, y + 5,
-                50, 18, "关闭", virtualMouseX, virtualMouseY);
+        graphics.fill(-3, 2, BASE_WIDTH + 3, BASE_HEIGHT + 5, UiMotion.alpha(0xFF07120F, reveal * 0.6F));
+        graphics.fill(0, 0, BASE_WIDTH, BASE_HEIGHT, UiMotion.alpha(0xFF192723, reveal));
+        graphics.fillGradient(0, 0, BASE_WIDTH, 37, 0xFF12342B, 0xFF142820);
+        UiMotion.headerGlint(graphics, 0, 36, BASE_WIDTH, openedAt);
+        graphics.fill(0, 37, Math.round(BASE_WIDTH * reveal), 38, GOLD);
+        text(graphics, font, "团队中心", 12, 14, TEXT);
+        drawButton(graphics, font, 516, 8, 52, 21, "关闭", !confirmOpen && inside(vx, vy, 516, 8, 52, 21), false, true);
 
         ItemStack summary = menu.getSlot(0).getItem();
-        text(graphics, font, trim(font, summary.getHoverName().getString(),
-                        imageWidth - 44),
-                x + 20, y + 42, 0xFF245D54);
-        List<Component> summaryLore = lore(summary);
-        if (!summaryLore.isEmpty()) {
-            text(graphics, font, trim(font, summaryLore.getFirst().getString(), imageWidth - 40),
-                    x + 20, y + 54, 0xFF746858);
+        if (!summary.isEmpty()) {
+            drawSummary(graphics, font, summary, vx, vy, mouseX, mouseY);
+        }
+        String fieldLabel = canRename ? "修改团队名称" : "创始人可修改团队名称";
+        text(graphics, font, fieldLabel, 19, 95, MUTED);
+        if (canRename) {
+            graphics.fill(FIELD_X - 1, FIELD_Y - 1, FIELD_X + FIELD_WIDTH + 1, FIELD_Y + 21,
+                    teamName.isFocused() ? GOLD : 0xFF4A6357);
+            graphics.fill(FIELD_X, FIELD_Y, FIELD_X + FIELD_WIDTH, FIELD_Y + 20, 0xFF13211C);
+            drawButton(graphics, font, 482, FIELD_Y, 86, 20, "保存名称",
+                    !confirmOpen && inside(vx, vy, 482, FIELD_Y, 86, 20), true, !teamName.getValue().isBlank());
         }
 
-        text(graphics, font, "修改团队名称", x + 20, y + 69, 0xFF514536);
-        teamName.setY(y + 86);
-        teamName.setX(x + 20);
-        teamName.setWidth(Math.max(100, imageWidth - 150));
-        teamName.extractRenderState(graphics, virtualMouseX, virtualMouseY, partialTick);
-        drawButton(graphics, font, x + imageWidth - 112, y + 85,
-                88, 20, "保存名称", virtualMouseX, virtualMouseY);
-
-        int listTop = y + 116;
-        int listHeight = Math.max(80, imageHeight - 158);
-        int paneWidth = (imageWidth - 36) / 2;
-        int leftX = x + 12;
-        int rightX = leftX + paneWidth + 12;
-        graphics.fill(leftX, listTop, leftX + paneWidth, listTop + listHeight, 0xFFFBF7EF);
-        graphics.fill(rightX, listTop, rightX + paneWidth, listTop + listHeight, 0xFFFBF7EF);
-        graphics.fill(leftX, listTop, leftX + paneWidth, listTop + 22, 0xFF2A8C80);
-        graphics.fill(rightX, listTop, rightX + paneWidth, listTop + 22, 0xFF5B3A1F);
-        text(graphics, font, trim(font, "在线玩家 · 点击邀请", paneWidth - 16),
-                leftX + 8, listTop + 7, 0xFFFFFFFF);
-        text(graphics, font, trim(font, "服务器团队 · 点击加入", paneWidth - 16),
-                rightX + 8, listTop + 7, 0xFFFFF4D6);
-
-        drawPlayerRows(graphics, font, leftX + 5, listTop + 27,
-                paneWidth - 10, listHeight - 31,
-                virtualMouseX, virtualMouseY, mouseX, mouseY);
-        drawTeamRows(graphics, font, rightX + 5, listTop + 27,
-                paneWidth - 10, listHeight - 31,
-                virtualMouseX, virtualMouseY, mouseX, mouseY);
-
-        int actionY = y + imageHeight - 28;
-        int actionWidth = Math.max(62, (imageWidth - 48) / 4);
-        drawButton(graphics, font, x + 12, actionY,
-                actionWidth, 20, "成员列表", virtualMouseX, virtualMouseY);
-        drawButton(graphics, font, x + 18 + actionWidth, actionY,
-                actionWidth, 20, "使用指南", virtualMouseX, virtualMouseY);
-        drawButton(graphics, font, x + 24 + actionWidth * 2, actionY,
-                actionWidth, 20, "团队授权", virtualMouseX, virtualMouseY);
-        drawButton(graphics, font, x + 30 + actionWidth * 3, actionY,
-                actionWidth, 20, "返回市场", virtualMouseX, virtualMouseY);
-
-        drawJoinConfirmation(
-                graphics, font, virtualMouseX, virtualMouseY
-        );
+        int[] players = rowSlots(false);
+        int[] teams = rowSlots(true);
+        playersOffset = clampOffset(playersOffset, players.length);
+        teamsOffset = clampOffset(teamsOffset, teams.length);
+        drawList(graphics, font, LEFT, "在线玩家", players, playersOffset,
+                "没有其他在线玩家", vx, vy, mouseX, mouseY);
+        drawList(graphics, font, RIGHT, "服务器团队", teams, teamsOffset,
+                "没有可显示团队", vx, vy, mouseX, mouseY);
+        for (int action = 0; action < ACTIONS.length; action++) {
+            int x = actionX(action);
+            drawButton(graphics, font, x, 295, 134, 23, ACTIONS[action],
+                    !confirmOpen && inside(vx, vy, x, 295, 134, 23), action == 3, true);
+        }
         graphics.pose().popMatrix();
-    }
-
-    private void drawPlayerRows(
-            GuiGraphicsExtractor graphics,
-            Font font,
-            int x,
-            int y,
-            int width,
-            int height,
-            int mouseX,
-            int mouseY,
-            int tooltipX,
-            int tooltipY
-    ) {
-        boolean editable = canInvite();
-        int rows = Math.max(1, height / 26);
-        int drawn = 0;
-        for (int slot = 1; slot <= 27 && drawn < rows; slot++) {
-            ItemStack stack = menu.getSlot(slot).getItem();
-            if (stack.isEmpty()) {
-                continue;
-            }
-            int rowY = y + drawn * 26;
-            graphics.fill(x, rowY, x + width, rowY + 23,
-                    editable ? 0xFFF8F3EA : 0xFFE9E5DC);
-            graphics.item(stack, x + 4, rowY + 3);
-            text(graphics, font, trim(font, stack.getHoverName().getString(), width - 40),
-                    x + 25, rowY + 7, editable ? 0xFF245D54 : 0xFF8A857D);
-            if (inside(mouseX, mouseY, x, rowY, width, 23)) {
-                graphics.setTooltipForNextFrame(font, stack, tooltipX, tooltipY);
-            }
-            drawn++;
-        }
-        if (drawn == 0) {
-            text(graphics, font, "没有其他在线玩家", x + 8, y + 8, 0xFF8A7C68);
+        if (confirmOpen) {
+            graphics.pose().pushMatrix();
+            graphics.pose().translate(viewport.originX(), viewport.originY());
+            graphics.pose().scale(viewport.scale(), viewport.scale());
+            drawJoinConfirmation(graphics, font, vx, vy);
+            graphics.pose().popMatrix();
+        } else if (canRename) {
+            teamName.extractRenderState(graphics, mouseX, mouseY, partialTick);
         }
     }
 
-    private void drawTeamRows(
-            GuiGraphicsExtractor graphics,
-            Font font,
-            int x,
-            int y,
-            int width,
-            int height,
-            int mouseX,
-            int mouseY,
-            int tooltipX,
-            int tooltipY
-    ) {
-        int rows = Math.max(1, height / 26);
-        int drawn = 0;
-        for (int slot = 28; slot <= 44 && drawn < rows; slot++) {
-            ItemStack stack = menu.getSlot(slot).getItem();
-            if (stack.isEmpty()) {
-                continue;
-            }
-            int rowY = y + drawn * 26;
-            graphics.fill(x, rowY, x + width, rowY + 23, 0xFFF8F3EA);
-            graphics.item(stack, x + 4, rowY + 3);
-            text(graphics, font, trim(font, stack.getHoverName().getString(), width - 40),
-                    x + 25, rowY + 7, 0xFF5B3A1F);
-            if (inside(mouseX, mouseY, x, rowY, width, 23)) {
-                graphics.setTooltipForNextFrame(font, stack, tooltipX, tooltipY);
-            }
-            drawn++;
-        }
-        if (drawn == 0) {
-            text(graphics, font, "没有可显示团队", x + 8, y + 8, 0xFF8A7C68);
+    private void drawSummary(GuiGraphicsExtractor graphics, Font font, ItemStack stack,
+                             double vx, double vy, int mouseX, int mouseY) {
+        graphics.fill(12, 46, 568, 80, 0xFF24362E);
+        graphics.fill(12, 46, 14, 80, GOLD);
+        graphics.item(stack, 20, 55);
+        text(graphics, font, fit(font, stack.getHoverName().getString(), 250), 43, 53, TEXT);
+        text(graphics, font, fit(font, loreValue(stack, "你的身份："), 250), 43, 66, MUTED);
+        text(graphics, font, fit(font, "共享余额  " + loreValue(stack, "共享余额："), 232), 326, 53, GOLD);
+        text(graphics, font, fit(font, "成员  " + loreValue(stack, "成员："), 232), 326, 66, MUTED);
+        if (!confirmationOpen() && inside(vx, vy, 12, 46, 556, 34)) {
+            graphics.setTooltipForNextFrame(font, stack, mouseX, mouseY);
         }
     }
 
-    private void drawJoinConfirmation(
-            GuiGraphicsExtractor graphics,
-            Font font,
-            int mouseX,
-            int mouseY
-    ) {
-        if (!joinConfirmOpen) {
-            return;
+    private void drawList(GuiGraphicsExtractor graphics, Font font, int x, String label, int[] slots,
+                          int offset, String emptyText, double vx, double vy, int mouseX, int mouseY) {
+        graphics.fill(x, LIST_TOP, x + PANEL_WIDTH, LIST_BOTTOM, 0xFF14211D);
+        graphics.fill(x, LIST_TOP, x + PANEL_WIDTH, LIST_TOP + 21, 0xFF293B31);
+        text(graphics, font, label, x + 8, LIST_TOP + 6, TEXT);
+        int end = Math.min(slots.length, offset + VISIBLE_ROWS);
+        String count = slots.length == 0 ? "0" : (offset + 1) + "–" + end + " / " + slots.length;
+        text(graphics, font, count, x + PANEL_WIDTH - 44 - font.width(count), LIST_TOP + 6, MUTED);
+        if (slots.length > VISIBLE_ROWS) {
+            boolean interactive = !confirmationOpen();
+            drawButton(graphics, font, x + 233, 119, 16, 15, "▲",
+                    interactive && inside(vx, vy, x + 233, 119, 16, 15), false, offset > 0);
+            drawButton(graphics, font, x + 252, 119, 16, 15, "▼",
+                    interactive && inside(vx, vy, x + 252, 119, 16, 15), false, end < slots.length);
         }
-        graphics.fill(leftPos, topPos, leftPos + imageWidth, topPos + imageHeight, 0x99000000);
-        int width = Math.min(300, imageWidth - 24);
-        int x = leftPos + (imageWidth - width) / 2;
-        int y = topPos + (imageHeight - 116) / 2;
-        graphics.fill(x, y, x + width, y + 116, 0xFFF8F1E4);
-        graphics.fill(x, y, x + width, y + 25, 0xFF5B3A1F);
-        text(graphics, font, "加入团队", x + 10, y + 8, 0xFFFFF4D6);
-        text(graphics, font, "确认加入“" + pendingTeamName + "”？",
-                x + 12, y + 40, 0xFF514536);
-        text(graphics, font, "加入后你将离开当前默认身份。",
-                x + 12, y + 54, 0xFF746858);
-        drawButton(graphics, font, x + 12, y + 84, 80, 20, "取消", mouseX, mouseY);
-        drawButton(graphics, font, x + width - 100, y + 84,
-                88, 20, "确认加入", mouseX, mouseY);
+        if (slots.length == 0) {
+            text(graphics, font, emptyText, x + 8, ROW_TOP + 8, MUTED);
+        }
+        for (int index = offset; index < end; index++) {
+            ItemStack stack = menu.getSlot(slots[index]).getItem();
+            int y = ROW_TOP + (index - offset) * ROW_HEIGHT;
+            boolean hover = !confirmationOpen() && inside(vx, vy, x + 4, y, PANEL_WIDTH - 8, ROW_HEIGHT - 2);
+            graphics.fill(x + 4, y, x + PANEL_WIDTH - 4, y + ROW_HEIGHT - 2, hover ? 0xFF395448 : 0xFF24362E);
+            graphics.item(stack, x + 8, y + 1);
+            text(graphics, font, fit(font, stack.getHoverName().getString(), 141), x + 31, y + 5, TEXT);
+            String detail = x == LEFT ? loreValue(stack, "团队：") : loreValue(stack, "成员：");
+            text(graphics, font, fit(font, detail, 87), x + 180, y + 5, MUTED);
+            if (hover) {
+                graphics.setTooltipForNextFrame(font, stack, mouseX, mouseY);
+            }
+        }
+        if (slots.length > VISIBLE_ROWS) {
+            int thumbWidth = (PANEL_WIDTH - 8) * VISIBLE_ROWS / slots.length;
+            int thumbX = x + 4 + (PANEL_WIDTH - 8 - thumbWidth) * offset / (slots.length - VISIBLE_ROWS);
+            graphics.fill(x + 4, LIST_BOTTOM - 11, x + PANEL_WIDTH - 4, LIST_BOTTOM - 9, 0xFF35463A);
+            graphics.fill(thumbX, LIST_BOTTOM - 11, thumbX + thumbWidth, LIST_BOTTOM - 9, GOLD);
+        }
+    }
+
+    private void drawJoinConfirmation(GuiGraphicsExtractor graphics, Font font, double vx, double vy) {
+        float reveal = UiMotion.fadeIn(confirmationOpenedAt, 150L);
+        graphics.fill(0, 0, BASE_WIDTH, BASE_HEIGHT, UiMotion.alpha(0xFF07110D, reveal * 0.73F));
+        graphics.fill(CONFIRM_X, CONFIRM_Y, CONFIRM_X + CONFIRM_WIDTH, CONFIRM_Y + CONFIRM_HEIGHT, 0xFF223229);
+        graphics.fill(CONFIRM_X, CONFIRM_Y, CONFIRM_X + Math.round(CONFIRM_WIDTH * reveal), CONFIRM_Y + 2, GOLD);
+        text(graphics, font, "加入团队", CONFIRM_X + 14, CONFIRM_Y + 14, GOLD);
+        int y = CONFIRM_Y + 32;
+        for (var line : font.split(Component.literal(pendingTeamName), CONFIRM_WIDTH - 28)) {
+            graphics.text(font, line, CONFIRM_X + 14, y, TEXT, false);
+            y += 11;
+        }
+        text(graphics, font, "你的默认身份将更新为团队成员。", CONFIRM_X + 14, Math.max(CONFIRM_Y + 58, y + 6), MUTED);
+        drawButton(graphics, font, CONFIRM_X + 14, CONFIRM_Y + 81, 72, 22, "取消",
+                inside(vx, vy, CONFIRM_X + 14, CONFIRM_Y + 81, 72, 22), false, true);
+        drawButton(graphics, font, CONFIRM_X + CONFIRM_WIDTH - 102, CONFIRM_Y + 81, 88, 22, "确认加入",
+                inside(vx, vy, CONFIRM_X + CONFIRM_WIDTH - 102, CONFIRM_Y + 81, 88, 22), true, true);
     }
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        double mouseX = inverseX(event.x());
-        double mouseY = inverseY(event.y());
-        if (joinConfirmOpen) {
-            int width = Math.min(300, imageWidth - 24);
-            int x = leftPos + (imageWidth - width) / 2;
-            int y = topPos + (imageHeight - 116) / 2;
-            if (inside(mouseX, mouseY, x + 12, y + 84, 80, 20)) {
-                joinConfirmOpen = false;
-                return true;
-            }
-            if (inside(mouseX, mouseY, x + width - 100, y + 84, 88, 20)) {
-                minecraft.getConnection().sendCommand(
-                        "910 team join-public " + pendingTeamId
-                );
-                onClose();
-                return true;
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) {
+            return false;
+        }
+        UiViewport viewport = viewport();
+        double vx = viewport.toVirtualX(event.x());
+        double vy = viewport.toVirtualY(event.y());
+        if (confirmationOpen()) {
+            if (inside(vx, vy, CONFIRM_X + 14, CONFIRM_Y + 81, 72, 22)) {
+                pendingTeamId = "";
+            } else if (inside(vx, vy, CONFIRM_X + CONFIRM_WIDTH - 102, CONFIRM_Y + 81, 88, 22)) {
+                joinTeam();
             }
             return true;
         }
-
-        if (inside(mouseX, mouseY, leftPos + 20, topPos + 81,
-                Math.max(100, imageWidth - 150), 30)) {
-            teamName.setFocused(true);
-            return teamName.mouseClicked(viewport().toVirtual(event), doubleClick);
-        }
-        if (inside(mouseX, mouseY, leftPos + imageWidth - 112,
-                topPos + 85, 88, 20)) {
-            String value = teamName.getValue().trim();
-            if (!value.isBlank()) {
-                minecraft.getConnection().sendCommand("910 team rename " + value);
-                minecraft.getConnection().sendCommand("910 townmarket team-manage");
-            }
+        if (canRename() && inside(vx, vy, FIELD_X, FIELD_Y, FIELD_WIDTH, 20)) {
+            setFocused(teamName);
+            setDragging(teamName.mouseClicked(event, doubleClick));
             return true;
         }
-
-        int listTop = topPos + 116;
-        int listHeight = Math.max(80, imageHeight - 158);
-        int paneWidth = (imageWidth - 36) / 2;
-        int leftX = leftPos + 12;
-        int rightX = leftX + paneWidth + 12;
-        int rows = Math.max(1, (listHeight - 31) / 26);
-        int playerRow = playerRowAt(mouseX, mouseY, leftX + 5, listTop + 27,
-                paneWidth - 10, rows);
-        if (playerRow >= 0) {
-            if (canInvite()) {
-                String name = loreValue(menu.getSlot(playerRow).getItem(), "player=");
-                if (!name.isBlank()) {
-                    minecraft.getConnection().sendCommand("910 team invite " + name);
+        setFocused(null);
+        if (inside(vx, vy, 482, FIELD_Y, 86, 20) && canRename()) {
+            renameTeam();
+            return true;
+        }
+        for (boolean teams : new boolean[]{false, true}) {
+            int x = teams ? RIGHT : LEFT;
+            if (!inside(vx, vy, x, LIST_TOP, PANEL_WIDTH, LIST_BOTTOM - LIST_TOP)) {
+                continue;
+            }
+            int[] slots = rowSlots(teams);
+            if (slots.length > VISIBLE_ROWS && inside(vx, vy, x + 233, 119, 16, 15)) {
+                moveList(teams, -VISIBLE_ROWS);
+            } else if (slots.length > VISIBLE_ROWS && inside(vx, vy, x + 252, 119, 16, 15)) {
+                moveList(teams, VISIBLE_ROWS);
+            } else if (inside(vx, vy, x + 4, ROW_TOP, PANEL_WIDTH - 8, VISIBLE_ROWS * ROW_HEIGHT)) {
+                int pixel = (int) (vy - ROW_TOP);
+                int index = clampOffset(teams ? teamsOffset : playersOffset, slots.length) + pixel / ROW_HEIGHT;
+                if (pixel % ROW_HEIGHT < ROW_HEIGHT - 2 && index < slots.length) {
+                    activateRow(teams, slots[index]);
                 }
             }
             return true;
         }
-        int teamRow = teamRowAt(mouseX, mouseY, rightX + 5, listTop + 27,
-                paneWidth - 10, rows);
-        if (teamRow >= 0) {
-            ItemStack team = menu.getSlot(teamRow).getItem();
-            String id = loreValue(team, "team_id=");
-            String currentId = loreValue(menu.getSlot(0).getItem(), "team_id=");
-            if (!id.isBlank() && !id.equals(currentId) && currentId.equals("default")) {
-                pendingTeamId = id;
-                pendingTeamName = team.getHoverName().getString().replace("▶", "").trim();
-                joinConfirmOpen = true;
+        for (int action = 0; action < ACTIONS.length; action++) {
+            if (inside(vx, vy, actionX(action), 295, 134, 23)) {
+                switch (action) {
+                    case 0 -> sendCommand("910 team members");
+                    case 1 -> sendCommand("910 guide");
+                    case 2 -> {
+                        if (minecraft.gameMode != null) {
+                            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, 52);
+                        }
+                    }
+                    case 3 -> sendCommand("910 townmarket return-market");
+                    default -> { }
+                }
+                return true;
             }
-            return true;
         }
-
-        int actionY = topPos + imageHeight - 28;
-        int actionWidth = Math.max(62, (imageWidth - 48) / 4);
-        if (inside(mouseX, mouseY, leftPos + 12, actionY, actionWidth, 20)) {
-            minecraft.getConnection().sendCommand("910 team members");
-            return true;
-        }
-        if (inside(mouseX, mouseY, leftPos + 18 + actionWidth,
-                actionY, actionWidth, 20)) {
-            minecraft.getConnection().sendCommand("910 guide");
-            return true;
-        }
-        if (inside(mouseX, mouseY, leftPos + 24 + actionWidth * 2,
-                actionY, actionWidth, 20)) {
-            if (minecraft.gameMode != null) {
-                minecraft.gameMode.handleInventoryButtonClick(menu.containerId, 52);
-            }
-            return true;
-        }
-        if (inside(mouseX, mouseY, leftPos + 30 + actionWidth * 3,
-                actionY, actionWidth, 20)) {
-            minecraft.getConnection().sendCommand("910 townmarket return-market");
-            return true;
-        }
-        if (inside(mouseX, mouseY, leftPos + imageWidth - 62,
-                topPos + 5, 50, 18)) {
+        if (inside(vx, vy, 516, 8, 52, 21)) {
             onClose();
             return true;
         }
         return false;
     }
 
-    private int playerRowAt(
-            double mouseX,
-            double mouseY,
-            int x,
-            int y,
-            int width,
-            int rows
-    ) {
-        int drawn = 0;
-        for (int slot = 1; slot <= 27 && drawn < rows; slot++) {
-            if (menu.getSlot(slot).getItem().isEmpty()) {
-                continue;
-            }
-            int rowY = y + drawn * 26;
-            if (inside(mouseX, mouseY, x, rowY, width, 23)) {
-                return slot;
-            }
-            drawn++;
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (confirmationOpen()) {
+            return true;
         }
-        return -1;
-    }
-
-    private int teamRowAt(
-            double mouseX,
-            double mouseY,
-            int x,
-            int y,
-            int width,
-            int rows
-    ) {
-        int drawn = 0;
-        for (int slot = 28; slot <= 44 && drawn < rows; slot++) {
-            if (menu.getSlot(slot).getItem().isEmpty()) {
-                continue;
-            }
-            int rowY = y + drawn * 26;
-            if (inside(mouseX, mouseY, x, rowY, width, 23)) {
-                return slot;
-            }
-            drawn++;
+        UiViewport viewport = viewport();
+        if (scrollY == 0 || !viewport.inside(mouseX, mouseY, 12, LIST_TOP, 556, LIST_BOTTOM - LIST_TOP)) {
+            return false;
         }
-        return -1;
-    }
-
-    private boolean canManage() {
-        return loreValue(menu.getSlot(0).getItem(), "可管理=").equals("true");
-    }
-
-    private boolean canInvite() {
-        return loreValue(menu.getSlot(0).getItem(), "可招募=").equals("true");
+        double vx = viewport.toVirtualX(mouseX);
+        if (vx >= LEFT + PANEL_WIDTH && vx < RIGHT) {
+            return false;
+        }
+        moveList(vx >= RIGHT, scrollY < 0 ? 1 : -1);
+        return true;
     }
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        if (joinConfirmOpen) {
+        if (confirmationOpen()) {
             if (event.isEscape()) {
-                joinConfirmOpen = false;
+                pendingTeamId = "";
+            } else if (event.isConfirmation()) {
+                joinTeam();
             }
             return true;
         }
-        if (teamName != null && teamName.canConsumeInput()) {
+        if (teamName.canConsumeInput()) {
             if (event.isEscape()) {
-                teamName.setFocused(false);
-                return true;
+                setFocused(null);
+            } else if (event.isConfirmation()) {
+                renameTeam();
+            } else {
+                teamName.keyPressed(event);
             }
-            if (event.isConfirmation()) {
-                String value = teamName.getValue().trim();
-                if (!value.isBlank()) {
-                    minecraft.getConnection().sendCommand("910 team rename " + value);
-                    minecraft.getConnection().sendCommand("910 townmarket team-manage");
-                }
-                return true;
-            }
-            teamName.keyPressed(event);
             return true;
         }
         if (event.isEscape()) {
@@ -419,91 +329,120 @@ public final class TeamManageScreen extends AbstractContainerScreen<TownMarketMe
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
-        return false;
+        return !confirmationOpen() && getFocused() == teamName && isDragging()
+                && teamName.mouseDragged(event, dragX, dragY);
     }
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
+        if (isDragging()) {
+            setDragging(false);
+            return teamName.mouseReleased(event);
+        }
         return false;
     }
 
-    @Override
-    public boolean charTyped(CharacterEvent event) {
-        if (teamName != null && teamName.canConsumeInput()) {
-            teamName.charTyped(event);
-            return true;
+    private void activateRow(boolean teams, int slot) {
+        ItemStack stack = menu.getSlot(slot).getItem();
+        if (!teams) {
+            String player = loreValue(stack, "player=");
+            if (canInvite() && !player.isBlank()) {
+                sendCommand("910 team invite " + player);
+            }
+            return;
         }
-        return super.charTyped(event);
-    }
-
-    @Override
-    public boolean preeditUpdated(PreeditEvent event) {
-        if (teamName != null && teamName.canConsumeInput()) {
-            teamName.preeditUpdated(event);
-            return true;
+        String id = loreValue(stack, "team_id=");
+        if (!id.isBlank() && !id.equals("default") && loreValue(menu.getSlot(0).getItem(), "team_id=").equals("default")) {
+            pendingTeamId = id;
+            pendingTeamName = stack.getHoverName().getString().replaceFirst("^▶\\s*", "");
+            confirmationOpenedAt = System.currentTimeMillis();
         }
-        return super.preeditUpdated(event);
     }
 
-    private static void drawButton(
-            GuiGraphicsExtractor graphics,
-            Font font,
-            int x,
-            int y,
-            int width,
-            int height,
-            String label,
-            int mouseX,
-            int mouseY
-    ) {
-        boolean hover = inside(mouseX, mouseY, x, y, width, height);
-        graphics.fill(x, y, x + width, y + height,
-                hover ? 0xFF2A8C80 : 0xFF176B63);
-        String value = trim(font, label, width - 10);
-        text(graphics, font, value,
-                x + Math.max(4, (width - font.width(value)) / 2),
-                y + 6, 0xFFFFFFFF);
+    private void moveList(boolean teams, int delta) {
+        int count = rowSlots(teams).length;
+        if (teams) {
+            teamsOffset = clampOffset(teamsOffset + delta, count);
+        } else {
+            playersOffset = clampOffset(playersOffset + delta, count);
+        }
     }
 
-    private static List<Component> lore(ItemStack stack) {
-        ItemLore lore = stack.get(DataComponents.LORE);
-        return lore == null ? List.of() : lore.lines();
+    private int[] rowSlots(boolean teams) {
+        return IntStream.rangeClosed(teams ? 28 : 1, teams ? 44 : 27)
+                .filter(slot -> !menu.getSlot(slot).getItem().isEmpty()).toArray();
+    }
+
+    private static int clampOffset(int offset, int entries) {
+        return Math.clamp(offset, 0, Math.max(0, entries - VISIBLE_ROWS));
+    }
+
+    private static int actionX(int index) {
+        return 12 + index * 140;
+    }
+
+    private boolean confirmationOpen() {
+        return !pendingTeamId.isEmpty();
+    }
+
+    private void joinTeam() {
+        sendCommand("910 team join-public " + pendingTeamId);
+        pendingTeamId = "";
+        onClose();
+    }
+
+    private void renameTeam() {
+        String name = teamName.getValue().trim();
+        if (canRename() && !name.isEmpty()) {
+            sendCommand("910 team rename " + name);
+            sendCommand("910 townmarket team-manage");
+        }
+    }
+
+    private void sendCommand(String command) {
+        if (minecraft.getConnection() != null) {
+            minecraft.getConnection().sendCommand(command);
+        }
+    }
+
+    private boolean canRename() {
+        return loreValue(menu.getSlot(0).getItem(), "你的身份：").equals("创始人");
+    }
+
+    private boolean canInvite() {
+        return loreValue(menu.getSlot(0).getItem(), "可招募=").equals("true");
+    }
+
+    private static void drawButton(GuiGraphicsExtractor graphics, Font font, int x, int y,
+                                   int width, int height, String label, boolean hover, boolean primary, boolean enabled) {
+        int background = enabled ? (primary ? (hover ? 0xFFEDCC87 : GOLD) : (hover ? 0xFF466254 : 0xFF31463A)) : 0xFF28352E;
+        int foreground = enabled ? (primary ? 0xFF1E2920 : TEXT) : 0xFF9CA498;
+        graphics.fill(x, y, x + width, y + height, background);
+        text(graphics, font, label, x + (width - font.width(label)) / 2, y + (height - font.lineHeight) / 2, foreground);
     }
 
     private static String loreValue(ItemStack stack, String prefix) {
-        return lore(stack).stream()
-                .map(Component::getString)
-                .filter(line -> line.startsWith(prefix))
-                .map(line -> line.substring(prefix.length()))
-                .findFirst()
-                .orElse("");
+        ItemLore lore = stack.get(DataComponents.LORE);
+        List<Component> lines = lore == null ? List.of() : lore.lines();
+        for (Component line : lines) {
+            String value = line.getString();
+            if (value.startsWith(prefix)) {
+                return value.substring(prefix.length());
+            }
+        }
+        return "";
     }
 
-    private static String trim(Font font, String text, int width) {
-        return font.plainSubstrByWidth(text, Math.max(8, width));
+    private static String fit(Font font, String value, int width) {
+        return font.width(value) <= width ? value : font.plainSubstrByWidth(value, width - font.width("…")) + "…";
     }
 
-    private static void text(
-            GuiGraphicsExtractor graphics,
-            Font font,
-            String value,
-            int x,
-            int y,
-            int color
-    ) {
+    private static void text(GuiGraphicsExtractor graphics, Font font, String value, int x, int y, int color) {
         graphics.text(font, value, x, y, color, false);
     }
 
     private UiViewport viewport() {
         return UiViewport.fit(width, height, BASE_WIDTH, BASE_HEIGHT);
-    }
-
-    private double inverseX(double screenX) {
-        return viewport().toVirtualX(screenX);
-    }
-
-    private double inverseY(double screenY) {
-        return viewport().toVirtualY(screenY);
     }
 
     private static boolean inside(double x, double y, int rx, int ry, int rw, int rh) {

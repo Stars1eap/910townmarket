@@ -3,7 +3,8 @@ package com.starsleap.townmarket.client;
 import net.minecraft.client.input.MouseButtonEvent;
 
 final class UiViewport {
-    private static final float MARGIN = 12.0F;
+    private static final float MIN_MARGIN = 4.0F;
+    private static final float MAX_MARGIN = 28.0F;
     private static final float MAX_SCALE = 1.35F;
 
     private final int virtualWidth;
@@ -20,11 +21,14 @@ final class UiViewport {
     ) {
         this.virtualWidth = virtualWidth;
         this.virtualHeight = virtualHeight;
-        float widthScale = Math.max(0.1F, (screenWidth - MARGIN) / virtualWidth);
-        float heightScale = Math.max(0.1F, (screenHeight - MARGIN) / virtualHeight);
+        int width = Math.max(1, screenWidth);
+        int height = Math.max(1, screenHeight);
+        float margin = Math.clamp(Math.min(width, height) * 0.025F, MIN_MARGIN, MAX_MARGIN);
+        float widthScale = Math.max(1.0F, width - margin * 2) / virtualWidth;
+        float heightScale = Math.max(1.0F, height - margin * 2) / virtualHeight;
         this.scale = Math.min(MAX_SCALE, Math.min(widthScale, heightScale));
-        this.originX = (screenWidth - virtualWidth * scale) / 2.0F;
-        this.originY = (screenHeight - virtualHeight * scale) / 2.0F;
+        this.originX = (width - virtualWidth * scale) / 2.0F;
+        this.originY = (height - virtualHeight * scale) / 2.0F;
     }
 
     static UiViewport fit(

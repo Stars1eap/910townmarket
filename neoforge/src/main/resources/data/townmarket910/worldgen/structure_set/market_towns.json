@@ -1,6 +1,6 @@
 {
   "placement": {
-    "type": "minecraft:dimension_origin"
+    "type": "townmarket910:market_town"
   },
   "structures": [
     {

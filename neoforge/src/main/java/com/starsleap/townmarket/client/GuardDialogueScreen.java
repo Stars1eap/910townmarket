@@ -1,5 +1,6 @@
 package com.starsleap.townmarket.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.starsleap.townmarket.TownMarketMenu;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -8,6 +9,8 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemLore;
@@ -18,22 +21,38 @@ import java.util.List;
 public final class GuardDialogueScreen extends AbstractContainerScreen<TownMarketMenu> {
     private static final int WIDTH = 520;
     private static final int HEIGHT = 316;
+    private static final int CONTENT_X = 108;
+    private static final int CONTENT_RIGHT = WIDTH - 14;
+    private static final int DIALOGUE_TOP = 58;
+    private static final int DIALOGUE_BOTTOM = 165;
+    private static final int OPTION_TOP = 177;
+    private static final int OPTION_BOTTOM = 298;
+    private static final int BODY_LINE_HEIGHT = 13;
+    private static final int OPTION_LINE_HEIGHT = 11;
+    private static final int OPTION_HEIGHT = OPTION_BOTTOM - OPTION_TOP;
     private final boolean vendorDialogue;
     private final boolean residentDialogue;
-    private long openedAt;
+    private final Identifier portrait;
+    private final long openedAt = System.currentTimeMillis();
+    private long replyAt = openedAt;
+    private ItemStack lastDialogue = ItemStack.EMPTY;
+    private int bodyScroll;
+    private int optionScroll;
+    private int keyboardSlot = -1;
 
     public GuardDialogueScreen(TownMarketMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, WIDTH, HEIGHT);
-        this.vendorDialogue = title.getString().contains("vendor");
-        this.residentDialogue = title.getString().contains("resident");
-    }
-
-    @Override
-    protected void init() {
-        super.init();
-        leftPos = 0;
-        topPos = 0;
-        openedAt = System.currentTimeMillis();
+        String menuTitle = title.getString();
+        vendorDialogue = menuTitle.contains("vendor");
+        residentDialogue = menuTitle.contains("resident");
+        int separator = menuTitle.indexOf('|');
+        String role = separator < 0 ? "" : menuTitle.substring(separator + 1);
+        String name = vendorDialogue ? "vendor" : !residentDialogue ? "guard" : switch (role) {
+            case "innkeeper", "blacksmith", "gatekeeper", "baker", "gardener", "quartermaster", "priest", "clerk" -> role;
+            case "captain" -> "guard";
+            default -> "resident";
+        };
+        portrait = Identifier.fromNamespaceAndPath("townmarket910", "textures/gui/portraits/" + name + ".png");
     }
 
     @Override
@@ -41,151 +60,179 @@ public final class GuardDialogueScreen extends AbstractContainerScreen<TownMarke
     }
 
     @Override
-    public void extractContents(
-            GuiGraphicsExtractor graphics,
-            int mouseX,
-            int mouseY,
-            float partialTick
-    ) {
+    public void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         UiViewport viewport = viewport();
+        double x = viewport.toVirtualX(mouseX);
+        double y = viewport.toVirtualY(mouseY);
+        Font font = minecraft.font;
+        ItemStack dialogue = dialogue();
+        List<Option> options = options(font);
+        float reveal = UiMotion.fadeIn(openedAt, 190L);
+
         graphics.pose().pushMatrix();
         graphics.pose().translate(viewport.originX(), viewport.originY());
         graphics.pose().scale(viewport.scale(), viewport.scale());
-        float reveal = UiMotion.fadeIn(openedAt, 260L);
-        graphics.pose().translate(0.0F, (1.0F - reveal) * 10.0F);
-        int accent = UiMotion.blend(
-                0xFF8B6A32,
-                0xFFD5B25D,
-                UiMotion.pulse(2200L)
-        );
+        graphics.fill(2, 3, WIDTH + 2, HEIGHT + 3, UiMotion.alpha(0xFF071411, 0.56F * reveal));
+        graphics.fill(0, 0, WIDTH, HEIGHT, UiMotion.blend(0xFF14241F, 0xFF192C26, reveal));
+        graphics.fillGradient(0, 0, WIDTH, 44, 0xFF1C4038, 0xFF142F29);
+        UiMotion.headerGlint(graphics, 0, 43, WIDTH, openedAt);
+        graphics.fill(0, 44, WIDTH, 45, 0xFFC29D5E);
+        String context = vendorDialogue ? "阿玖 · 菜市街" : residentDialogue ? "910 镇民对话" : "910 守备队";
+        graphics.text(font, context, 15, 17, 0xFFF4EAD6, false);
+        boolean close = inside(x, y, 445, 11, 61, 22);
+        graphics.fill(445, 11, 506, 33, close ? 0xFF46695A : 0xFF2D4F43);
+        graphics.text(font, "关闭", 476 - font.width("关闭") / 2, 18, 0xFFF6F0E2, false);
 
-        graphics.fill(0, 0, WIDTH, HEIGHT, UiMotion.alpha(0xFF101514, reveal));
-        graphics.fill(0, 0, WIDTH, 34,
-                UiMotion.alpha(vendorDialogue ? 0xFF07190F : 0xFF071E1C, reveal));
-        graphics.fill(0, 34, WIDTH, 36, accent);
-        graphics.fill(12, 44, WIDTH - 12, HEIGHT - 22,
-                UiMotion.alpha(0xFF17201E, reveal));
-        graphics.fill(12, HEIGHT - 22, WIDTH - 12, HEIGHT - 16, 0x33C79A46);
-
-        Font font = minecraft.font;
-        text(graphics, font,
-                residentDialogue ? "910 城镇居民"
-                        : vendorDialogue ? "阿玖 · 910 菜市街"
-                        : "910 守备队 · 检查站",
-                12, 9, 0xFFFFEDC2);
-        text(graphics, font,
-                residentDialogue ? "菜市街的日常 · 普通人的生活"
-                        : vendorDialogue ? "黑市掮客 · 货物与消息的中间人"
-                        : "私人武装 · 黑市领地警戒",
-                13, 21, 0xFF9CAFAA);
-        text(graphics, font, "关闭", WIDTH - 50, 10, 0xFFF6E7C2);
-
-        if (residentDialogue) {
-            drawResidentPortrait(graphics, 24, 58);
-        } else if (vendorDialogue) {
-            drawVendorPortrait(graphics, 24, 58);
-        } else {
-            drawGuardPortrait(graphics, 24, 58);
-        }
-        ItemStack dialogue = menu.getSlot(4).getItem();
-        text(graphics, font, dialogue.getHoverName().getString(), 112, 56, 0xFFE0B45C);
-        int loreY = 76;
-        int renderedLines = 0;
-        for (Component line : lore(dialogue)) {
-            for (String wrapped : wrap(font, line.getString(), WIDTH - 140, 2)) {
-                if (renderedLines >= 6) {
-                    break;
-                }
-                text(graphics, font, wrapped, 112, loreY, 0xFFF1E8D4);
-                loreY += 13;
-                renderedLines++;
-            }
-        }
-
-        int buttonY = 172;
-        for (int slot : new int[]{10, 11, 12, 13, 14}) {
-            ItemStack option = menu.getSlot(slot).getItem();
-            if (option.isEmpty()) {
-                continue;
-            }
-            boolean hover = inside(mouseX, mouseY, 112, buttonY, 350, 20);
-            graphics.fill(112, buttonY, 462, buttonY + 20,
-                    hover ? 0xFF8B6A32 : 0xFF3B3321);
-            graphics.fill(112, buttonY, 115, buttonY + 20,
-                    hover ? 0xFFD5B25D : accent);
-            text(graphics, font, "›", 122, buttonY + 5,
-                    0xFFD5B25D);
-            text(graphics, font, option.getHoverName().getString(), 138, buttonY + 6,
-                    0xFFF6E7C2);
-            buttonY += 23;
-        }
+        graphics.fillGradient(14, DIALOGUE_TOP, 96, 204, 0xFF2F4D3F, 0xFF22372E);
+        graphics.blit(portrait, 19, DIALOGUE_TOP + 8, 91, DIALOGUE_TOP + 134, 0, 1, 0, 1);
+        drawDialogue(graphics, font, dialogue);
+        drawOptions(graphics, font, options, x, y);
         graphics.pose().popMatrix();
     }
 
-    private void drawResidentPortrait(GuiGraphicsExtractor graphics, int x, int y) {
-        graphics.fill(x, y, x + 70, y + 126, 0xFF080D0C);
-        graphics.fill(x + 16, y + 10, x + 54, y + 27, 0xFF7C6248);
-        graphics.fill(x + 12, y + 16, x + 58, y + 23, 0xFF3D3027);
-        graphics.fill(x + 19, y + 23, x + 51, y + 52, 0xFFB98D68);
-        graphics.fill(x + 22, y + 30, x + 29, y + 33, 0xFF342B25);
-        graphics.fill(x + 41, y + 30, x + 48, y + 33, 0xFF342B25);
-        graphics.fill(x + 17, y + 54, x + 53, y + 101, 0xFF366A62);
-        graphics.fill(x + 22, y + 58, x + 48, y + 62, 0xFFE0B45C);
-        graphics.fill(x + 11, y + 60, x + 18, y + 96, 0xFF28564F);
-        graphics.fill(x + 52, y + 60, x + 59, y + 96, 0xFF28564F);
-        graphics.fill(x + 21, y + 99, x + 49, y + 126, 0xFF17211F);
+    private void drawDialogue(GuiGraphicsExtractor graphics, Font font, ItemStack stack) {
+        graphics.fill(CONTENT_X, DIALOGUE_TOP, CONTENT_RIGHT, DIALOGUE_BOTTOM, 0xFFF9F1E2);
+        if (stack.isEmpty()) {
+            return;
+        }
+        List<DialogueLine> lines = dialogueLines(font, stack);
+        int capacity = bodyCapacity();
+        bodyScroll = Math.clamp(bodyScroll, 0, Math.max(0, lines.size() - capacity));
+        float reveal = UiMotion.fadeIn(replyAt, 175L);
+        for (int index = 0; index < Math.min(capacity, lines.size() - bodyScroll); index++) {
+            DialogueLine line = lines.get(bodyScroll + index);
+            int ink = line.heading() ? 0xFF205347 : 0xFF484238;
+            graphics.text(font, line.text(), CONTENT_X + 12, DIALOGUE_TOP + 10 + index * BODY_LINE_HEIGHT,
+                    UiMotion.blend(0xFF9B977D, ink, reveal), false);
+        }
+        drawScrollbar(graphics, CONTENT_RIGHT - 7, DIALOGUE_TOP + 7, DIALOGUE_BOTTOM - DIALOGUE_TOP - 14,
+                lines.size(), capacity, bodyScroll, 0xFFE1D3BC, 0xFF96764E);
     }
 
-    private void drawVendorPortrait(GuiGraphicsExtractor graphics, int x, int y) {
-        graphics.fill(x, y, x + 70, y + 132, 0xFF080D0C);
-        graphics.fill(x + 10, y + 5, x + 60, y + 15, 0xFF0B2C28);
-        graphics.fill(x + 7, y + 13, x + 63, y + 20, 0xFF071E1C);
-        graphics.fill(x + 18, y + 20, x + 52, y + 53, 0xFFB98D68);
-        graphics.fill(x + 12, y + 29, x + 58, y + 34, 0xFF061815);
-        graphics.fill(x + 20, y + 36, x + 30, y + 39, 0xFFE7C15D);
-        graphics.fill(x + 40, y + 36, x + 50, y + 39, 0xFFE7C15D);
-        graphics.fill(x + 14, y + 55, x + 56, y + 105, 0xFF111A18);
-        graphics.fill(x + 20, y + 58, x + 50, y + 62, 0xFFC79A46);
-        graphics.fill(x + 5, y + 57, x + 14, y + 113, 0xFF1D2925);
-        graphics.fill(x + 56, y + 57, x + 65, y + 113, 0xFF1D2925);
-        graphics.fill(x + 22, y + 100, x + 48, y + 132, 0xFF0B1110);
-        text(graphics, minecraft.font, "910", x + 22, y + 115, 0xFFF2D991);
+    private void drawOptions(GuiGraphicsExtractor graphics, Font font, List<Option> options, double x, double y) {
+        graphics.enableScissor(CONTENT_X, OPTION_TOP, CONTENT_RIGHT, OPTION_BOTTOM);
+        int top = OPTION_TOP - optionScroll;
+        for (Option option : options) {
+            int bottom = top + option.height() - 3;
+            if (bottom > OPTION_TOP && top < OPTION_BOTTOM) {
+                boolean hover = inside(x, y, CONTENT_X, OPTION_TOP, CONTENT_RIGHT - CONTENT_X - 11, OPTION_HEIGHT)
+                        && inside(x, y, CONTENT_X, top, CONTENT_RIGHT - CONTENT_X - 11, option.height() - 3);
+                boolean focused = option.slot() == keyboardSlot;
+                graphics.fill(CONTENT_X, top, CONTENT_RIGHT - 11, bottom,
+                        hover || focused ? 0xFF3A594A : 0xFF284238);
+                if (hover || focused) {
+                    graphics.fill(CONTENT_X, top, CONTENT_X + 2, bottom, 0xFFDFB67A);
+                }
+                graphics.item(option.stack(), CONTENT_X + 8, top + 5);
+                int lineY = top + 5;
+                for (FormattedCharSequence line : option.title()) {
+                    graphics.text(font, line, CONTENT_X + 31, lineY, 0xFFF5ECD9, false);
+                    lineY += OPTION_LINE_HEIGHT;
+                }
+                for (FormattedCharSequence line : option.details()) {
+                    graphics.text(font, line, CONTENT_X + 31, lineY, 0xFFC6D7CA, false);
+                    lineY += OPTION_LINE_HEIGHT;
+                }
+            }
+            top += option.height();
+        }
+        graphics.disableScissor();
+        drawScrollbar(graphics, CONTENT_RIGHT - 7, OPTION_TOP, OPTION_HEIGHT,
+                optionHeight(options), OPTION_HEIGHT, optionScroll, 0xFF31483D, 0xFFC29D5E);
     }
 
-    private void drawGuardPortrait(GuiGraphicsExtractor graphics, int x, int y) {
-        graphics.fill(x, y, x + 70, y + 116, 0xFF080D0C);
-        graphics.fill(x + 14, y + 8, x + 56, y + 20, 0xFF263229);
-        graphics.fill(x + 9, y + 17, x + 61, y + 24, 0xFF111816);
-        graphics.fill(x + 18, y + 24, x + 52, y + 54, 0xFFAF8564);
-        graphics.fill(x + 13, y + 31, x + 57, y + 37, 0xFF0A0F0E);
-        graphics.fill(x + 18, y + 34, x + 52, y + 38, 0xFF324238);
-        graphics.fill(x + 20, y + 41, x + 30, y + 44, 0xFFD5B25D);
-        graphics.fill(x + 40, y + 41, x + 50, y + 44, 0xFFD5B25D);
-        graphics.fill(x + 18, y + 56, x + 52, y + 91, 0xFF202A24);
-        graphics.fill(x + 10, y + 61, x + 18, y + 98, 0xFF2A352D);
-        graphics.fill(x + 52, y + 61, x + 60, y + 98, 0xFF2A352D);
-        graphics.fill(x + 18, y + 63, x + 52, y + 67, 0xFFC79A46);
-        graphics.fill(x + 22, y + 91, x + 48, y + 116, 0xFF0B1110);
+    private List<DialogueLine> dialogueLines(Font font, ItemStack stack) {
+        List<DialogueLine> result = new ArrayList<>();
+        if (stack.isEmpty()) {
+            return result;
+        }
+        int textWidth = CONTENT_RIGHT - CONTENT_X - 26;
+        for (FormattedCharSequence line : font.split(Component.literal(stack.getHoverName().getString()), textWidth)) {
+            result.add(new DialogueLine(line, true));
+        }
+        for (Component paragraph : lore(stack)) {
+            for (FormattedCharSequence line : font.split(Component.literal(paragraph.getString()), textWidth)) {
+                result.add(new DialogueLine(line, false));
+            }
+        }
+        return result;
+    }
+
+    private List<Option> options(Font font) {
+        List<Option> result = new ArrayList<>();
+        int textWidth = CONTENT_RIGHT - CONTENT_X - 49;
+        for (int slot = 10; slot <= 14; slot++) {
+            ItemStack stack = menu.getSlot(slot).getItem();
+            if (stack.isEmpty()) {
+                continue;
+            }
+            List<FormattedCharSequence> title = font.split(Component.literal(stack.getHoverName().getString()), textWidth);
+            List<FormattedCharSequence> details = new ArrayList<>();
+            for (Component paragraph : lore(stack)) {
+                details.addAll(font.split(Component.literal(paragraph.getString()), textWidth));
+            }
+            int height = Math.max(29, 12 + (title.size() + details.size()) * OPTION_LINE_HEIGHT);
+            result.add(new Option(slot, stack, title, details, height));
+        }
+        optionScroll = Math.clamp(optionScroll, 0, Math.max(0, optionHeight(result) - OPTION_HEIGHT));
+        return result;
+    }
+
+    private ItemStack dialogue() {
+        ItemStack stack = menu.getSlot(4).getItem();
+        if (!ItemStack.matches(lastDialogue, stack)) {
+            lastDialogue = stack.copy();
+            replyAt = System.currentTimeMillis();
+            bodyScroll = 0;
+            optionScroll = 0;
+            keyboardSlot = -1;
+        }
+        return stack;
     }
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        int buttonY = 172;
-        for (int slot : new int[]{10, 11, 12, 13, 14}) {
-            if (!menu.getSlot(slot).getItem().isEmpty()
-                    && inside(event.x(), event.y(), 112, buttonY, 350, 20)) {
-                click(slot);
-                return true;
-            }
-            if (!menu.getSlot(slot).getItem().isEmpty()) {
-                buttonY += 23;
-            }
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) {
+            return false;
         }
-        if (inside(event.x(), event.y(), WIDTH - 58, 5, 50, 20)) {
+        UiViewport viewport = viewport();
+        double x = viewport.toVirtualX(event.x());
+        double y = viewport.toVirtualY(event.y());
+        if (inside(x, y, 445, 11, 61, 22)) {
             onClose();
             return true;
         }
-        return true;
+        if (inside(x, y, CONTENT_X, OPTION_TOP, CONTENT_RIGHT - CONTENT_X - 11, OPTION_HEIGHT)) {
+            int top = OPTION_TOP - optionScroll;
+            for (Option option : options(minecraft.font)) {
+                if (inside(x, y, CONTENT_X, top, CONTENT_RIGHT - CONTENT_X - 11, option.height() - 3)) {
+                    return choose(option.slot());
+                }
+                top += option.height();
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (scrollY == 0) {
+            return false;
+        }
+        UiViewport viewport = viewport();
+        double x = viewport.toVirtualX(mouseX);
+        double y = viewport.toVirtualY(mouseY);
+        int direction = scrollY > 0 ? -1 : 1;
+        if (inside(x, y, CONTENT_X, DIALOGUE_TOP, CONTENT_RIGHT - CONTENT_X, DIALOGUE_BOTTOM - DIALOGUE_TOP)) {
+            scrollBody(direction * 3);
+            return true;
+        }
+        if (inside(x, y, CONTENT_X, OPTION_TOP, CONTENT_RIGHT - CONTENT_X, OPTION_HEIGHT)) {
+            int total = optionHeight(options(minecraft.font));
+            optionScroll = Math.clamp(optionScroll + direction * 28, 0, Math.max(0, total - OPTION_HEIGHT));
+            return true;
+        }
+        return false;
     }
 
     @Override
@@ -194,31 +241,72 @@ public final class GuardDialogueScreen extends AbstractContainerScreen<TownMarke
             onClose();
             return true;
         }
+        if (event.isConfirmation() && keyboardSlot >= 0) {
+            return choose(keyboardSlot);
+        }
+        if (event.isUp() || event.isDown()) {
+            return focusOption(event.isUp() ? -1 : 1);
+        }
+        if (event.key() == InputConstants.KEY_PAGEUP || event.key() == InputConstants.KEY_PAGEDOWN) {
+            scrollBody(event.key() == InputConstants.KEY_PAGEUP ? -bodyCapacity() : bodyCapacity());
+            return true;
+        }
         return super.keyPressed(event);
     }
 
-    @Override
-    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
-        return false;
+    private void scrollBody(int amount) {
+        int total = dialogueLines(minecraft.font, dialogue()).size();
+        bodyScroll = Math.clamp(bodyScroll + amount, 0, Math.max(0, total - bodyCapacity()));
     }
 
-    @Override
-    public boolean mouseReleased(MouseButtonEvent event) {
-        return false;
-    }
-
-    private void click(int slot) {
-        if (minecraft.gameMode != null) {
-            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, slot);
+    private boolean focusOption(int direction) {
+        List<Option> options = options(minecraft.font);
+        if (options.isEmpty()) {
+            return false;
         }
+        int current = options.stream().map(Option::slot).toList().indexOf(keyboardSlot);
+        int index = current < 0 ? (direction < 0 ? options.size() - 1 : 0)
+                : Math.clamp(current + direction, 0, options.size() - 1);
+        int top = 0;
+        for (int row = 0; row < index; row++) {
+            top += options.get(row).height();
+        }
+        Option focused = options.get(index);
+        keyboardSlot = focused.slot();
+        if (top < optionScroll || focused.height() >= OPTION_HEIGHT) {
+            optionScroll = top;
+        } else if (top + focused.height() > optionScroll + OPTION_HEIGHT) {
+            optionScroll = top + focused.height() - OPTION_HEIGHT;
+        }
+        optionScroll = Math.clamp(optionScroll, 0, Math.max(0, optionHeight(options) - OPTION_HEIGHT));
+        return true;
     }
 
-    private UiViewport viewport() {
-        return UiViewport.fit(width, height, WIDTH, HEIGHT);
+    private boolean choose(int slot) {
+        if (minecraft.gameMode == null || menu.getSlot(slot).getItem().isEmpty()) {
+            return false;
+        }
+        minecraft.gameMode.handleInventoryButtonClick(menu.containerId, slot);
+        return true;
     }
 
-    private boolean inside(double x, double y, int rx, int ry, int rw, int rh) {
-        return viewport().inside(x, y, rx, ry, rw, rh);
+    private static int bodyCapacity() {
+        return (DIALOGUE_BOTTOM - DIALOGUE_TOP - 16) / BODY_LINE_HEIGHT;
+    }
+
+    private static int optionHeight(List<Option> options) {
+        return options.stream().mapToInt(Option::height).sum();
+    }
+
+    private static void drawScrollbar(GuiGraphicsExtractor graphics, int x, int y, int height,
+                                      int total, int visible, int offset, int track, int color) {
+        if (total <= visible) {
+            return;
+        }
+        int thumb = Math.max(13, height * visible / total);
+        int thumbY = y + (height - thumb) * offset / (total - visible);
+        graphics.fill(x, y, x + 4, y + height, track);
+        graphics.fill(x, thumbY, x + 4, thumbY + thumb, color);
     }
 
     private static List<Component> lore(ItemStack stack) {
@@ -226,33 +314,19 @@ public final class GuardDialogueScreen extends AbstractContainerScreen<TownMarke
         return lore == null ? List.of() : lore.lines();
     }
 
-    private static List<String> wrap(Font font, String text, int width, int maxLines) {
-        List<String> lines = new ArrayList<>();
-        StringBuilder current = new StringBuilder();
-        for (int i = 0; i < text.length(); i++) {
-            current.append(text.charAt(i));
-            if (font.width(current.toString()) >= width) {
-                lines.add(current.toString());
-                current.setLength(0);
-                if (lines.size() >= maxLines) {
-                    return lines;
-                }
-            }
-        }
-        if (!current.isEmpty() && lines.size() < maxLines) {
-            lines.add(current.toString());
-        }
-        return lines;
+    private static boolean inside(double x, double y, int rx, int ry, int rw, int rh) {
+        return x >= rx && x < rx + rw && y >= ry && y < ry + rh;
     }
 
-    private static void text(
-            GuiGraphicsExtractor graphics,
-            Font font,
-            String value,
-            int x,
-            int y,
-            int color
-    ) {
-        graphics.text(font, value, x, y, color, false);
+    private UiViewport viewport() {
+        return UiViewport.fit(width, height, WIDTH, HEIGHT);
     }
+
+    private record DialogueLine(FormattedCharSequence text, boolean heading) {
+    }
+
+    private record Option(int slot, ItemStack stack, List<FormattedCharSequence> title,
+                          List<FormattedCharSequence> details, int height) {
+    }
+
 }

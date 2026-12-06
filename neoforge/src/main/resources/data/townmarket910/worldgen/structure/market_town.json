@@ -2,6 +2,6 @@
   "type": "townmarket910:market_town",
   "biomes": "#townmarket910:market_outpost_biomes",
   "spawn_overrides": {},
-  "step": "surface_structures",
+  "step": "top_layer_modification",
   "terrain_adaptation": "none"
 }

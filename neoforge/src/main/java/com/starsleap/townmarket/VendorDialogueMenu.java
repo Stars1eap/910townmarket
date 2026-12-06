@@ -19,6 +19,7 @@ import java.util.List;
 public final class VendorDialogueMenu extends TownMarketMenu {
     private final ServerPlayer player;
     private final SimpleContainer container;
+    private boolean storyReply;
 
     private VendorDialogueMenu(
             int id,
@@ -46,6 +47,7 @@ public final class VendorDialogueMenu extends TownMarketMenu {
     }
 
     private void rebuild() {
+        storyReply = false;
         for (int slot = 0; slot < 54; slot++) {
             container.setItem(slot, ItemStack.EMPTY);
         }
@@ -73,6 +75,15 @@ public final class VendorDialogueMenu extends TownMarketMenu {
         option(11, Items.EMERALD, "我想进货", "查看今日随机货架。");
         option(12, Items.CHEST, "处理普通杂物", "低价回收木材、矿锭和农产品。");
         option(13, Items.COMPASS, "我只是路过", "结束交谈，不进行交易。");
+        if (MarketOutpostWorldgen.isCompact(player.level())) {
+            String story = TownStory.option(player, TownStory.VENDOR);
+            String hint = TownStory.hint(player);
+            if (story != null) {
+                option(14, Items.LANTERN, story, TownStory.TITLE);
+            } else if (hint != null) {
+                option(14, Items.BOOK, "问问北门旧灯的事", hint);
+            }
+        }
         container.setItem(53, named(Items.BARRIER, "结束对话", "离开柜台。"));
         container.setChanged();
         broadcastChanges();
@@ -80,7 +91,17 @@ public final class VendorDialogueMenu extends TownMarketMenu {
 
     @Override
     public void clicked(int slotId, int button, ContainerInput input, Player clickedPlayer) {
-        if (!(clickedPlayer instanceof ServerPlayer serverPlayer) || serverPlayer != player) {
+        if (!stillValid(clickedPlayer)) {
+            return;
+        }
+        if (slotId == 53 || slotId == 13) {
+            player.closeContainer();
+            return;
+        }
+        if (storyReply) {
+            if (slotId == 10) {
+                rebuild();
+            }
             return;
         }
         if (slotId == 10) {
@@ -95,8 +116,22 @@ public final class VendorDialogueMenu extends TownMarketMenu {
             VendorService.openMarketMode(player, VendorMenu.Mode.SALVAGE);
             return;
         }
-        if (slotId == 13 || slotId == 53) {
-            player.closeContainer();
+        if (slotId == 14 && MarketOutpostWorldgen.isCompact(player.level()) && VendorService.canTalk(player)) {
+            List<String> lines = TownStory.advance(player, TownStory.VENDOR);
+            String hint = TownStory.hint(player);
+            if (lines.isEmpty() && hint == null) {
+                return;
+            }
+            for (int slot = 0; slot < 54; slot++) {
+                container.setItem(slot, ItemStack.EMPTY);
+            }
+            container.setItem(4, named(Items.LANTERN, "阿玖 · " + TownStory.TITLE,
+                    lines.isEmpty() ? new String[]{hint} : lines.toArray(String[]::new)));
+            option(10, Items.ARROW, "继续和阿玖交谈", "返回柜台。");
+            container.setItem(53, named(Items.BARRIER, "结束对话", "离开柜台。"));
+            storyReply = true;
+            container.setChanged();
+            broadcastChanges();
         }
     }
 
@@ -133,6 +168,6 @@ public final class VendorDialogueMenu extends TownMarketMenu {
 
     @Override
     public boolean stillValid(Player player) {
-        return player == this.player && !player.isRemoved();
+        return player == this.player && !player.isRemoved() && VendorService.canTalk(this.player);
     }
 }

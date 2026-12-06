@@ -8,6 +8,7 @@ import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -43,6 +44,7 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
     private final boolean special;
     private final String role;
     private final String dialogueKey;
+    private final Entity resident;
     private boolean replied;
 
     private ResidentDialogueMenu(
@@ -53,7 +55,7 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
             String residentName,
             boolean special,
             String role,
-            String npcId
+            Entity resident
     ) {
         super(id, inventory, container);
         this.player = player;
@@ -63,7 +65,8 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
                 : residentName;
         this.special = special;
         this.role = role == null || role.isBlank() ? "resident" : role;
-        this.dialogueKey = player.getUUID() + "|" + npcId;
+        this.resident = resident;
+        this.dialogueKey = player.getUUID() + "|" + resident.getStringUUID();
         rebuildRoot();
     }
 
@@ -72,8 +75,11 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
             String residentName,
             boolean special,
             String role,
-            String npcId
+            Entity resident
     ) {
+        if (!canTalkTo(player, resident)) {
+            return;
+        }
         SimpleContainer container = new SimpleContainer(54);
         player.openMenu(new SimpleMenuProvider(
                 (id, inventory, ignored) -> new ResidentDialogueMenu(
@@ -84,9 +90,9 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
                         residentName,
                         special,
                         role,
-                        npcId
+                        resident
                 ),
-                Component.literal("townmarket910:dialogue_resident")
+                Component.literal("townmarket910:dialogue_resident|" + (special ? role : "resident"))
         ));
     }
 
@@ -110,8 +116,18 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
                         : "“客人？还是来赶集的？这条街现在可比从前像样多了。”"
         ));
         option(10, Items.BREAD, "市场现在怎么样？", "听听居民对菜市街的看法。");
-        option(11, Items.IRON_SWORD, "这里安全吗？", "问问守卫和城镇治安。");
-        option(12, Items.CAKE, "你对以后有什么期待？", "聊聊居民对未来生活的向往。");
+        String errand = errandOption();
+        if (errand != null) {
+            option(11, Items.WRITABLE_BOOK, errand, "查看委托要求和报酬。");
+        } else {
+            option(11, Items.IRON_SWORD, "这里安全吗？", "问问守卫和城镇治安。");
+        }
+        String story = storyOption();
+        if (story != null) {
+            option(12, Items.LANTERN, story, TownStory.TITLE);
+        } else {
+            option(12, Items.CAKE, "你对以后有什么期待？", "聊聊居民对未来生活的向往。");
+        }
         option(13, Items.COMPASS, "告辞", "结束交谈。");
         if (special) {
             option(14, roleIcon(), TownNpcServices.optionLabel(role),
@@ -130,32 +146,67 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
                 "居民想了想，语气平和。",
                 response
         ));
-        option(10, Items.BOOK, "再听听别的", "继续听这位居民讲述城镇生活。");
+        option(10, Items.BOOK, "继续交谈", "返回话题列表。");
         option(13, Items.COMPASS, "结束对话", "向居民道别。");
+        flush();
+    }
+
+    private String storyOption() {
+        return special && MarketOutpostWorldgen.isCompact(player.level()) ? TownStory.option(player, role) : null;
+    }
+
+    private String errandOption() {
+        return special ? TownErrands.option(player, role) : null;
+    }
+
+    private void tellStory() {
+        List<String> lines = TownStory.advance(player, role);
+        showReply(Items.LANTERN, TownStory.TITLE, lines);
+    }
+
+    private void showReply(net.minecraft.world.item.Item icon, String title, List<String> lines) {
+        if (lines.isEmpty()) {
+            rebuildRoot();
+            return;
+        }
+        replied = true;
+        clear();
+        container.setItem(4, named(icon, residentName + " · " + title,
+                lines.toArray(String[]::new)));
+        option(10, Items.BOOK, "继续交谈", "返回话题列表。");
+        option(13, Items.COMPASS, "告辞", "离开对话。");
         flush();
     }
 
     @Override
     public void clicked(int slotId, int button, ContainerInput input, Player clickedPlayer) {
-        if (!(clickedPlayer instanceof ServerPlayer serverPlayer) || serverPlayer != player) {
+        if (!stillValid(clickedPlayer)) {
             return;
         }
         if (slotId == 10) {
             if (replied) {
-                respond(pickAnyLine());
+                rebuildRoot();
             } else {
                 setNode("resident:market");
                 respond(MARKET_LINES);
             }
         } else if (slotId == 11 && !replied) {
-            setNode("resident:safety");
-            respond(SAFETY_LINES);
+            if (errandOption() != null) {
+                showReply(Items.WRITABLE_BOOK, TownErrands.title(role), TownErrands.act(player, role));
+            } else {
+                setNode("resident:safety");
+                respond(SAFETY_LINES);
+            }
         } else if (slotId == 12 && !replied) {
-            setNode("resident:life");
-            respond(LIFE_LINES);
+            if (storyOption() != null) {
+                tellStory();
+            } else {
+                setNode("resident:life");
+                respond(LIFE_LINES);
+            }
         } else if (slotId == 14 && special && !replied) {
             performService();
-        } else if (slotId == 13) {
+        } else if (slotId == 13 || slotId == 53) {
             player.closeContainer();
         }
     }
@@ -187,16 +238,9 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
             case "baker" -> Items.BREAD;
             case "gardener" -> Items.POPPY;
             case "airship" -> Items.FIREWORK_ROCKET;
+            case "gatekeeper" -> Items.LANTERN;
             case "clerk" -> Items.WRITABLE_BOOK;
             default -> Items.EMERALD;
-        };
-    }
-
-    private List<String> pickAnyLine() {
-        return switch (player.level().getRandom().nextInt(3)) {
-            case 0 -> MARKET_LINES;
-            case 1 -> SAFETY_LINES;
-            default -> LIFE_LINES;
         };
     }
 
@@ -262,6 +306,11 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
 
     @Override
     public boolean stillValid(Player player) {
-        return player == this.player && !player.isRemoved();
+        return player == this.player && canTalkTo(this.player, resident);
+    }
+
+    private static boolean canTalkTo(ServerPlayer player, Entity resident) {
+        return !player.isRemoved() && resident.isAlive() && player.level() == resident.level()
+                && player.distanceToSqr(resident) <= 64;
     }
 }

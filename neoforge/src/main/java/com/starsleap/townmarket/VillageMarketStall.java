@@ -81,6 +81,10 @@ public final class VillageMarketStall {
         remember(level, floor);
     }
 
+    static boolean isRecorded(ServerLevel level, BlockPos floor) {
+        return TownMarketMod.teamStore().marketStalls.contains(locationKey(level, floor));
+    }
+
     static MarketVendor spawnConfiguredVendor(
             ServerLevel level,
             BlockPos pos,
@@ -265,12 +269,15 @@ public final class VillageMarketStall {
     }
 
     private static void remember(ServerLevel level, BlockPos floor) {
-        String value = level.dimension().identifier()
+        if (TownMarketMod.teamStore().marketStalls.add(locationKey(level, floor))) {
+            TownMarketMod.saveTeamData();
+        }
+    }
+
+    private static String locationKey(ServerLevel level, BlockPos floor) {
+        return level.dimension().identifier()
                 + "|" + floor.getX()
                 + "|" + floor.getY()
                 + "|" + floor.getZ();
-        if (TownMarketMod.teamStore().marketStalls.add(value)) {
-            TownMarketMod.saveTeamData();
-        }
     }
 }

@@ -1,11 +1,11 @@
 package com.starsleap.townmarket;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.ChunkPos;
 
 import java.util.Map;
 import java.util.List;
@@ -19,14 +19,12 @@ final class TownNpcLoader {
             ACTIVATION_DISTANCE * ACTIVATION_DISTANCE;
     private static final Map<String, TownCenter> CENTERS = new ConcurrentHashMap<>();
     private static int tickCounter;
-    private static MinecraftServer currentServer;
 
     private TownNpcLoader() {
     }
 
     static void reset() {
         CENTERS.clear();
-        currentServer = null;
         tickCounter = 0;
     }
 
@@ -35,7 +33,7 @@ final class TownNpcLoader {
         String key = level.dimension().identifier() + "|" + immutable.asLong();
         CENTERS.computeIfAbsent(
                 key,
-                ignored -> new TownCenter(level.dimension(), immutable)
+                ignored -> new TownCenter(level, immutable, MarketOutpostWorldgen.compactTerrain(level))
         );
     }
 
@@ -78,7 +76,7 @@ final class TownNpcLoader {
         int guardCursor = 0;
         int residentCursor = 0;
         int spawned = 0;
-        for (int index = 0; index < targetCount; index++) {
+        for (int index = 0; spawned < targetCount; index++) {
             TownMarketTownBuilder.PopulationTask task;
             if (index % 3 == 0 && guardCursor < guards.size()) {
                 task = guards.get(guardCursor++);
@@ -95,24 +93,15 @@ final class TownNpcLoader {
             if (TownMarketTownBuilder.populationTaskExists(level, task)) {
                 continue;
             }
-            BlockPos spawnPos = TownMarketTownBuilder.findSpawnNear(
-                    level,
-                    task.pos(),
-                    task.kind() == TownMarketTownBuilder.PopulationKind.GUARD ? 2 : 6
-            );
+            BlockPos spawnPos = center.expanded ? TownMarketTownBuilder.findTownNpcSpawn(level, task)
+                    : TownMarketTownBuilder.findSpawnNear(level, task.pos(),
+                            task.kind() == TownMarketTownBuilder.PopulationKind.GUARD ? 2 : 6);
             if (spawnPos == null) {
                 continue;
             }
             if (TownMarketTownBuilder.spawnPopulationTask(
                     level,
-                    new TownMarketTownBuilder.PopulationTask(
-                            task.kind(),
-                            spawnPos,
-                            task.name(),
-                            task.variant(),
-                            task.role(),
-                            task.tag()
-                    )
+                    task.at(spawnPos)
             )) {
                 spawned++;
             }
@@ -127,11 +116,6 @@ final class TownNpcLoader {
     }
 
     static void tick(MinecraftServer server) {
-        if (currentServer != server) {
-            currentServer = server;
-            CENTERS.clear();
-            loadSavedCenters(server);
-        }
         tickCounter++;
         if (tickCounter % 5 != 0) {
             return;
@@ -147,12 +131,8 @@ final class TownNpcLoader {
         int budget = 5;
         for (TownCenter center : CENTERS.values()) {
             ServerLevel level = server.getLevel(center.dimension());
-            if (level == null || level.players().stream().noneMatch(player ->
-                    player.distanceToSqr(
-                            center.origin().getX() + 0.5,
-                            center.origin().getY(),
-                            center.origin().getZ() + 0.5
-                    ) <= ACTIVATION_DISTANCE_SQR)) {
+            if (level == null || level.players().isEmpty()
+                    || server.getTickCount() < center.nextScanTick) {
                 continue;
             }
             int spawned = spawnBatch(level, center, budget);
@@ -171,9 +151,6 @@ final class TownNpcLoader {
             TownCenter center,
             int budget
     ) {
-        if (level.getServer().getTickCount() < center.nextScanTick) {
-            return 0;
-        }
         int remaining = budget;
         int attempts = center.tasks.size();
         while (remaining > 0 && attempts-- > 0) {
@@ -192,25 +169,18 @@ final class TownNpcLoader {
             if (!taskChunkLoaded(level, task.pos())) {
                 continue;
             }
-            BlockPos spawnPos = TownMarketTownBuilder.findSpawnNear(
-                    level,
-                    task.pos(),
-                    task.kind() == TownMarketTownBuilder.PopulationKind.GUARD ? 2 : 6
-            );
-            if (TownMarketTownBuilder.populationTaskExists(level, task)
-                    || spawnPos == null) {
+            if (TownMarketTownBuilder.populationTaskExists(level, task)) {
+                continue;
+            }
+            BlockPos spawnPos = center.expanded ? TownMarketTownBuilder.findTownNpcSpawn(level, task)
+                    : TownMarketTownBuilder.findSpawnNear(level, task.pos(),
+                            task.kind() == TownMarketTownBuilder.PopulationKind.GUARD ? 2 : 6);
+            if (spawnPos == null) {
                 continue;
             }
             if (TownMarketTownBuilder.spawnPopulationTask(
                     level,
-                    new TownMarketTownBuilder.PopulationTask(
-                            task.kind(),
-                            spawnPos,
-                            task.name(),
-                            task.variant(),
-                            task.role(),
-                            task.tag()
-                    )
+                    task.at(spawnPos)
             )) {
                 remaining--;
             }
@@ -221,7 +191,7 @@ final class TownNpcLoader {
     private static void updateActivity(ServerLevel level, TownCenter center) {
         net.minecraft.world.phys.AABB area =
                 new net.minecraft.world.phys.AABB(center.origin())
-                        .inflate(ACTIVATION_DISTANCE);
+                        .inflate(center.extent, 144, center.extent);
         for (MarketGuard guard : level.getEntitiesOfClass(MarketGuard.class, area)) {
             guard.setNoAi(nearestPlayerDistanceSqr(level, guard) > 96.0 * 96.0);
         }
@@ -242,57 +212,28 @@ final class TownNpcLoader {
     }
 
     private static boolean taskChunkLoaded(ServerLevel level, BlockPos pos) {
-        return level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) != null;
-    }
-
-    private static void loadSavedCenters(MinecraftServer server) {
-        for (String value : TownMarketMod.teamStore().marketStalls) {
-            String[] parts = value.split("\\|");
-            if (parts.length != 4) {
-                continue;
-            }
-            Identifier dimensionId = Identifier.tryParse(parts[0]);
-            if (dimensionId == null) {
-                continue;
-            }
-            try {
-                ResourceKey<Level> dimension = ResourceKey.create(
-                        net.minecraft.core.registries.Registries.DIMENSION,
-                        dimensionId
-                );
-                ServerLevel level = server.getLevel(dimension);
-                if (level == null) {
-                    continue;
-                }
-                BlockPos origin = new BlockPos(
-                        Integer.parseInt(parts[1]),
-                        Integer.parseInt(parts[2]),
-                        Integer.parseInt(parts[3])
-                );
-                TownCenter center = new TownCenter(dimension, origin);
-                CENTERS.put(key(center), center);
-                MarketOutpostDecorations.enqueueRepair(level, origin);
-            } catch (NumberFormatException ignored) {
-            }
-        }
-    }
-
-    private static String key(TownCenter center) {
-        return center.dimension().identifier()
-                + "|" + center.origin().asLong();
+        return level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) != null
+                && level.areEntitiesLoaded(ChunkPos.pack(pos));
     }
 
     private static final class TownCenter {
         private final ResourceKey<Level> dimension;
         private final BlockPos origin;
         private final List<TownMarketTownBuilder.PopulationTask> tasks;
+        private final boolean expanded;
+        private final int extent;
         private int cursor;
         private long nextScanTick;
 
-        private TownCenter(ResourceKey<Level> dimension, BlockPos origin) {
-            this.dimension = dimension;
+        private TownCenter(ServerLevel level, BlockPos origin, MarketTownHeightGrid terrain) {
+            this.dimension = level.dimension();
             this.origin = origin;
-            this.tasks = TownMarketTownBuilder.populationTasks(origin);
+            this.expanded = terrain != null && terrain.expanded();
+            this.extent = terrain == null ? MarketTownHeightGrid.LEGACY_EXTENT : terrain.extent();
+            TownGenerationPlan plan = expanded
+                    ? TownGenerationPlan.get(level.getStructureTemplateManager(), level.getSeed(), terrain) : null;
+            this.tasks = TownMarketTownBuilder.populationTasks(origin, terrain,
+                    plan == null ? Map.of() : plan.npcPosts(), plan == null ? Map.of() : plan.npcRoutes());
         }
 
         private ResourceKey<Level> dimension() {

@@ -82,7 +82,7 @@ public final class MarketScreens {
         }
     }
 
-    private static net.minecraft.client.gui.screens.Screen createScreen(
+    static Screen createScreen(
             TownMarketMenu menu,
             Inventory inventory,
             Component title
@@ -99,6 +99,9 @@ public final class MarketScreens {
         }
         if (value.startsWith("910菜市场使用指南")) {
             return new GuideScreen(menu, inventory, title);
+        }
+        if (value.equals("townmarket910:town_journal")) {
+            return new TownJournalScreen(menu, inventory, title);
         }
         if (value.startsWith("townmarket910:dialogue_guard")
                 || value.startsWith("townmarket910:dialogue_vendor")

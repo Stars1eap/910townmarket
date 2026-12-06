@@ -63,7 +63,7 @@ public final class ModEntities {
     private static void registerAttributes(EntityAttributeCreationEvent event) {
         event.put(MARKET_VENDOR.get(), npcAttributes().build());
         event.put(MARKET_GUARD.get(), npcAttributes()
-                .add(Attributes.ATTACK_DAMAGE, 10.0)
+                .add(Attributes.ATTACK_DAMAGE, 8.0)
                 .add(Attributes.ATTACK_KNOCKBACK, 0.5)
                 .build());
         event.put(TOWN_RESIDENT.get(), Mob.createMobAttributes()

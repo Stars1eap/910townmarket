@@ -540,9 +540,9 @@ function structureNbt(structure) {
   const paletteIndex = new Map(palette.map((value, index) => [value, index]));
   const paletteTags = palette.map(key => {
     const { name, properties } = parseKey(key);
-    const entries = [stringNamedTag("Name", name)];
+    const entries = [stringNamedTag("id", name)];
     if (Object.keys(properties).length) {
-      entries.push(compoundTag("Properties", Object.entries(properties)
+      entries.push(compoundTag("properties", Object.entries(properties)
         .sort(([a], [b]) => a.localeCompare(b))
         .map(([k, v]) => stringNamedTag(k, v))));
     }

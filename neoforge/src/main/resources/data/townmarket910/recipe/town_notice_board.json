@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "PPP",
+    "SAS",
+    "PPP"
+  ],
+  "key": {
+    "P": "#minecraft:planks",
+    "S": "minecraft:stick",
+    "A": "minecraft:paper"
+  },
+  "result": {
+    "id": "townmarket910:town_notice_board",
+    "count": 1
+  },
+  "show_notification": true
+}

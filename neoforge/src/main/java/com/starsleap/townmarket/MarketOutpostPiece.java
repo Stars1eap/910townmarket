@@ -18,31 +18,24 @@ public final class MarketOutpostPiece extends StructurePiece {
     private static final String HEIGHT_STEP_KEY = "HeightStep";
     private static final String HEIGHT_GRID_KEY = "HeightGrid";
     private static final String HEIGHT_VALUES_KEY = "HeightValues";
-    private static final int COMPLETION_MARKER_Y = -56;
+    private static final String GROUND_VALUES_KEY = "GroundValues";
+    private static final String TILED_KEY = "Tiled";
+    private static final String EXTENT_KEY = "TownExtent";
+    private static final String FARM_APPROACHES_KEY = "FarmApproaches";
+    private static final String HARBOR_KEY = "Harbor";
     private final BlockPos townOrigin;
     private final MarketTownHeightGrid heights;
+    private final boolean tiled;
 
     MarketOutpostPiece(
-            BlockPos anchor,
             BlockPos townOrigin,
-            MarketTownHeightGrid heights
+            MarketTownHeightGrid heights,
+            BoundingBox bounds
     ) {
-        super(
-                ModStructures.MARKET_TOWN_PIECE.get(),
-                0,
-                new BoundingBox(
-                        anchor.getX() - 272,
-                        anchor.getY() - 64,
-                        anchor.getZ() - 272,
-                        anchor.getX() + 272,
-                        anchor.getY() + 128,
-                        anchor.getZ() + 272
-                )
-        );
+        super(ModStructures.MARKET_TOWN_PIECE.get(), 0, bounds);
         this.townOrigin = townOrigin.immutable();
         this.heights = heights;
-        // The depth/bounds constructor leaves transform fields null. In 26.3,
-        // StructurePiece#placeBlock mirrors every block through that field.
+        this.tiled = true;
         setOrientation(Direction.NORTH);
     }
 
@@ -60,16 +53,34 @@ public final class MarketOutpostPiece extends StructurePiece {
         int grid = tag.getIntOr(HEIGHT_GRID_KEY, 0);
         int[] values = tag.getIntArray(HEIGHT_VALUES_KEY)
                 .orElseGet(() -> new int[0]);
+        this.tiled = tag.getBooleanOr(TILED_KEY, false);
         this.heights = new MarketTownHeightGrid(
                 townOrigin,
                 step,
                 grid,
-                values
+                values,
+                tag.getIntArray(GROUND_VALUES_KEY).orElseGet(() -> new int[0]),
+                tiled && tag.getIntOr(EXTENT_KEY, 0) == MarketTownHeightGrid.DISTRICT_EXTENT
+                        ? MarketTownHeightGrid.DISTRICT_EXTENT
+                        : tiled ? MarketTownHeightGrid.EXTENT : MarketTownHeightGrid.LEGACY_EXTENT,
+                tag.getIntArray(HARBOR_KEY).filter(data -> data.length == 4)
+                        .map(data -> new MarketTownHeightGrid.Harbor(data[0], data[1], data[2],
+                                Direction.from3DDataValue(data[3])))
+                        .filter(harbor -> harbor.seaward().getAxis().isHorizontal()).orElse(null),
+                tag.getBooleanOr(FARM_APPROACHES_KEY, false)
         );
     }
 
     BlockPos townOrigin() {
         return townOrigin;
+    }
+
+    boolean isCompact() {
+        return tiled;
+    }
+
+    MarketTownHeightGrid heights() {
+        return heights;
     }
 
     @Override
@@ -88,6 +99,19 @@ public final class MarketOutpostPiece extends StructurePiece {
         tag.putInt(HEIGHT_STEP_KEY, heights.step());
         tag.putInt(HEIGHT_GRID_KEY, heights.grid());
         tag.putIntArray(HEIGHT_VALUES_KEY, heights.values());
+        if (tiled) {
+            tag.putIntArray(GROUND_VALUES_KEY, heights.ground());
+            tag.putInt(EXTENT_KEY, heights.extent());
+            if (heights.farmApproaches()) {
+                tag.putBoolean(FARM_APPROACHES_KEY, true);
+            }
+            if (heights.harbor() != null) {
+                var harbor = heights.harbor();
+                tag.putIntArray(HARBOR_KEY, new int[]{harbor.x(), harbor.z(), harbor.waterY(),
+                        harbor.seaward().get3DDataValue()});
+            }
+        }
+        tag.putBoolean(TILED_KEY, tiled);
     }
 
     @Override
@@ -100,19 +124,26 @@ public final class MarketOutpostPiece extends StructurePiece {
             ChunkPos chunkPos,
             BlockPos pivot
     ) {
-        TownMarketTownBuilder.build(
-                townOrigin,
-                RandomSource.create(world.getSeed() ^ townOrigin.asLong()),
-                (position, state) -> {
-                    if (chunkBounds.isInside(position)) {
-                        world.setBlock(position, state, 2);
-                    }
-                },
-                chunkBounds,
-                heights::surfaceY,
-                TownMarketTownBuilder.templatePlacer(world)
-        );
-        BlockPos marker = townOrigin.offset(0, COMPLETION_MARKER_Y, 0);
+        if (tiled) {
+            if (MarketOutpostWorldgen.hasLegacyTown(world.getLevel()) || structureManager
+                    .startsForStructure(chunkPos.x(), chunkPos.z(), structure -> structure instanceof MarketOutpostStructure)
+                    .stream().flatMap(start -> start.getPieces().stream())
+                    .anyMatch(piece -> piece instanceof MarketOutpostPiece legacy && !legacy.tiled)) {
+                return;
+            }
+            TownGenerationPlan.get(world, heights).placeChunk(world, chunkPos, chunkBounds);
+            MarketOutpostDecorations.queueMarketCanopyCleanup(world.getLevel(), chunkPos, heights);
+        } else {
+            TownMarketTownBuilder.build(
+                    townOrigin,
+                    RandomSource.create(world.getSeed() ^ townOrigin.asLong()),
+                    (position, state) -> world.setBlock(position, state, 2),
+                    chunkBounds,
+                    heights::surfaceY,
+                    TownMarketTownBuilder.templatePlacer(world)
+            );
+        }
+        BlockPos marker = MarketOutpostDecorations.completionMarker(townOrigin, world.getMinY());
         if (chunkBounds.isInside(marker)) {
             world.setBlock(marker, Blocks.BEDROCK.defaultBlockState(), 2);
         }

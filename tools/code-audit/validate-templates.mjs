@@ -134,13 +134,13 @@ try {
 } catch (error) {
   failures.push(`Invalid imported structure manifest: ${error.message}`);
 }
-if (importedManifest.length !== 23) {
+if (importedManifest.length !== 34) {
   failures.push(
-    `Expected 23 imported litematic structures, found ${importedManifest.length}`
+    `Expected 34 imported litematic structures, found ${importedManifest.length}`
   );
 }
-if (files.length !== 47) {
-  failures.push(`Expected 47 structure templates, found ${files.length}`);
+if (files.length !== 59) {
+  failures.push(`Expected 59 structure templates, found ${files.length}`);
 }
 
 for (const file of files) {
@@ -163,7 +163,10 @@ for (const file of files) {
     if (!Array.isArray(root.blocks) || root.blocks.length === 0) {
       throw new Error("Template contains no blocks");
     }
-    const paletteNames = root.palette.map(entry => entry.Name);
+    if (root.palette.some(entry => !entry.id || entry.Name || entry.Properties)) {
+      throw new Error("Palette entries must use the Minecraft 26.3 id/properties keys");
+    }
+    const paletteNames = root.palette.map(entry => entry.id);
     if (relative.startsWith("imported/")) {
       const nonVanilla = paletteNames.filter(
         name => typeof name !== "string" || !name.startsWith("minecraft:")

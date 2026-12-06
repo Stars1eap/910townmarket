@@ -35,7 +35,7 @@ public final class VillageMarketEvents {
                                 name,
                                 special,
                                 role,
-                                target.getStringUUID()
+                                target
                         )
                 );
             }
@@ -67,12 +67,6 @@ public final class VillageMarketEvents {
         if (!(event.getEntity() instanceof ServerPlayer player)
                 || player.containerMenu instanceof VendorMenu) {
             return;
-        }
-        if (player.level() instanceof net.minecraft.server.level.ServerLevel level) {
-            VillageMarketStall.rememberPlacement(
-                    level,
-                    target.blockPosition().below().offset(0, 0, -2)
-            );
         }
         TownMarketMod.runNextTick(
                 player,
