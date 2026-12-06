@@ -160,7 +160,7 @@ final class TownNpcLoader {
                 );
                 TownCenter center = new TownCenter(dimension, origin);
                 CENTERS.put(key(center), center);
-                MarketOutpostDecorations.enqueue(level, origin);
+                MarketOutpostDecorations.enqueueRepair(level, origin);
             } catch (NumberFormatException ignored) {
             }
         }

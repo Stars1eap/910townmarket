@@ -4,8 +4,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.TicketType;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.levelgen.Heightmap;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -18,17 +22,30 @@ import java.util.concurrent.ConcurrentHashMap;
 final class MarketOutpostDecorations {
     private static final Map<OutpostKey, PendingOutpost> PENDING = new ConcurrentHashMap<>();
     private static final int MAX_DECORATIONS_PER_TICK = 2;
+    private static final int LOAD_RADIUS = 6;
     private static MinecraftServer currentServer;
 
     private MarketOutpostDecorations() {
     }
 
-    static void enqueue(ServerLevel level, BlockPos origin) {
+    static void enqueueGeneration(ServerLevel level, BlockPos origin) {
+        enqueue(level, origin, true);
+    }
+
+    static void enqueueRepair(ServerLevel level, BlockPos origin) {
+        enqueue(level, origin, false);
+    }
+
+    private static void enqueue(ServerLevel level, BlockPos origin, boolean build) {
         BlockPos immutable = origin.immutable();
         OutpostKey key = new OutpostKey(level.dimension(), immutable);
-        if (PENDING.putIfAbsent(key, new PendingOutpost(key, immutable)) == null) {
+        if (PENDING.putIfAbsent(
+                key,
+                new PendingOutpost(key, immutable, build)
+        ) == null) {
             TownMarketMod.LOGGER.info(
-                    "Queued 910 outpost decoration after chunk generation at {}",
+                    "Queued 910 outpost {} after chunk generation at {}",
+                    build ? "materialization" : "repair",
                     immutable
             );
         }
@@ -50,13 +67,22 @@ final class MarketOutpostDecorations {
                 if (!pending.key().dimension().equals(level.dimension())) {
                     continue;
                 }
-                if (isCenterChunkLoaded(level, pending.origin())) {
+                if (!pending.build && isCenterChunkLoaded(level, pending.origin())) {
                     // Register the town and teleport anchor as soon as its center
                     // exists. Full banner/chest decoration still waits for the
                     // complete footprint, but the town no longer disappears from
                     // the admin list while outer chunks are unloaded.
                     TownNpcLoader.register(level, pending.origin());
                     VillageMarketStall.rememberPlacement(level, pending.origin());
+                }
+                if (pending.build) {
+                    if (pending.loading || pending.loadFailed) {
+                        continue;
+                    }
+                    pending.loading = true;
+                    startBuildLoad(level, pending);
+                    processed++;
+                    continue;
                 }
                 if (!isDecorationAreaLoaded(level, pending.origin())) {
                     continue;
@@ -78,6 +104,88 @@ final class MarketOutpostDecorations {
                 processed++;
             }
         }
+    }
+
+    private static void startBuildLoad(ServerLevel level, PendingOutpost pending) {
+        ChunkPos chunk = new ChunkPos(
+                pending.origin().getX() >> 4,
+                pending.origin().getZ() >> 4
+        );
+        java.util.concurrent.CompletableFuture<?> load;
+        try {
+            load = level.getChunkSource().addTicketAndLoadWithRadius(
+                    TicketType.PLAYER_LOADING,
+                    chunk,
+                    LOAD_RADIUS
+            );
+        } catch (RuntimeException exception) {
+            pending.loadFailed = true;
+            pending.loading = false;
+            TownMarketMod.LOGGER.error(
+                    "Failed to start the full 910 outpost area load at {}",
+                    pending.origin(),
+                    exception
+            );
+            return;
+        }
+        load.whenComplete((ignored, error) -> level.getServer().execute(() -> {
+            try {
+                if (error == null) {
+                    materialize(level, pending.origin());
+                    PENDING.remove(pending.key(), pending);
+                } else {
+                    pending.loadFailed = true;
+                    TownMarketMod.LOGGER.error(
+                            "Failed to load the full 910 outpost area at {}",
+                            pending.origin(),
+                            error
+                    );
+                }
+            } catch (RuntimeException exception) {
+                pending.loadFailed = true;
+                TownMarketMod.LOGGER.error(
+                        "Failed to materialize natural 910 outpost at {}",
+                        pending.origin(),
+                        exception
+                );
+            } finally {
+                level.getChunkSource().removeTicketWithRadius(
+                        TicketType.PLAYER_LOADING,
+                        chunk,
+                        LOAD_RADIUS
+                );
+                pending.loading = false;
+            }
+        }));
+    }
+
+    private static void materialize(ServerLevel level, BlockPos origin) {
+        TownMarketTownBuilder.build(
+                origin,
+                RandomSource.create(
+                        origin.asLong() ^ level.getSeed()
+                ),
+                (pos, state) -> level.setBlock(pos, state, 2),
+                new net.minecraft.world.level.levelgen.structure.BoundingBox(
+                        origin.getX() - 94,
+                        origin.getY() - 22,
+                        origin.getZ() - 94,
+                        origin.getX() + 94,
+                        origin.getY() + 40,
+                        origin.getZ() + 94
+                ),
+                (x, z) -> level.getHeight(
+                        Heightmap.Types.WORLD_SURFACE,
+                        x,
+                        z
+                ) - 1,
+                TownMarketTownBuilder.templatePlacer(level)
+        );
+        repair(level, origin);
+        TownMarketMod.LOGGER.info(
+                "Materialized natural 910 outpost at {}",
+                origin
+        );
     }
 
     private static boolean isCenterChunkLoaded(ServerLevel level, BlockPos origin) {
@@ -109,6 +217,25 @@ final class MarketOutpostDecorations {
     private record OutpostKey(ResourceKey<Level> dimension, BlockPos origin) {
     }
 
-    private record PendingOutpost(OutpostKey key, BlockPos origin) {
+    private static final class PendingOutpost {
+        private final OutpostKey key;
+        private final BlockPos origin;
+        private final boolean build;
+        private boolean loading;
+        private boolean loadFailed;
+
+        private PendingOutpost(OutpostKey key, BlockPos origin, boolean build) {
+            this.key = key;
+            this.origin = origin;
+            this.build = build;
+        }
+
+        private OutpostKey key() {
+            return key;
+        }
+
+        private BlockPos origin() {
+            return origin;
+        }
     }
 }

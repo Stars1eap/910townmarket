@@ -21,6 +21,7 @@
 - NPC 按玩家距离和区块可见性分批生成，每 5 tick 最多 5 个
 - 世界生成阶段只生成建筑和装饰，NPC 在玩家进入城镇 128 格范围后才开始实体化
 - 修复守卫近战攻击时实体属性表缺少 `minecraft:attack_damage` 导致的服务端崩溃
+- 修复自然结构生成时跨区块读取地形导致 `Requested chunk unavailable during world generation` 并崩溃的问题；城镇改为完整区块区域加载后在服务端安全实体化
 - AI 按距离与 entity id 相位节流，重新寻路设 100 tick 冷却
 - 保留 910 旗帜、商人库存箱等功能性物品
 - 帽子与披风不属于城镇方块注册表，继续由 SimpleHats 和玩家外观系统提供
