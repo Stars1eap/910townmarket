@@ -119,11 +119,12 @@ public final class MarketOutpostStructure extends Structure {
         BlockPos origin = terrain.origin();
         int sea = source.seaLevel();
         int waterY = sea - 1;
-        record Candidate(MarketTownHeightGrid.Harbor harbor, double score) {
+        record Candidate(MarketTownHeightGrid.Harbor harbor, boolean ocean, double score) {
         }
         var candidates = new ArrayList<Candidate>();
         var biomes = source.biomeResolver();
-        int shoreSearch = terrain.wide() ? 252 : 192;
+        int shoreSearch = terrain.contouredLayout() ? Math.min(384, (TownMarketTownBuilder.adaptiveGateDistance(terrain.extent()) + 43) & ~3)
+                : terrain.wide() ? 252 : 192;
         for (int x = -shoreSearch; x <= shoreSearch; x += 4) {
             for (int z = -shoreSearch; z <= shoreSearch; z += 4) {
                 double wall = TownMarketTownBuilder.terrainWallDistance(terrain, x, z);
@@ -162,9 +163,17 @@ public final class MarketOutpostStructure extends Structure {
                     // Shift the ocean check beyond the wall instead of rejecting an
                     // enclosed-looking inner bay before checking its mouth.
                     BlockPos ocean = shore.relative(direction, gate > 0 ? Math.max(49, gate + 20) : 49);
-                    if (!isOcean(biomes, ocean.getX(), waterY, ocean.getZ())
-                            || terrain.landscaped() && !openOcean(biomes, gate > 0 ? shore.relative(direction, gate - 29) : shore, direction, waterY)) {
-                        continue;
+                    boolean openSea = isOcean(biomes, ocean.getX(), waterY, ocean.getZ())
+                            && (!terrain.landscaped() || openOcean(biomes,
+                            gate > 0 ? shore.relative(direction, gate - 29) : shore, direction, waterY));
+                    if (!openSea) {
+                        if (!terrain.contouredLayout()) continue;
+                        int out = Math.max(46, gate + 18);
+                        if (!TownWaterReach.openLake((length, width) -> {
+                            var cell = shore.relative(direction, length).relative(side, width);
+                            return terrain.surfaceY(cell.getX(), cell.getZ()) == waterY
+                                    ? terrain.waterDepth(cell.getX(), cell.getZ()) : 0;
+                        }, out, 9)) continue;
                     }
                     double frontage = Math.min(Math.abs(x) + 18, Math.abs(Math.abs(x) - 46));
                     if (approachWall > 0) frontage = Math.abs(x) + 45;
@@ -174,12 +183,13 @@ public final class MarketOutpostStructure extends Structure {
                     var seaBiome = biomes.getNoiseBiome(QuartPos.fromBlock(ocean.getX()), QuartPos.fromBlock(waterY), QuartPos.fromBlock(ocean.getZ()));
                     boolean lightWater = seaBiome.is(Biomes.WARM_OCEAN) || seaBiome.is(Biomes.LUKEWARM_OCEAN)
                             || seaBiome.is(Biomes.DEEP_LUKEWARM_OCEAN);
-                    candidates.add(new Candidate(harbor, frontage + Math.abs(landY - sea - 1) * 3
+                    candidates.add(new Candidate(harbor, openSea, frontage + Math.abs(landY - sea - 1) * 3
                             + Math.hypot(x, z) * 0.15 + (gate > 0 ? -200 : shipRoom) - (terrain.adaptiveLayout() && lightWater ? 18 : 0)));
                 }
             }
         }
-        candidates.sort(Comparator.comparingDouble(Candidate::score));
+        candidates.sort(Comparator.comparing(Candidate::ocean).reversed().thenComparingDouble(Candidate::score));
+        var verifiedDepths = new java.util.HashMap<Long, Integer>();
         for (Candidate candidate : candidates) {
             var harbor = candidate.harbor();
             BlockPos shore = origin.offset(harbor.x(), 0, harbor.z());
@@ -212,6 +222,19 @@ public final class MarketOutpostStructure extends Structure {
                                 && source.ground(pos.getX(), pos.getZ()) <= waterY - 2;
                     }
                 }
+            }
+            if (clear && terrain.contouredLayout()) {
+                var direction = harbor.seaward();
+                var across = direction.getClockWise();
+                int out = Math.max(46, harbor.waterGate() + 18);
+                IntBinaryOperator depth = (length, width) -> {
+                    var p = shore.relative(direction, length).relative(across, width);
+                    int x = p.getX(), z = p.getZ();
+                    return verifiedDepths.computeIfAbsent(ChunkPos.pack(x, z), k -> source.surface(x, z) == waterY
+                            ? waterY - source.ground(x, z) : 0);
+                };
+                clear = TownWaterReach.navigable(depth, 26, out + 30, 1)
+                        && (candidate.ocean() || TownWaterReach.openLake(depth, out, 6));
             }
             if (clear) return harbor;
         }
@@ -280,7 +303,7 @@ public final class MarketOutpostStructure extends Structure {
         return new MarketTownSiteSearch(source::surface, (x, z) -> {
             var biome = biomes.getNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(sea), QuartPos.fromBlock(z));
             return biome.is(Biomes.PLAINS) || biome.is(Biomes.SUNFLOWER_PLAINS) || biome.is(Biomes.MEADOW);
-        }, spawn.getMinBlockX() + 8, spawn.getMinBlockZ() + 8, sea, height.getMaxY() - 96).select(seed);
+        }, (x, z) -> isOcean(biomes, x, sea - 1, z), spawn.getMinBlockX() + 8, spawn.getMinBlockZ() + 8, sea, height.getMaxY() - 96).select(seed);
     }
 
     private static boolean isOcean(BiomeResolver biomes, int x, int y, int z) {
