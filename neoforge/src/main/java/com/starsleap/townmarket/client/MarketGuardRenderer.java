@@ -15,18 +15,20 @@ public final class MarketGuardRenderer extends HumanoidMobRenderer<
         HumanoidRenderState,
         MarketNpcModel
         > {
-    private static final Identifier TEXTURE = Identifier.fromNamespaceAndPath(
-            TownMarketMod.MOD_ID,
-            "textures/entity/market_guard.png"
+    private static final ContextKey<Identifier> SKIN = new ContextKey<>(
+            Identifier.fromNamespaceAndPath(TownMarketMod.MOD_ID, "guard_skin")
     );
+    private static final Identifier[] GUARDS = textures("guard");
+    private static final Identifier[] ARCHERS = textures("archer");
 
-    private static final Identifier ARCHER_TEXTURE = Identifier.fromNamespaceAndPath(
-            TownMarketMod.MOD_ID,
-            "textures/entity/market_archer.png"
-    );
-    private static final ContextKey<Boolean> ARCHER = new ContextKey<>(
-            Identifier.fromNamespaceAndPath(TownMarketMod.MOD_ID, "archer_skin")
-    );
+    private static Identifier[] textures(String role) {
+        var skins = new Identifier[4];
+        for (int i = 0; i < skins.length; i++) {
+            skins[i] = Identifier.fromNamespaceAndPath(TownMarketMod.MOD_ID,
+                    "textures/entity/market_" + role + (i == 0 ? "" : "_" + i) + ".png");
+        }
+        return skins;
+    }
 
     public MarketGuardRenderer(EntityRendererProvider.Context context) {
         super(context, new MarketNpcModel(context.bakeLayer(MarketNpcModel.LAYER)), 0.5F);
@@ -51,11 +53,12 @@ public final class MarketGuardRenderer extends HumanoidMobRenderer<
     @Override
     public void extractRenderState(MarketGuard guard, HumanoidRenderState state, float partialTick) {
         super.extractRenderState(guard, state, partialTick);
-        state.setRenderData(ARCHER, guard.holdsGuardBow());
+        state.setRenderData(SKIN, (guard.holdsGuardBow() ? ARCHERS : GUARDS)[guard.skinVariant()]);
     }
 
     @Override
     public Identifier getTextureLocation(HumanoidRenderState state) {
-        return Boolean.TRUE.equals(state.getRenderData(ARCHER)) ? ARCHER_TEXTURE : TEXTURE;
+        var skin = state.getRenderData(SKIN);
+        return skin == null ? GUARDS[0] : skin;
     }
 }

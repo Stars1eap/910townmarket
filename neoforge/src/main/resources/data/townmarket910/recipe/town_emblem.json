@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "NGN",
+    "PPP"
+  ],
+  "key": {
+    "N": "minecraft:gold_nugget",
+    "G": "minecraft:blue_dye",
+    "P": "#minecraft:planks"
+  },
+  "result": {
+    "id": "townmarket910:town_emblem",
+    "count": 8
+  }
+}

@@ -101,11 +101,11 @@ public final class VendorScreen extends AbstractContainerScreen<TownMarketMenu> 
         seal(graphics, 12, 8, 26);
 
         Font font = minecraft.font;
-        String heading = shopMode ? "阿九 · 进货货架" : salvageMode ? "阿九 · 普通物资回收" : "阿九 · 菜市场贡献";
+        String heading = shopMode ? "阿玖 · 进货货架" : salvageMode ? "阿玖 · 普通物资回收" : "阿玖 · 菜市场贡献";
         String subheading = shopMode ? "使用团队余额购买" : salvageMode ? "回收收益计入团队余额" : "贡献稀缺货物以提升关系";
         graphics.text(font, heading, 44, 12, TEXT, false);
         graphics.text(font, subheading, 44, 26, MUTED, false);
-        button(graphics, font, "与阿九交谈", TALK_X, HEADER_BUTTON_Y, TALK_WIDTH, HEADER_BUTTON_HEIGHT,
+        button(graphics, font, "与阿玖交谈", TALK_X, HEADER_BUTTON_Y, TALK_WIDTH, HEADER_BUTTON_HEIGHT,
                 headerHover(x, y, TALK_X, TALK_WIDTH), false, true);
         button(graphics, font, "关闭", CLOSE_X, HEADER_BUTTON_Y, CLOSE_WIDTH, HEADER_BUTTON_HEIGHT,
                 headerHover(x, y, CLOSE_X, CLOSE_WIDTH), false, true);
@@ -203,7 +203,7 @@ public final class VendorScreen extends AbstractContainerScreen<TownMarketMenu> 
         card(graphics, portraitX - 2, y - 2, 46, 77, INDIGO, COPPER);
         graphics.blit(PORTRAIT, portraitX, y, portraitX + 42, y + 73, 0, 1, 0, 1);
 
-        graphics.text(font, "阿九", x, y + 4, GOLD, false);
+        graphics.text(font, "阿玖", x, y + 4, GOLD, false);
         graphics.text(font, "关系 · " + reputationTier(progress), x, y + 19, TEXT, false);
         if (shopMode) {
             graphics.text(font, "点击商品可选购数量", x, y + 44, MUTED, false);

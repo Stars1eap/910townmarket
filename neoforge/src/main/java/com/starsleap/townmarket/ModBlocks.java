@@ -43,6 +43,10 @@ public final class ModBlocks {
             "town_notice_board", TownNoticeBoardBlock::new,
             properties -> properties.mapColor(MapColor.WOOD).strength(1.5F).sound(SoundType.WOOD)
     );
+    public static final DeferredBlock<TownEmblemBlock> TOWN_EMBLEM = BLOCKS.registerBlock(
+            "town_emblem", TownEmblemBlock::new,
+            properties -> properties.mapColor(MapColor.COLOR_BLUE).strength(0.6F)
+                    .noCollision().noOcclusion().sound(SoundType.WOOD));
     public static final DeferredBlock<LanternBlock> NORTH_GATE_LANTERN = BLOCKS.registerBlock(
             "north_gate_lantern", LanternBlock::new,
             properties -> properties.mapColor(MapColor.COLOR_ORANGE).strength(3.5F)

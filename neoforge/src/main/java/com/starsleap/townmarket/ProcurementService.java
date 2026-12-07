@@ -130,7 +130,7 @@ final class ProcurementService {
     static void deliver(ServerPlayer player, ProcurementRules.Contract contract) {
         MarketState team = team(player);
         if (!atCounter(player) || team == null || suspended(player)) {
-            tell(player, "请加入团队并到阿九的柜台交付补给。", ChatFormatting.RED);
+            tell(player, "请加入团队并到阿玖的柜台交付补给。", ChatFormatting.RED);
             return;
         }
         long day = day(player);
@@ -149,11 +149,12 @@ final class ProcurementService {
             tell(player, "背包里的交付物资不足。", ChatFormatting.RED);
             return;
         }
-        if (progress.recordDelivery(contract, day)) {
+        int earned = TownMarketMod.procurementRules().recordDelivery(progress, contract, day);
+        if (earned > 0) {
             consume(inventory, item, contract.amount());
             team.addBalance(contract.payout());
             TownMarketMod.saveTeamData();
-            tell(player, contract.title() + "已入库。团队贡献 +" + ProcurementRules.CONTRIBUTION_PER_DELIVERY
+            tell(player, contract.title() + "已入库。团队贡献 +" + earned
                     + "，货款 +" + contract.payout() + "。", ChatFormatting.GREEN);
         }
     }

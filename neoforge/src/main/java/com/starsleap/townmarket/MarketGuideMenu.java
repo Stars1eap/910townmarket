@@ -72,7 +72,7 @@ public final class MarketGuideMenu extends TownMarketMenu {
                             new Entry("info:vendor-find", "从世界原点附近寻找 910 城门与城墙；建筑、道路和城墙会贴合自然地形随区块生成", Items.LANTERN),
                             new Entry("info:vendor-worldgen", "城镇由世界生成创建；运行期间不会在脚下建房，也不会向旧存档补种建筑", Items.MAP),
                             new Entry("info:vendor-admin", "管理员可在“910菜市场城镇”中读取世界生成结构并传送到北门内主街，不会手工建城", ModItems.GUIDE_BOOK.get()),
-                            new Entry("info:vendor-npc", "右键中央市场的掮客“阿九”，打开贡献、货架和低价回收界面", ModItems.MARKET_CRATE.get()),
+                            new Entry("info:vendor-npc", "右键中央市场的掮客“阿玖”，打开贡献、货架和低价回收界面", ModItems.MARKET_CRATE.get()),
                             new Entry("info:vendor-shop", "上方货架出售第一阶段基础物资，使用团队余额按市场价购买", Items.EMERALD),
                             new Entry("info:vendor-price", "界面中的每件物品都按当前团队市场卖出价实时估价", Items.EMERALD),
                             new Entry("info:vendor-reward", "点击物品、调整数量并再次确认后交付物资；累计贡献达到 100 可取得市场终端奖励", Items.GOLD_INGOT)
@@ -212,7 +212,7 @@ public final class MarketGuideMenu extends TownMarketMenu {
                         + pricing.maxFallPercent() + "%，基准价区间 " + pricing.floorPercent() + "%～"
                         + pricing.ceilingPercent() + "%", Items.GOLD_BLOCK),
                 new Entry("info:daily-reset", "主世界每运行 24,000 刻更新日额度。成交少时，报价逐步回到基准价", Items.CLOCK),
-                new Entry("info:procurement-directions", "采购品和回收品分开定价。补给委托在阿九柜台交付", Items.BARREL),
+                new Entry("info:procurement-directions", "采购品和回收品分开定价。补给委托在阿玖柜台交付", Items.BARREL),
                 new Entry("info:procurement-orders", "普通订单和 AE2 直送共享团队额度。订单在确认时扣款", Items.CHEST)
         ));
     }

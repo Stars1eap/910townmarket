@@ -30,6 +30,9 @@ public final class ModBlockEntities {
             )
     );
 
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<TownEmblemBlockEntity>> TOWN_EMBLEM =
+            BLOCK_ENTITIES.register("town_emblem", () -> new BlockEntityType<>(TownEmblemBlockEntity::new, ModBlocks.TOWN_EMBLEM.get()));
+
     private ModBlockEntities() {
     }
 

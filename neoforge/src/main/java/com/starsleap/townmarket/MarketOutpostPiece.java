@@ -28,6 +28,7 @@ public final class MarketOutpostPiece extends StructurePiece {
     private static final String FURNISHED_FRONTAGES_KEY = "FurnishedFrontages";
     private static final String CIVIC_LAYOUT_KEY = "CivicLayout";
     private static final String TOWN_HALL_LAYOUT_KEY = "TownHallLayout";
+    private static final String REPAIR_LAYOUT_KEY = "RepairLayout";
     private static final String HARBOR_KEY = "Harbor";
     private final BlockPos townOrigin;
     private final MarketTownHeightGrid heights;
@@ -67,9 +68,9 @@ public final class MarketOutpostPiece extends StructurePiece {
                 values,
                 tag.getIntArray(GROUND_VALUES_KEY).orElseGet(() -> new int[0]),
                 readExtent(tag, tiled),
-                tag.getIntArray(HARBOR_KEY).filter(data -> data.length == 4)
+                tag.getIntArray(HARBOR_KEY).filter(data -> data.length == 4 || data.length == 5)
                         .map(data -> new MarketTownHeightGrid.Harbor(data[0], data[1], data[2],
-                                Direction.from3DDataValue(data[3])))
+                                Direction.from3DDataValue(data[3]), data.length == 5 ? data[4] : 0))
                         .filter(harbor -> harbor.seaward().getAxis().isHorizontal()).orElse(null),
                 tag.getBooleanOr(FARM_APPROACHES_KEY, false),
                 tag.getBooleanOr(GRADED_STREETS_KEY, false),
@@ -77,7 +78,8 @@ public final class MarketOutpostPiece extends StructurePiece {
                 tag.getBooleanOr(CONNECTED_FRONTAGES_KEY, false),
                 tag.getBooleanOr(FURNISHED_FRONTAGES_KEY, false),
                 tag.getBooleanOr(CIVIC_LAYOUT_KEY, false),
-                tag.getBooleanOr(TOWN_HALL_LAYOUT_KEY, false)
+                tag.getBooleanOr(TOWN_HALL_LAYOUT_KEY, false),
+                tag.getBooleanOr(REPAIR_LAYOUT_KEY, false)
         );
     }
 
@@ -135,10 +137,11 @@ public final class MarketOutpostPiece extends StructurePiece {
             if (heights.furnishedFrontages()) tag.putBoolean(FURNISHED_FRONTAGES_KEY, true);
             if (heights.civicLayout()) tag.putBoolean(CIVIC_LAYOUT_KEY, true);
             if (heights.townHallLayout()) tag.putBoolean(TOWN_HALL_LAYOUT_KEY, true);
+            if (heights.repairLayout()) tag.putBoolean(REPAIR_LAYOUT_KEY, true);
             if (heights.harbor() != null) {
                 var harbor = heights.harbor();
                 tag.putIntArray(HARBOR_KEY, new int[]{harbor.x(), harbor.z(), harbor.waterY(),
-                        harbor.seaward().get3DDataValue()});
+                        harbor.seaward().get3DDataValue(), harbor.waterGate()});
             }
         }
         tag.putBoolean(TILED_KEY, tiled);

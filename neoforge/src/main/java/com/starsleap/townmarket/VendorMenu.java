@@ -101,7 +101,7 @@ public final class VendorMenu extends TownMarketMenu {
             );
             lore.add(line("910 菜市场价：" + money(unit), ChatFormatting.GREEN));
             if (mode == Mode.SALVAGE) {
-                lore.add(line("高价值物资请交给阿九做贡献", ChatFormatting.AQUA));
+                lore.add(line("高价值物资请交给阿玖做贡献", ChatFormatting.AQUA));
             }
         } else {
             double unit = PreparedFoodRecipes.sellValue(

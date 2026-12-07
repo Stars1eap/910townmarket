@@ -43,7 +43,7 @@ final class TownStory {
 
     private static String destination(BlockPos post, String role) {
         String name = switch (role) {
-            case VENDOR -> "镇长阿九";
+            case VENDOR -> "镇长阿玖";
             case "innkeeper" -> "旅店 · 玛拉";
             case "blacksmith" -> "铁匠铺 · 赫尔曼";
             case "gatekeeper" -> "北门 · 伊森";
@@ -68,13 +68,13 @@ final class TownStory {
             case START -> "昨夜北门的灯摔坏了。玛拉替赶车人收着捡回来的铜环和碎灯罩。";
             case INN -> "玛拉把包好的旧灯零件交给了你。她记得灯罩的裂口朝着风来的方向。";
             case FORGE -> "赫尔曼收下零件，把修好的灯交给你：‘换了灯罩，旧铜环还能用。’";
-            case GATE -> "伊森收下灯：‘得等车队过去再换。先告诉阿九，明早照常走北门。’";
-            case RETURN -> "阿九把备用灯交给你：‘今天第一车能准时进城，有你一份。’";
+            case GATE -> "伊森收下灯：‘得等车队过去再换。先告诉阿玖，明早照常走北门。’";
+            case RETURN -> "阿玖把备用灯交给你：‘今天第一车能准时进城，有你一份。’";
             case DONE -> throw new IllegalStateException();
         };
         if (next == Stage.DONE) {
             ItemStack lamp = new ItemStack(ModItems.NORTH_GATE_LANTERN.get());
-            lamp.set(DataComponents.LORE, new ItemLore(List.of(Component.literal("阿九赠予。北门重新开市的纪念。"))));
+            lamp.set(DataComponents.LORE, new ItemLore(List.of(Component.literal("阿玖赠予。北门重新开市的纪念。"))));
             player.getInventory().add(lamp);
             if (!lamp.isEmpty()) player.drop(lamp, false, Prediction.SERVER_ONLY);
             return List.of(line, "已获得：910 北门提灯。");

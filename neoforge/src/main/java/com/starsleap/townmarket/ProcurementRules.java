@@ -26,7 +26,8 @@ final class ProcurementRules {
     static final String BASIC = "basic";
     static final String WORKSHOP = "workshop";
     static final String RARE = "rare";
-    static final int CONTRIBUTION_PER_DELIVERY = 20;
+    private static final int LEGACY_CONTRIBUTION_PER_DELIVERY = 20;
+    private static final Contribution DEFAULT_CONTRIBUTION = new Contribution(14, 10, 7, 3);
     private static final List<Contract> DEFAULT_CONTRACTS = List.of(
             new Contract("farm", "农产补给", "minecraft:wheat", 32, 80),
             new Contract("fishing", "渔获补给", "minecraft:salmon", 12, 100),
@@ -42,9 +43,10 @@ final class ProcurementRules {
     private static final String PREVIOUS_STOCK_CATALOG =
             "d7c7d075420feea17a5501b1a46ae5721ca9de17417fe3542efbe3ad93f4b930";
     private static final String PREVIOUS_PRICING_CATALOG = "812505aca9984b7124f98af2efc1c6955d07443e4022ef9f718162ecf1b21e3a";
-    private Config config = new Config(false, Map.of(), null, Map.of(), null, null);
+    private Config config = new Config(false, Map.of(), null, Map.of(), null, null, null);
     private List<Contract> contracts = DEFAULT_CONTRACTS;
     private Qualifications qualifications = DEFAULT_QUALIFICATIONS;
+    private Contribution contribution = DEFAULT_CONTRIBUTION;
     private ProcurementPricing.Settings pricing = ProcurementPricing.DEFAULTS;
 
     static ProcurementRules load(Path directory) throws IOException {
@@ -54,7 +56,7 @@ final class ProcurementRules {
             var values = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
             var defaults = JsonParser.parseString(bundledDefault(SETTINGS)).getAsJsonObject();
             boolean changed = false;
-            for (String section : List.of("branches", "qualifications", "contracts", "pricing", "ajiuStock")) {
+            for (String section : List.of("branches", "qualifications", "contracts", "pricing", "ajiuStock", "contribution")) {
                 if (!values.has(section)) {
                     values.add(section, defaults.get(section));
                     changed = true;
@@ -78,6 +80,7 @@ final class ProcurementRules {
             Config saved = GSON.fromJson(values, Config.class);
             rules.config = saved;
             rules.qualifications = Qualifications.effective(saved.qualifications());
+            rules.contribution = Contribution.effective(saved.contribution());
             if (saved.pricing() != null) {
                 rules.pricing = saved.pricing().effective();
             }
@@ -203,6 +206,35 @@ final class ProcurementRules {
         return qualifications;
     }
 
+    int nextContribution(Progress progress, Contract contract, long day) {
+        if (!contracts.contains(contract) || !progress.canDeliver(contract, day)) return 0;
+        long deliveriesOfSupply = contracts.stream().filter(entry -> entry.itemId().equals(contract.itemId()))
+                .mapToLong(entry -> progress.count(entry.id())).sum();
+        var schedule = contribution;
+        int value = switch ((int) Math.min(6, deliveriesOfSupply)) {
+            case 0 -> schedule.first();
+            case 1 -> schedule.repeat();
+            case 2 -> schedule.routine();
+            default -> Math.max(schedule.minimum(), schedule.routine() - (int) Math.min(20, deliveriesOfSupply - 1));
+        };
+        long progressPercent = Math.min(progress.contribution(), qualifications.terminalContribution()) * 100L
+                / qualifications.terminalContribution();
+        int latePenalty = progressPercent >= 85 ? 4 : progressPercent >= 60 ? 2 : 0;
+        return Math.max(schedule.minimum(), value - latePenalty);
+    }
+
+    int recordDelivery(Progress progress, Contract contract, long day) {
+        int earned = nextContribution(progress, contract, day);
+        if (earned == 0) return 0;
+        // Capture the legacy total before incrementing the order count. Once
+        // migrated, later config edits affect future deliveries only.
+        long previous = progress.contribution();
+        progress.counts.merge(contract.id(), 1L, Long::sum);
+        progress.lastDeliveryDays.put(contract.id(), day);
+        progress.earnedContribution = Math.min(previous, Long.MAX_VALUE - earned) + earned;
+        return earned;
+    }
+
     boolean qualified(Progress progress) {
         return progress.fortress && progress.contribution() >= qualifications.terminalContribution();
     }
@@ -302,15 +334,27 @@ final class ProcurementRules {
         }
     }
 
+    private record Contribution(int first, int repeat, int routine, int minimum) {
+        static Contribution effective(Contribution raw) {
+            if (raw == null) return DEFAULT_CONTRIBUTION;
+            int first = Math.clamp(positive(raw.first, DEFAULT_CONTRIBUTION.first), 1, 100);
+            int repeat = Math.clamp(positive(raw.repeat, DEFAULT_CONTRIBUTION.repeat), 1, first);
+            int routine = Math.clamp(positive(raw.routine, DEFAULT_CONTRIBUTION.routine), 1, repeat);
+            int minimum = Math.clamp(positive(raw.minimum, DEFAULT_CONTRIBUTION.minimum), 1, routine);
+            return new Contribution(first, repeat, routine, minimum);
+        }
+    }
+
     private record ContractSettings(String itemId, int amount, int payout) {}
 
     private record Config(boolean enabled, Map<String, Branch> branches, Qualifications qualifications,
                           Map<String, ContractSettings> contracts, ProcurementPricing.Settings pricing,
-                          Map<String, List<String>> ajiuStock) {}
+                          Map<String, List<String>> ajiuStock, Contribution contribution) {}
 
     static final class Progress {
         private final Map<String, Long> counts = new LinkedHashMap<>();
         private final Map<String, Long> lastDeliveryDays = new LinkedHashMap<>();
+        private Long earnedContribution; // absent on pre-r2 saves
         boolean fortress;
         boolean endCity;
 
@@ -323,20 +367,14 @@ final class ProcurementRules {
         }
 
         long contribution() {
-            return total() * CONTRIBUTION_PER_DELIVERY;
+            if (earnedContribution != null) return Math.max(0, earnedContribution);
+            return Math.clamp(total(), 0, Long.MAX_VALUE / LEGACY_CONTRIBUTION_PER_DELIVERY)
+                    * LEGACY_CONTRIBUTION_PER_DELIVERY;
         }
 
         boolean canDeliver(Contract contract, long day) {
             return day > lastDeliveryDays.getOrDefault(contract.id(), -1L);
         }
 
-        boolean recordDelivery(Contract contract, long day) {
-            if (!canDeliver(contract, day)) {
-                return false;
-            }
-            counts.merge(contract.id(), 1L, Long::sum);
-            lastDeliveryDays.put(contract.id(), day);
-            return true;
-        }
     }
 }

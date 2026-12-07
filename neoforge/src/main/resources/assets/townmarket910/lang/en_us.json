@@ -31,7 +31,12 @@
   "entity.townmarket910.market_vendor": "Black Market Broker",
   "entity.townmarket910.market_guard": "910 Market Guard",
   "entity.townmarket910.town_resident": "910 Town Resident",
-  "block.townmarket910.banner.market_910": "910 Market Street"
+  "block.townmarket910.banner.market_910": "910 Market Street",
+  "block.townmarket910.town_emblem": "910 Town Market Emblem",
+  "item.townmarket910.town_emblem_seal": "910 Town Market Emblem · Town Seal",
+  "item.townmarket910.town_emblem.hint": "Use to place one tile; sneak-use two opposite corners on the same face (one tile per block in Survival).",
+  "item.townmarket910.town_emblem.start": "First corner selected. Sneak-use on the opposite corner.",
+  "item.townmarket910.town_emblem.size": "Use one plane and a maximum of %s blocks on each side.",
+  "item.townmarket910.town_emblem.materials": "This design needs %s matching emblem tiles.",
+  "item.townmarket910.town_emblem.blocked": "The space is blocked, unsupported, unloaded, or protected."
 }
-
-

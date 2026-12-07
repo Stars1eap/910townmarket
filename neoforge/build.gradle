@@ -10,6 +10,7 @@ base {
 neoForge {
     version = neoforge_version
     validateAccessTransformers = false
+    addModdingDependenciesTo(sourceSets.test)
 
     mods {
         townmarket {
@@ -103,3 +104,11 @@ def procurementPreviewTest = tasks.register('procurementPreviewTest', JavaExec) 
     mainClass = 'com.starsleap.townmarket.ProcurementPreviewTest'
 }
 tasks.named('check') { dependsOn procurementPreviewTest }
+
+def townRepairGenerationTest = tasks.register('townRepairGenerationTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    classpath = sourceSets.test.output + sourceSets.main.runtimeClasspath
+    mainClass = 'com.starsleap.townmarket.TownRepairGenerationTest'
+}
+tasks.named('check') { dependsOn townRepairGenerationTest }

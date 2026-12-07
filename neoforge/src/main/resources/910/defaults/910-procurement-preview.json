@@ -13,6 +13,12 @@
     "workshopContractDeliveries": 2,
     "rareDeliveries": 16
   },
+  "contribution": {
+    "first": 14,
+    "repeat": 10,
+    "routine": 7,
+    "minimum": 3
+  },
   "contracts": {
     "farm": {
       "itemId": "minecraft:wheat",

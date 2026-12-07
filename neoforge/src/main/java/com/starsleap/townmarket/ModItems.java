@@ -81,6 +81,11 @@ public final class ModItems {
             ITEMS.registerSimpleBlockItem("market_stock_chest", ModBlocks.MARKET_STOCK_CHEST);
     public static final DeferredItem<net.minecraft.world.item.BlockItem> MARKET_BANNER =
             ITEMS.registerSimpleBlockItem("market_banner", ModBlocks.MARKET_BANNER);
+    public static final DeferredItem<TownEmblemItem> TOWN_EMBLEM = ITEMS.registerItem(
+            "town_emblem", properties -> new TownEmblemItem(ModBlocks.TOWN_EMBLEM.get(), properties, false),
+            Item.Properties::useBlockDescriptionPrefix);
+    public static final DeferredItem<TownEmblemItem> TOWN_EMBLEM_SEAL = ITEMS.registerItem(
+            "town_emblem_seal", properties -> new TownEmblemItem(ModBlocks.TOWN_EMBLEM.get(), properties, true));
     public static final DeferredItem<net.minecraft.world.item.BlockItem> TOWN_NOTICE_BOARD =
             ITEMS.registerSimpleBlockItem("town_notice_board", ModBlocks.TOWN_NOTICE_BOARD);
     public static final DeferredItem<net.minecraft.world.item.BlockItem> NORTH_GATE_LANTERN =
@@ -105,6 +110,8 @@ public final class ModItems {
                                 output.accept(MARKET_CRATE.get());
                                 output.accept(MARKET_STOCK_CHEST.get());
                                 output.accept(MARKET_BANNER.get());
+                                output.accept(TOWN_EMBLEM.get());
+                                output.accept(TOWN_EMBLEM_SEAL.get());
                                 output.accept(TOWN_NOTICE_BOARD.get());
                                 output.accept(NORTH_GATE_LANTERN.get());
                             })

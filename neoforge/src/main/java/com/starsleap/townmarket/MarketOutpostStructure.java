@@ -57,12 +57,13 @@ public final class MarketOutpostStructure extends Structure {
                     return Optional.of(new Site(center, sampleHeightGrid(terrain, origin,
                             MarketTownPlacement.usesWideLandscape(state) ? MarketTownHeightGrid.LANDSCAPE_EXTENT
                                     : MarketTownHeightGrid.OLD_LANDSCAPE_EXTENT, true,
-                            MarketTownPlacement.usesCivicLayout(state), MarketTownPlacement.usesTownHallLayout(state))));
+                            MarketTownPlacement.usesCivicLayout(state), MarketTownPlacement.usesTownHallLayout(state),
+                            MarketTownPlacement.usesRepairLayout(state))));
                 }
                 boolean expanded = MarketTownPlacement.usesExpandedDistricts(state);
                 BlockPos origin = findLocalSite(context, center, expanded);
                 int extent = expanded ? MarketTownHeightGrid.DISTRICT_EXTENT : MarketTownHeightGrid.EXTENT;
-                return Optional.ofNullable(origin).map(pos -> new Site(center, sampleHeightGrid(terrain, pos, extent, MarketTownPlacement.usesGradedStreets(state), false, false)));
+                return Optional.ofNullable(origin).map(pos -> new Site(center, sampleHeightGrid(terrain, pos, extent, MarketTownPlacement.usesGradedStreets(state), false, false, false)));
             });
         }
         if (site.isEmpty()) {
@@ -92,7 +93,8 @@ public final class MarketOutpostStructure extends Structure {
             int extent,
             boolean gradedStreets,
             boolean civicLayout,
-            boolean townHallLayout
+            boolean townHallLayout,
+            boolean repairLayout
     ) {
         int span = extent * 2;
         int step = MarketTownHeightGrid.STEP;
@@ -112,10 +114,10 @@ public final class MarketOutpostStructure extends Structure {
                         ? source.ground(worldX, worldZ) : y;
             }
         }
-        var terrain = new MarketTownHeightGrid(origin, step, grid, values, ground, extent, null, false, false, false, false, false, false, false);
+        var terrain = new MarketTownHeightGrid(origin, step, grid, values, ground, extent, null, false, false, false, false, false, false, false, repairLayout);
         return terrain.expanded() ? new MarketTownHeightGrid(origin, step, grid, values, ground, extent,
                 findHarbor(source, terrain), true, gradedStreets, terrain.wide(), terrain.wide() && gradedStreets,
-                terrain.wide() && gradedStreets, civicLayout, townHallLayout) : terrain;
+                terrain.wide() && gradedStreets, civicLayout, townHallLayout, repairLayout) : terrain;
     }
 
     private static MarketTownHeightGrid.Harbor findHarbor(TerrainSource source, MarketTownHeightGrid terrain) {
@@ -160,18 +162,22 @@ public final class MarketOutpostStructure extends Structure {
                             || TownMarketTownBuilder.harborConflictsWithTower(terrain, x, z, direction)) {
                         continue;
                     }
-                    BlockPos ocean = shore.relative(direction, 49);
+                    int gate = terrain.repairLayout() && approachWall < -10
+                            ? TownMarketTownBuilder.findWaterGate(terrain, x, z, waterY, direction) : 0;
+                    // Shift the ocean check beyond the wall instead of rejecting an
+                    // enclosed-looking inner bay before checking its mouth.
+                    BlockPos ocean = shore.relative(direction, gate > 0 ? Math.max(49, gate + 20) : 49);
                     if (!isOcean(biomes, ocean.getX(), waterY, ocean.getZ())
-                            || terrain.landscaped() && !openOcean(biomes, shore, direction, waterY)) {
+                            || terrain.landscaped() && !openOcean(biomes, gate > 0 ? shore.relative(direction, gate - 29) : shore, direction, waterY)) {
                         continue;
                     }
                     double frontage = Math.min(Math.abs(x) + 18, Math.abs(Math.abs(x) - 46));
                     if (approachWall > 0) frontage = Math.abs(x) + 45;
                     if (wall >= -8) frontage += 5;
-                    var harbor = new MarketTownHeightGrid.Harbor(x, z, waterY, direction);
+                    var harbor = new MarketTownHeightGrid.Harbor(x, z, waterY, direction, gate);
                     int shipRoom = terrain.landscaped() && TownMarketTownBuilder.harborShipSide(terrain, harbor) == 0 ? 60 : 0;
                     candidates.add(new Candidate(harbor,
-                            frontage + Math.abs(landY - sea - 1) * 3 + Math.hypot(x, z) * 0.15 + shipRoom));
+                            frontage + Math.abs(landY - sea - 1) * 3 + Math.hypot(x, z) * 0.15 + (gate > 0 ? -200 : shipRoom)));
                 }
             }
         }
@@ -185,6 +191,16 @@ public final class MarketOutpostStructure extends Structure {
                     var pos = shore.relative(harbor.seaward(), length).relative(harbor.seaward().getClockWise(), width);
                     clear = source.surface(pos.getX(), pos.getZ()) == waterY
                             && source.ground(pos.getX(), pos.getZ()) <= waterY - 2;
+                }
+            }
+            if (harbor.innerBay()) {
+                int length = harbor.waterGate();
+                for (int d = Math.min(29, length - 13); d <= length + 14 && clear; d++) {
+                    for (int w = -5; w <= 5 && clear; w++) {
+                        BlockPos pos = shore.relative(harbor.seaward(), d).relative(harbor.seaward().getClockWise(), w);
+                        clear = source.surface(pos.getX(), pos.getZ()) == waterY
+                                && source.ground(pos.getX(), pos.getZ()) <= waterY - 2;
+                    }
                 }
             }
             if (clear) return harbor;
@@ -273,7 +289,7 @@ public final class MarketOutpostStructure extends Structure {
                 fallback = site;
             }
             if (candidate.coastal() && surveyedCoasts++ < 12) {
-                var terrain = sampleHeightGrid(source, site, MarketTownHeightGrid.OLD_LANDSCAPE_EXTENT, true, false, false);
+                var terrain = sampleHeightGrid(source, site, MarketTownHeightGrid.OLD_LANDSCAPE_EXTENT, true, false, false, true);
                 if (terrain.harbor() != null) return site;
             }
             if (fallback != null && !candidate.coastal() && checked >= 60) break;

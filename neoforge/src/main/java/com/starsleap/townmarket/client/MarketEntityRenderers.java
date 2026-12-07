@@ -47,6 +47,7 @@ public final class MarketEntityRenderers {
                 ModEntities.TOWN_RESIDENT.get(),
                 TownResidentRenderer::new
         );
+        event.registerBlockEntityRenderer(ModBlockEntities.TOWN_EMBLEM.get(), TownEmblemRenderer::new);
         event.registerBlockEntityRenderer(
                 ModBlockEntities.MARKET_BANNER.get(),
                 MarketBannerRenderer::new

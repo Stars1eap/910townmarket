@@ -10,7 +10,7 @@ final class TownLifeRules {
         INN("innkeeper", "从旅店取回旧灯零件", null),
         FORGE("blacksmith", "把旧灯零件交给铁匠", "旧灯零件"),
         GATE("gatekeeper", "把修好的灯送到北门", "修好的北门灯"),
-        RETURN("vendor", "把换灯消息带回交易厅", null),
+        RETURN("vendor", "回市政厅告诉阿玖北门已经换灯", null),
         DONE("", "", null);
 
         final String speaker;

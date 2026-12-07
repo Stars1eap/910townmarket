@@ -43,7 +43,10 @@ public final class GuardDialogueMenu extends TownMarketMenu {
 
     static void open(ServerPlayer player, MarketGuard guard) {
         if (!canTalk(player, guard)) return;
+        TownVisits.meetPerson(player, guard.getStringUUID(), TownCharacters.guardName(guard), "guard");
         SimpleContainer container = new SimpleContainer(54);
+        String portrait = guard.holdsGuardBow() ? "archer" : "guard";
+        if (guard.skinVariant() != 0) portrait += "_" + guard.skinVariant();
         player.openMenu(new SimpleMenuProvider(
                 (id, inventory, ignored) -> new GuardDialogueMenu(
                         id,
@@ -52,7 +55,7 @@ public final class GuardDialogueMenu extends TownMarketMenu {
                         player,
                         guard
                 ),
-                Component.literal(guard.holdsGuardBow() ? "townmarket910:dialogue_guard|archer" : "townmarket910:dialogue_guard")
+                Component.literal("townmarket910:dialogue_guard|" + portrait)
         ));
     }
 
@@ -62,7 +65,8 @@ public final class GuardDialogueMenu extends TownMarketMenu {
         container.setItem(4, named(
                 Items.IRON_HELMET,
                 TownCharacters.guardName(guard),
-                "“" + character.greeting() + "”"
+                TownVisits.acquaintanceLine(player, guard.getStringUUID(), "“" + character.greeting() + "”",
+                        "“又是你。等我数完这一轮岗，就能聊两句。”")
         ));
         option(10, Items.BOOK, character.work().question(), "打听这一带的守备工作。");
         option(11, Items.COMPASS, "该怎么去市政厅？", "请守卫指路。");
@@ -88,7 +92,15 @@ public final class GuardDialogueMenu extends TownMarketMenu {
             case 15 -> TownCharacters.offDuty(guard).reply();
             default -> throw new IllegalArgumentException("Unknown guard dialogue option: " + option);
         };
-        container.setItem(4, named(Items.IRON_HELMET, TownCharacters.guardName(guard), "“" + response + "”"));
+        int topic = switch (option) {
+            case 10 -> 0;
+            case 12 -> 1;
+            case 15 -> 2;
+            default -> -1;
+        };
+        boolean learned = topic >= 0 && TownVisits.discuss(player, guard.getStringUUID(), topic);
+        container.setItem(4, named(Items.IRON_HELMET, TownCharacters.guardName(guard), learned
+                ? new String[]{"“" + response + "”", "新话题 · 个人好感 +1"} : new String[]{"“" + response + "”"}));
         option(10, Items.ARROW, "继续交谈", "回到话题列表。");
         flush();
     }

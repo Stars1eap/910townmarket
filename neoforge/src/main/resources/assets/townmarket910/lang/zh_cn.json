@@ -31,7 +31,12 @@
   "entity.townmarket910.market_vendor": "黑市掮客",
   "entity.townmarket910.market_guard": "910 黑市守卫",
   "entity.townmarket910.town_resident": "910 菜市场居民",
-  "block.townmarket910.banner.market_910": "910 菜市街"
+  "block.townmarket910.banner.market_910": "910 菜市街",
+  "block.townmarket910.town_emblem": "910 菜市场标识板",
+  "item.townmarket910.town_emblem_seal": "910 菜市场标识板 · 镇印",
+  "item.townmarket910.town_emblem.hint": "右键放一格；潜行右键选同一平面的两个对角（生存每格消耗一块）。",
+  "item.townmarket910.town_emblem.start": "已选定首角；再潜行右键选择对角。",
+  "item.townmarket910.town_emblem.size": "标识板需要同一平面，宽、高均不能超过 %s 格。",
+  "item.townmarket910.town_emblem.materials": "需要 %s 块同款标识板。",
+  "item.townmarket910.town_emblem.blocked": "选区被占用、没有实心背板、未加载，或无权在此放置。"
 }
-
-

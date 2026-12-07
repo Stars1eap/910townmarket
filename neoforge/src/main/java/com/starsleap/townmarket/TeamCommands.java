@@ -450,7 +450,7 @@ public final class TeamCommands {
 
     private static int giveTeamBook(ServerPlayer player, ServerPlayer target) {
         if (TownMarketMod.procurementEnabled()) {
-            fail(player, "采购前瞻的终端需由符合资格的团队成员到阿九工作台组装。");
+            fail(player, "采购前瞻的终端需由符合资格的团队成员到阿玖工作台组装。");
             return 0;
         }
         MarketState team = TownMarketMod.marketFor(player);

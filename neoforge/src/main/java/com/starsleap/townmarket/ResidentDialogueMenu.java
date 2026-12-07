@@ -63,7 +63,7 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
         if (!canTalkTo(player, resident)) {
             return;
         }
-        TownVisits.meet(player, special ? role : "resident");
+        TownVisits.meetPerson(player, resident.getStringUUID(), residentName, special ? role : "resident");
         String portrait = special ? role : "resident";
         if (!special && resident instanceof TownResident townResident) {
             portrait = "resident_" + townResident.skinVariant();
@@ -87,13 +87,10 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
     private void rebuildRoot() {
         replied = false;
         setNodeIfAbsent("resident:root");
-        boolean returning = !"resident:root".equals(
-                TownMarketMod.teamStore().dialogueNodes.get(dialogueKey)
-        );
         clear();
         container.setItem(4, named(Items.EMERALD, residentName,
-                returning ? "你又遇见了" + residentName + "。" : "你和" + residentName + "打了个招呼。",
-                "“" + character.greeting() + "”"));
+                TownVisits.acquaintanceLine(player, resident.getStringUUID(),
+                        "“" + character.greeting() + "”", "“" + TownCharacters.familiar(resident, role) + "”")));
         topicOption(10, character.work());
         String errand = errandOption();
         if (errand != null) {
@@ -105,9 +102,9 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
         String story = storyOption();
         if (story != null) {
             option(12, Items.LANTERN, story, TownStory.TITLE);
-            topicOption(17, TownCharacters.personal(resident));
+            topicOption(17, TownCharacters.personal(resident, role));
         } else {
-            topicOption(12, TownCharacters.personal(resident));
+            topicOption(12, TownCharacters.personal(resident, role));
         }
         option(13, Items.COMPASS, "告辞", "结束交谈。");
         if (special) {
@@ -125,9 +122,10 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
         option(slot, Items.BOOK, topic.question(), "和这位镇民聊聊。");
     }
 
-    private void discuss(TownCharacters.Topic topic) {
-        setNode("resident:conversation");
-        showReply(Items.BOOK, topic.question(), List.of("“" + topic.reply() + "”"));
+    private void discuss(int index, TownCharacters.Topic topic) {
+        boolean learned = TownVisits.discuss(player, resident.getStringUUID(), index);
+        String reply = "“" + topic.reply() + "”";
+        showReply(Items.BOOK, topic.question(), learned ? List.of(reply, "新话题 · 个人好感 +1") : List.of(reply));
     }
 
     private String storyOption() {
@@ -166,24 +164,24 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
             if (replied) {
                 rebuildRoot();
             } else {
-                discuss(character.work());
+                discuss(0, character.work());
             }
         } else if (slotId == 11 && !replied) {
             if (errandOption() != null) {
                 showReply(Items.WRITABLE_BOOK, TownErrands.title(role), TownErrands.act(player, role));
             } else {
-                discuss(character.past());
+                discuss(1, character.past());
             }
         } else if (slotId == 12 && !replied) {
             if (storyOption() != null) {
                 tellStory();
             } else {
-                discuss(TownCharacters.personal(resident));
+                discuss(2, TownCharacters.personal(resident, role));
             }
         } else if (slotId == 16 && !replied && errandOption() != null) {
-            discuss(character.past());
+            discuss(1, character.past());
         } else if (slotId == 17 && !replied && storyOption() != null) {
-            discuss(TownCharacters.personal(resident));
+            discuss(2, TownCharacters.personal(resident, role));
         } else if (slotId == 14 && !replied) {
             if (special) performService();
             else if (!TownNpcLoader.visitorPosts(player).isEmpty()) TownJournalMenu.open(player, 13);

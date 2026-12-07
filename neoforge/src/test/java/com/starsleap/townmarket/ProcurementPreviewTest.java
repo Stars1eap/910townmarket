@@ -9,6 +9,7 @@ public final class ProcurementPreviewTest {
     public static void main(String[] args) throws Exception {
         Path root = Files.createTempDirectory("910-procurement-test-").toRealPath();
         try {
+            verifySlowerContribution(root);
             verifyWorldIsolationAndStages(root);
             verifyPricing(root);
             verifyAbsoluteLimits();
@@ -27,12 +28,63 @@ public final class ProcurementPreviewTest {
         }
     }
 
+    private static void verifySlowerContribution(Path root) throws Exception {
+        var base = root.resolve("contribution/data/townmarket910");
+        var config = base.resolve("config");
+        var rules = ProcurementRules.load(config);
+        var id = UUID.randomUUID();
+        var teamsFile = base.resolve("teams.json");
+        var store = TeamStore.load(teamsFile);
+        var progress = store.createTeam(id, "Test").procurement;
+        progress.fortress = true;
+        var farm = rules.contracts().getFirst();
+        check(rules.nextContribution(progress, farm, 0) == 14, "first order is worth fourteen points");
+        check(rules.recordDelivery(progress, farm, 0) == 14 && progress.contribution() == 14,
+                "award agrees with preview and is reflected in the team total");
+        check(rules.recordDelivery(progress, farm, 0) == 0, "cannot split or repeat a same-day contract");
+        check(rules.nextContribution(progress, farm, 1) == 10, "a repeated contract earns less");
+        for (int day = 1; day < 5; day++) rules.recordDelivery(progress, farm, day);
+        check(progress.contribution() < 50 && !rules.qualified(progress), "five repeat orders no longer unlock the terminal");
+        check(rules.nextContribution(progress, rules.contracts().get(1), 5)
+                > rules.nextContribution(progress, farm, 5), "varied supplies earn more than the same staple");
+        for (int day = 5; day < 35; day++) rules.recordDelivery(progress, farm, day);
+        check(rules.qualified(progress), "steady farming still qualifies eventually");
+        check(rules.nextContribution(progress, farm, 35) == 3, "late repeat orders reach the configured floor");
+        check(store.save(teamsFile) && TeamStore.load(teamsFile).teamFor(id).procurement.contribution() == progress.contribution(),
+                "earned rather than recomputed contribution persists");
+        Path oldFile = base.resolve("legacy-teams.json");
+        Files.writeString(oldFile, """
+                {"teams":{"default":{"id":"default","procurement":{"counts":{"farm":5},"fortress":true}}}}
+                """);
+        var legacy = TeamStore.load(oldFile).teams.get(TeamStore.DEFAULT_TEAM_ID).procurement;
+        check(legacy.contribution() == 100 && rules.qualified(legacy), "upgrading preserves previously earned qualification");
+        check(rules.recordDelivery(legacy, farm, 5) == 3 && legacy.contribution() == 103, "subsequent orders use the new rule");
+        Path custom = root.resolve("contribution-custom/data/townmarket910/config");
+        Files.createDirectories(custom);
+        Files.writeString(custom.resolve("910-procurement-preview.json"), "{\"contribution\":{\"first\":9}}");
+        check(ProcurementRules.load(custom).nextContribution(new ProcurementRules.Progress(), farm, 0) == 9
+                && rules.nextContribution(new ProcurementRules.Progress(), farm, 0) == 14, "world-scoped contribution overrides");
+    }
+
     private static void verifyVisitorProfiles(Path root) {
         UUID player = UUID.randomUUID();
         UUID otherPlayer = UUID.randomUUID();
         Path world = root.resolve("visitor-first/data/townmarket910/teams.json");
         var store = TeamStore.load(world);
         var visitor = store.visitor(player);
+        check(visitor.meetPerson("first-guard", "白砚", "guard")
+                && visitor.meetPerson("second-guard", "秦禾", "guard"), "guards have separate records");
+        check(visitor.discuss("first-guard", 0) && !visitor.discuss("first-guard", 0)
+                && visitor.discuss("second-guard", 0), "each topic counts once per person");
+        check(visitor.discuss("first-guard", 1) && store.save(world), "visitor conversations can be saved");
+        var loadedVisitor = TeamStore.load(world).visitor(player);
+        check(loadedVisitor.affinity(loadedVisitor.person("first-guard")) == 3
+                && loadedVisitor.affinity(loadedVisitor.person("second-guard")) == 2,
+                "personal relationships persist separately");
+        check(TeamStore.load(world).visitor(otherPlayer).person("first-guard") == null
+                && TeamStore.load(root.resolve("independent/data/townmarket910/teams.json"))
+                        .visitor(player).person("first-guard") == null,
+                "personal relationships stay with the player and world");
         check(visitor.identity() == null && visitor.affinity("vendor") == -1,
                 "an untouched visitor starts with unknown contacts");
         check(visitor.register(TownVisitProfile.Identity.TRADER)
@@ -176,39 +228,25 @@ public final class ProcurementPreviewTest {
         var progress = team.procurement;
         check(!rules.qualified(progress), "new team cannot craft");
         for (var contract : rules.contracts()) {
-            check(progress.recordDelivery(contract, 0), "each contract can be turned in once per day");
+            check(rules.recordDelivery(progress, contract, 0) == 14, "first orders can be delivered once per day");
             check(rules.reservedForContracts(contract.itemId()), "contract inputs are reserved from direct purchase");
-            check(!store.teamFor(partner).procurement.recordDelivery(contract, 0), "same-day quota is shared by team");
+            check(rules.recordDelivery(store.teamFor(partner).procurement, contract, 0) == 0, "same-day quota is shared by team");
         }
-        check(progress.contribution() == 80 && !rules.qualified(progress), "four contracts do not qualify");
-        var farm = rules.contracts().getFirst();
-        check(progress.recordDelivery(farm, 1), "next day clears individual delivery quota");
-        check(progress.contribution() == 100 && !rules.qualified(progress), "five contracts still require the fortress");
+        check(progress.contribution() == 56 && !rules.qualified(progress), "four contracts do not qualify");
+        for (int day = 1; day < 4; day++) for (var contract : rules.contracts()) {
+            check(rules.recordDelivery(progress, contract, day) > 0, "next day clears individual delivery quotas");
+        }
+        check(progress.total() == 16 && progress.contribution() >= 100 && !rules.qualified(progress),
+                "contribution alone does not replace the fortress milestone");
         progress.fortress = true;
-        check(rules.qualified(progress) && rules.allows(progress, "basic"), "qualified at 100 plus fortress");
-        check(!rules.allows(progress, "workshop"), "workshop requires additional delivery progress");
-        var workshop = rules.contracts().getLast();
-        check(progress.recordDelivery(workshop, 1), "second workshop contract delivered");
-        check(rules.allows(progress, "workshop"), "six contracts including two workshop unlock workshop");
-        check(!rules.allows(progress, "rare"), "rare goods still require exploration or more contracts");
-        progress.endCity = true;
-        check(rules.allows(progress, "rare"), "end city opens rare after workshop");
-        check(!rules.allows(progress, "module_ae2"), "installed mod still needs its branch threshold");
-
-        var farmingOnly = new ProcurementRules.Progress();
-        farmingOnly.fortress = true;
-        for (int day = 0; day < 16; day++) {
-            check(farmingOnly.recordDelivery(farm, day), "farming must be a complete non-exploration route after fortress");
-            if (day == 7) {
-                check(rules.workshop(farmingOnly) && !rules.rare(farmingOnly), "eight farming orders open workshop only");
-            }
-        }
-        check(rules.rare(farmingOnly) && !farmingOnly.endCity, "sixteen farm orders open rare without end-city exploration");
+        check(rules.qualified(progress) && rules.allows(progress, "basic"), "qualified with threshold plus fortress");
+        check(rules.allows(progress, "workshop") && rules.allows(progress, "rare"), "stage requirements still use completed contracts");
+        check(!rules.allows(progress, "module_ae2"), "optional branch still needs its delivery threshold");
+        var farm = rules.contracts().getFirst();
         MarketState otherTeam = store.createTeam(UUID.randomUUID(), "另一采购组");
-        check(otherTeam.procurement.recordDelivery(farm, 1), "another team has its own quota for the same contract");
-
-        for (int day = 2; day < 16; day++) {
-            check(progress.recordDelivery(farm, day), "repeat farming can advance later stages");
+        check(rules.recordDelivery(otherTeam.procurement, farm, 1) == 14, "another team has its own quota for the same contract");
+        for (int day : new int[]{4, 5, 6, 15}) {
+            check(rules.recordDelivery(progress, farm, day) > 0, "repeat farming can advance later stages");
         }
         check(rules.allows(progress, "module_ae2"), "optional branch opens at twenty without a mod-ID prerequisite");
         check(!rules.allows(progress, "unknown"), "unconfigured stage cannot authorize goods");
@@ -259,10 +297,10 @@ public final class ProcurementPreviewTest {
                 "existing pricing files receive any missing absolute limit settings");
         var shortProgress = new ProcurementRules.Progress();
         shortProgress.fortress = true;
-        for (int day = 0; day < 3; day++) {
-            check(shortProgress.recordDelivery(farmOverride, day), "configured contract earns ordinary progression");
+        for (int day = 0; day < 20; day++) {
+            check(customized.recordDelivery(shortProgress, farmOverride, day) > 0, "configured contract earns ordinary progression");
         }
-        check(customized.qualified(shortProgress) && !rules.qualified(shortProgress), "world-specific qualification is respected");
+        check(customized.qualified(shortProgress) && shortProgress.contribution() < rules.qualifications().terminalContribution(), "world-specific qualification is respected");
         check(ProcurementRules.load(secondConfig).qualifications().terminalContribution() == 100,
                 "other world keeps its qualification defaults");
     }

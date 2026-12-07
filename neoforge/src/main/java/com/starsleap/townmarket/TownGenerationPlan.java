@@ -38,6 +38,7 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
     private static final Map<StructureTemplateManager, Map<Key, TownGenerationPlan>> PLANS = new WeakHashMap<>();
 
     private final Map<Long, List<Placement>> chunks = new HashMap<>();
+    private final Map<Long, Map<Long, Long>> clearWalkways = new HashMap<>();
     private final Map<Long, Map<Long, Integer>> clearColumns = new HashMap<>();
     private final Map<Long, Map<Long, FoundationColumn>> townFoundations = new HashMap<>();
     private final Map<String, BlockPos> npcPosts = new HashMap<>();
@@ -51,12 +52,12 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
 
     private TownGenerationPlan(StructureTemplateManager templates, long seed,
                                MarketTownHeightGrid heights) {
-        for (Identifier id : TownMarketTownBuilder.templateIds()) {
+        for (Identifier id : TownMarketTownBuilder.templateIds(heights)) {
             if (sizes.containsKey(id)) continue;
             templates.get(id).ifPresent(template -> {
                 sizes.put(id, template.getSize());
                 if (heights.expanded() && id.getPath().startsWith("imported/")) {
-                    captureFoundation(id, template, heights.landscaped(), heights.finishedRoads());
+                    captureFoundation(id, template, heights);
                 }
                 if (heights.wide() && id.getPath().endsWith("chinese_street_lantern")) {
                     captureDetail(template, TownMarketTownBuilder.LANTERN_ARM, new BlockPos(0, 0, 3), new Vec3i(3, 8, 4));
@@ -104,7 +105,8 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
         sizes.put(id, size);
     }
 
-    private void captureFoundation(Identifier id, StructureTemplate template, boolean landscaped, boolean finishedRoads) {
+    private void captureFoundation(Identifier id, StructureTemplate template, MarketTownHeightGrid heights) {
+        boolean landscaped = heights.landscaped(), finishedRoads = heights.finishedRoads();
         CompoundTag tag = template.save(new CompoundTag());
         ListTag blocks = tag.getListOrEmpty("blocks");
         ListTag palette = tag.getListOrEmpty("palette");
@@ -158,6 +160,7 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
         boolean landscape = path.endsWith("cherry_pond") || path.endsWith("leviathan_lighthouse")
                 || path.endsWith("crying_creeper_temple");
         ListTag kept = new ListTag();
+        Map<Integer, Integer> stairStates = new HashMap<>();
         Map<Long, BlockPos> footing = new HashMap<>();
         Map<Long, BlockPos> occupied = new HashMap<>();
         for (int index = 0; index < blocks.size(); index++) {
@@ -171,6 +174,24 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
             if (finishedRoads && path.endsWith("medieval_bridge") && y >= 8) continue;
             var materialState = palette.getCompoundOrEmpty(block.getIntOr("state", 0));
             String materialId = materialState.getStringOr("id", "");
+            if (heights.repairLayout() && path.endsWith("crying_creeper_temple")
+                    && materialId.equals("minecraft:spruce_stairs") && templeClimbingStair(x, y, z)) {
+                int original = block.getIntOr("state", 0);
+                var properties = materialState.getCompoundOrEmpty("properties");
+                var direction = net.minecraft.core.Direction.byName(properties.getStringOr("facing", ""));
+                if (direction != null && properties.getStringOr("half", "").equals("bottom")) {
+                    int replacement = stairStates.computeIfAbsent(original, ignored -> {
+                        CompoundTag corrected = materialState.copy();
+                        corrected.getCompoundOrEmpty("properties").putString("facing", direction.getOpposite().getSerializedName());
+                        int indexOfReplacement = palette.size();
+                        palette.add(corrected);
+                        return indexOfReplacement;
+                    });
+                    block = block.copy();
+                    block.putInt("state", replacement);
+                    changedPalette = true;
+                }
+            }
             if (ruinBedState >= 0 && y == 0 && materialId.equals("minecraft:water")) {
                 block = block.copy();
                 block.putInt("state", ruinBedState);
@@ -230,6 +251,17 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
         }
     }
 
+    // Interior flights in the source schematic, before the whole temple is rotated.
+    private static boolean templeClimbingStair(int x, int y, int z) {
+        if ((x == 23 || x == 24) && y >= 1 && y <= 3) return z == y + 6;
+        if (x == 27 && y >= 4 && y <= 6) return z == y + 13;
+        if (x == 28 && y >= 7 && y <= 11) return z == 26 - y;
+        if (x == 27 && y >= 12 && y <= 14) return z == y + 3;
+        return (z == 19 && (y >= 15 && y <= 20 && x + y == 39
+                || y >= 15 && y <= 17 && x + y == 27 || y >= 21 && y <= 24 && x + y == 33))
+                || z == 18 && y >= 18 && y <= 20 && y - x == 8;
+    }
+
     private static boolean isSceneryBase(String path, String material) {
         return switch (material) {
             case "minecraft:cyan_terracotta" -> path.endsWith("trading_hall") || path.endsWith("guild_hall");
@@ -251,16 +283,24 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
         }
         Key key = new Key(seed, heights.origin(), heights.extent(), heights.farmApproaches(),
                 heights.gradedStreets(), heights.finishedRoads(), heights.connectedFrontages(), heights.furnishedFrontages(),
-                heights.civicLayout(), heights.townHallLayout());
+                heights.civicLayout(), heights.townHallLayout(), heights.repairLayout());
         return worldPlans.computeIfAbsent(key, ignored -> new TownGenerationPlan(templates, key.seed(), heights));
     }
 
     Set<BlockPos> placeChunk(WorldGenLevel world, ChunkPos chunk, BoundingBox bounds) {
+        return placeChunk(world, chunk, bounds, TownMarketTownBuilder.templatePlacer(world, fittedTemplates));
+    }
+
+    Set<BlockPos> placeChunk(WorldGenLevel world, ChunkPos chunk, BoundingBox bounds, StructureTemplateManager manager) {
+        return placeChunk(world, chunk, bounds, TownMarketTownBuilder.templatePlacer(world, manager, fittedTemplates));
+    }
+
+    private Set<BlockPos> placeChunk(WorldGenLevel world, ChunkPos chunk, BoundingBox bounds,
+                                     TownMarketTownBuilder.TemplatePlacer templates) {
         List<Placement> placements = chunks.get(chunk.pack());
         if (placements == null) {
             return Set.of();
         }
-        var templates = TownMarketTownBuilder.templatePlacer(world, fittedTemplates);
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         // At top_layer_modification the live surface includes trees and other features.
         // Clear it before any of the town's own templates or garden trees are placed.
@@ -296,6 +336,16 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
         for (Placement placement : placements) {
             placement.place(world, bounds, templates, cursor);
         }
+        // The natural-terrain pass is deliberately first; the protected headroom pass
+        // is last so no template trim or later terrain fill can cut the public path.
+        clearWalkways.getOrDefault(chunk.pack(), Map.of()).forEach((position, interval) -> {
+            int x = ChunkPos.getX(position), z = ChunkPos.getZ(position);
+            int bottom = (int) (interval >> 32), top = interval.intValue();
+            for (int y = Math.max(bottom, bounds.minY()); y <= Math.min(top, bounds.maxY()); y++) {
+                cursor.set(x, y, z);
+                if (!world.getBlockState(cursor).isAir()) world.setBlock(cursor, Blocks.AIR.defaultBlockState(), 2);
+            }
+        });
         for (Placement placement : placements) {
             if (!(placement instanceof Fill fill) || !fill.state().hasBlockEntity()) {
                 continue;
@@ -357,6 +407,19 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
     @Override
     public void fill(int x1, int y1, int z1, int x2, int y2, int z2, BlockState state) {
         add(x1, z1, x2, z2, new Fill(x1, y1, z1, x2, y2, z2, state));
+    }
+
+    @Override
+    public void emblem(BlockPos pos, BlockState state, TownEmblemTile tile) {
+        add(pos.getX(), pos.getZ(), pos.getX(), pos.getZ(), new Emblem(pos.immutable(), state, tile));
+    }
+
+    @Override
+    public void clearWalkway(int x, int z, int bottom, int top) {
+        // The latest road design owns the interval. In particular, do not merge a
+        // low cut with a high bridge deck and accidentally punch through the deck.
+        clearWalkways.computeIfAbsent(ChunkPos.pack(x >> 4, z >> 4), ignored -> new HashMap<>())
+                .put(ChunkPos.pack(x, z), ((long) bottom << 32) | (top & 0xffffffffL));
     }
 
     @Override
@@ -450,7 +513,7 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
 
     private record Key(long seed, BlockPos origin, int extent, boolean farmApproaches, boolean gradedStreets,
                        boolean finishedRoads, boolean connectedFrontages, boolean furnishedFrontages,
-                       boolean civicLayout, boolean townHallLayout) {
+                       boolean civicLayout, boolean townHallLayout, boolean repairLayout) {
     }
 
     private interface Placement {
@@ -477,6 +540,16 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
         public void place(WorldGenLevel world, BoundingBox bounds, TownMarketTownBuilder.TemplatePlacer templates,
                           BlockPos.MutableBlockPos cursor) {
             templates.place(id, origin, rotation, bounds, RandomSource.create(seed));
+        }
+    }
+
+    private record Emblem(BlockPos pos, BlockState state, TownEmblemTile tile) implements Placement {
+        @Override
+        public void place(WorldGenLevel world, BoundingBox bounds, TownMarketTownBuilder.TemplatePlacer templates,
+                          BlockPos.MutableBlockPos cursor) {
+            if (!bounds.isInside(pos)) return;
+            world.setBlock(pos, state, 2);
+            if (world.getBlockEntity(pos) instanceof TownEmblemBlockEntity entity) entity.setTile(tile);
         }
     }
 

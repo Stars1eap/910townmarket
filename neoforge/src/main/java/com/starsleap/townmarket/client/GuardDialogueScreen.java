@@ -65,11 +65,11 @@ public final class GuardDialogueScreen extends AbstractContainerScreen<TownMarke
         String role = separator < 0 ? "" : menuTitle.substring(separator + 1);
         String name = vendorDialogue ? "vendor" : residentDialogue
                 ? residentPortrait(role)
-                : "archer".equals(role) ? "archer" : "guard";
+                : role.matches("(?:archer|guard)(?:_[1-3])?") ? role : "guard";
         portrait = Identifier.fromNamespaceAndPath(TownMarketMod.MOD_ID, "textures/gui/portraits/" + name + ".png");
         context = procurement ? "910 菜市场 · 城镇采购"
                 : vendorDialogue || residentDialogue ? "910 菜市场 · 对话" : "910 守备队 · 对话";
-        fallbackSpeaker = vendorDialogue ? "阿九" : residentDialogue ? "镇民" : name.equals("archer") ? "弓卫" : "守卫";
+        fallbackSpeaker = vendorDialogue ? "阿玖" : residentDialogue ? "镇民" : name.startsWith("archer") ? "弓卫" : "守卫";
     }
 
     private static String residentPortrait(String role) {

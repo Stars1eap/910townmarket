@@ -56,7 +56,7 @@ final class ProcurementMenu extends TownMarketMenu {
                 lines.add("采购单价 " + unitLimitsText(pricing.purchaseUnitLimits())
                         + " · 回收单价 " + unitLimitsText(pricing.buybackUnitLimits()) + " 小镇币");
                 if (!counter) {
-                    lines.add("到镇内找到阿九，即可交付补给和组装终端。");
+                    lines.add("到镇内找到阿玖，即可交付补给和组装终端。");
                 }
                 entry(4, Items.WRITABLE_BOOK, "910 菜市场 · 采购公函", lines.toArray(String[]::new));
                 entry(10, Items.WHEAT, counter ? "查看补给委托" : "查看补给需求", "农产、渔获、牧场、工坊。");
@@ -68,7 +68,7 @@ final class ProcurementMenu extends TownMarketMenu {
                 }
             }
             case DELIVERIES -> {
-                entry(4, Items.BARREL, "阿九的补给委托", "每单奖励 20 点团队贡献，货款存入团队余额。",
+                entry(4, Items.BARREL, "阿玖的补给委托", "轮换补给积累更快；重复提交和临近资格时贡献递减。",
                         "每种委托每队每个采购日可交付一次。采购日按世界运行时间计算。");
                 MarketState team = ProcurementService.team(player);
                 int slot = 10;
@@ -80,7 +80,7 @@ final class ProcurementMenu extends TownMarketMenu {
                     } else {
                         entry(slot++, item, contract.title() + (done ? " · 今日已交付" : ""),
                                 item.getDefaultInstance().getHoverName().getString() + " ×" + contract.amount()
-                                        + " · 货款 " + contract.payout());
+                                        + " · 货款 " + contract.payout(), "本单团队贡献 +" + nextContribution(team, contract));
                     }
                 }
                 entry(14, Items.ARROW, "返回采购公函");
@@ -88,7 +88,8 @@ final class ProcurementMenu extends TownMarketMenu {
             case CONFIRM_DELIVERY -> {
                 Item item = ProcurementService.contractItem(selected);
                 entry(4, item, selected.title(), "从背包提交 " + item.getDefaultInstance().getHoverName().getString()
-                        + " ×" + selected.amount() + "。", "团队贡献 +20，团队余额 +" + selected.payout() + "。");
+                        + " ×" + selected.amount() + "。", "团队贡献 +" + nextContribution(ProcurementService.team(player), selected)
+                        + "，团队余额 +" + selected.payout() + "。");
                 entry(10, Items.ARROW, "返回补给委托");
                 entry(14, Items.EMERALD, "确认交付");
             }
@@ -106,6 +107,10 @@ final class ProcurementMenu extends TownMarketMenu {
         }
         display.setChanged();
         broadcastChanges();
+    }
+
+    private int nextContribution(MarketState team, ProcurementRules.Contract contract) {
+        return team == null ? 0 : TownMarketMod.procurementRules().nextContribution(team.procurement, contract, ProcurementService.day(player));
     }
 
     private static String unitLimitsText(ProcurementPricing.UnitLimits limits) {

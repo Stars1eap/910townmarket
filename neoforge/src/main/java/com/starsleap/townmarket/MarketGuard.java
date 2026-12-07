@@ -394,6 +394,10 @@ public final class MarketGuard extends PathfinderMob implements RangedAttackMob 
         return isStationaryArcher() || onPlannedWallRoute() ? 56.0 : 36.0;
     }
 
+    public int skinVariant() {
+        return Math.floorMod(getUUID().hashCode(), 4);
+    }
+
     String role() {
         String stored = getPersistentData().getStringOr(ROLE_KEY, "");
         if (!stored.isBlank()) {

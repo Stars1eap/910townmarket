@@ -320,7 +320,7 @@ public final class VendorService {
                 store.vendorRewardedPlayers.add(playerId);
                 TownMarketMod.grantMarketBook(player);
                 player.sendSystemMessage(Component.literal(
-                        "阿九认可了你的长期往来，赠送并授权了 910菜市场终端。"
+                        "阿玖认可了你的长期往来，赠送并授权了 910菜市场终端。"
                 ).withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD));
             }
         }
@@ -338,7 +338,7 @@ public final class VendorService {
 
     private static VendorSession validSession(ServerPlayer player) {
         if (TownMarketMod.procurementEnabled()) {
-            player.sendSystemMessage(Component.literal("请在阿九柜台查看采购公函和补给委托。")
+            player.sendSystemMessage(Component.literal("请在阿玖柜台查看采购公函和补给委托。")
                     .withStyle(ChatFormatting.YELLOW));
             return null;
         }

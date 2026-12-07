@@ -1672,7 +1672,7 @@ public final class TownMarketMod {
             return false;
         }
         if (MarketMenu.refreshAjiuDay(player)) {
-            player.sendSystemMessage(Component.literal("阿九已经换货，请重新选择今日商品。")
+            player.sendSystemMessage(Component.literal("阿玖已经换货，请重新选择今日商品。")
                     .withStyle(ChatFormatting.YELLOW));
             return false;
         }
@@ -1880,7 +1880,7 @@ public final class TownMarketMod {
 
         if (stock != null && !stock.take(id.toString(), count)) {
             market.addBalance(cost);
-            player.sendSystemMessage(Component.literal("阿九的剩余库存不足，货款已退回。").withStyle(ChatFormatting.RED));
+            player.sendSystemMessage(Component.literal("阿玖的剩余库存不足，货款已退回。").withStyle(ChatFormatting.RED));
             return false;
         }
 
@@ -2672,7 +2672,7 @@ public final class TownMarketMod {
             if (ProcurementService.canAssemble(player) && ProcurementService.hasTerminal(player)) {
                 return true;
             }
-            player.sendSystemMessage(Component.literal("远程采购需要持有阿九工作台组装的本队终端，且采购权限有效。")
+            player.sendSystemMessage(Component.literal("远程采购需要持有阿玖工作台组装的本队终端，且采购权限有效。")
                     .withStyle(ChatFormatting.RED));
             return false;
         }

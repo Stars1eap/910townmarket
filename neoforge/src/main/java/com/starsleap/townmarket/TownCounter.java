@@ -79,6 +79,6 @@ record TownCounter(Entity merchant, String role) {
     }
 
     String name() {
-        return CENTRAL.equals(role) ? "阿九" : TownNpcServices.title(role);
+        return CENTRAL.equals(role) ? "阿玖" : TownNpcServices.title(role);
     }
 }

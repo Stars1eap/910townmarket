@@ -23,7 +23,8 @@ record MarketTownHeightGrid(
         boolean connectedFrontages,
         boolean furnishedFrontages,
         boolean civicLayout,
-        boolean townHallLayout
+        boolean townHallLayout,
+        boolean repairLayout
 ) {
     static final int STEP = 8;
     static final int EXTENT = 192;
@@ -32,7 +33,20 @@ record MarketTownHeightGrid(
     static final int OLD_LANDSCAPE_EXTENT = 328;
     static final int LANDSCAPE_EXTENT = 504;
 
-    record Harbor(int x, int z, int waterY, Direction seaward) {
+    record Harbor(int x, int z, int waterY, Direction seaward, int waterGate) {
+        Harbor(int x, int z, int waterY, Direction seaward) {
+            this(x, z, waterY, seaward, 0);
+        }
+
+        boolean innerBay() { return waterGate > 0; }
+
+        boolean inGateLane(int localX, int localZ) {
+            int dx = localX - x, dz = localZ - z;
+            var across = seaward.getClockWise();
+            int length = dx * seaward.getStepX() + dz * seaward.getStepZ();
+            int width = dx * across.getStepX() + dz * across.getStepZ();
+            return innerBay() && length >= waterGate - 13 && length <= waterGate + 14 && Math.abs(width) <= 5;
+        }
     }
 
     boolean expanded() {

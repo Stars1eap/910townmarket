@@ -159,13 +159,13 @@ def surface(atlas, uv, ramp, decoration=None, seed=0):
 
 
 SKINS = {
-    'male_light': (PEACH, '#30464a', 'plain'),
+    'male_light': (PEACH, '#386780', 'smile'),
     'male_tan': (OLIVE, '#293d37', 'stubble'),
     'male_dark': (UMBER, '#352a2a', 'beard'),
     'elder_male': (ASH, '#435454', 'elder'),
-    'female_light': (PINK, '#344b52', 'plain'),
-    'female_tan': (OLIVE, '#493432', 'plain'),
-    'female_dark': (BROWN, '#2f3c33', 'plain'),
+    'female_light': (PINK, '#557b51', 'smile'),
+    'female_tan': (OLIVE, '#6a4632', 'freckles'),
+    'female_dark': (BROWN, '#437e71', 'serious'),
     'elder_female': (ASH, '#4c3b4a', 'elder_woman'),
     'child_male': (OLIVE, '#2d4940', 'child'),
     'child_female': (PEACH, '#3a454c', 'child'),
@@ -185,6 +185,16 @@ def skin(atlas, uv, colors, eyes, features, villager=False):
             stamp(draw, 0, 2 + offset, ['.ss..s..', '.ie..ei.', '...hn...', 's.lnn..s', '.d.mm.d.'],
                   {'s': dusk, 'i': ivory, 'e': eyes, 'h': sun, 'n': mid, 'l': light, 'd': mid, 'm': shadow})
             draw.point((3, 5 + offset), fill=sun)
+            if features == 'smile':
+                draw.line((2, 6 + offset, 5, 6 + offset), fill=shadow)
+                draw.point((2, 5 + offset), fill=dusk)
+                draw.point((5, 5 + offset), fill=dusk)
+            elif features == 'freckles':
+                for x, y in ((1, 4), (2, 5), (5, 5), (6, 4)):
+                    draw.point((x, y + offset), fill=dusk)
+            elif features == 'serious':
+                draw.line((1, 2 + offset, 2, 2 + offset), fill=shadow)
+                draw.line((5, 2 + offset, 6, 2 + offset), fill=shadow)
             if features in {'elder', 'elder_woman'}:
                 draw.point((1, 5 + offset), fill=dusk)
                 draw.point((6, 5 + offset), fill=dusk)
@@ -627,10 +637,11 @@ def town_regalia(name):
     return atlas
 
 
-def market_guard(name):
-    atlas = base_skin({'guard': 'male_tan', 'archer': 'female_tan'}[name], (128, 128))
+def market_guard(name, skin_name, hair_name, eyewear='none'):
+    atlas = base_skin(skin_name, (128, 128))
     outfit(atlas, name)
-    hair(atlas, {'guard': 'short_dark', 'archer': 'smoke_braid'}[name])
+    hair(atlas, hair_name)
+    accessory(atlas, eyewear)
     cap = {
         'guard': (IRON, BRASS, 3, True),
         'archer': (PINE, GREEN, 3, False),
@@ -847,10 +858,18 @@ def images():
         portraits[role] = portrait(atlas, profile['outfit_type'], regalia=profile.get('regalia'))
         if role == 'a_jiu':
             yield TEXTURES / 'entity/market_vendor.png', atlas
-    for role in ('guard', 'archer'):
-        atlas = market_guard(role)
-        yield TEXTURES / 'entity' / f'market_{role}.png', atlas
-        portraits[role] = portrait(atlas, role, cap=role)
+    guard_variants = {
+        'guard': [('male_tan', 'short_dark'), ('female_dark', 'smoke_braid'),
+                  ('elder_male', 'silver_short', 'glasses'), ('female_light', 'auburn_wave')],
+        'archer': [('female_tan', 'smoke_braid'), ('male_light', 'hazel_crop'),
+                   ('elder_female', 'grey_bun', 'glasses'), ('male_dark', 'short_dark')],
+    }
+    for role, profiles in guard_variants.items():
+        for variant, profile in enumerate(profiles):
+            atlas = market_guard(role, *profile)
+            suffix = f'_{variant}' if variant else ''
+            yield TEXTURES / 'entity' / f'market_{role}{suffix}.png', atlas
+            portraits[f'{role}{suffix}'] = portrait(atlas, role, cap=role)
     for name in VILLAGER_WEAR:
         yield TEXTURES / 'entity' / f'{name}.png', town_villager(name)
     portraits['resident'] = portraits['resident_0']
@@ -875,10 +894,10 @@ def model_preview(atlas, name, regalia=None, skirt=False):
             paste_face(figure, atlas, uv, side, (xy[0] + x - 8, xy[1] + offset_y))
         if name.startswith('female_') or skirt:
             paste_face(figure, atlas, SKIRT, side, (4 + x, 18 + offset_y))
-        if name in {'market_guard', 'market_archer'}:
+        if name.startswith(('market_guard', 'market_archer')):
             paste_face(figure, atlas, CAP, side, (4 + x, 2))
             if side == 'back':
-                if name == 'market_archer':
+                if name.startswith('market_archer'):
                     paste_face(figure, atlas, QUIVER, 'back', (10 + x, 9))
                 else:
                     paste_face(figure, atlas, CAPE, 'back', (3 + x, 10))

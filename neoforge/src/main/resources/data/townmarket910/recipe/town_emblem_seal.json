@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "townmarket910:town_emblem",
+    "minecraft:gold_nugget"
+  ],
+  "result": {
+    "id": "townmarket910:town_emblem_seal",
+    "count": 1
+  }
+}

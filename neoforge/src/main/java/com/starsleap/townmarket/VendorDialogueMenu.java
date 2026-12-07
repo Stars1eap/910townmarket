@@ -34,6 +34,7 @@ public final class VendorDialogueMenu extends TownMarketMenu {
     }
 
     static void open(ServerPlayer player) {
+        if (VendorService.isTownPrincipal(player)) TownVisits.meetPerson(player, "vendor", "镇长 · 阿玖", "vendor");
         SimpleContainer container = new SimpleContainer(54);
         player.openMenu(new SimpleMenuProvider(
                 (id, inventory, ignored) -> new VendorDialogueMenu(
@@ -52,7 +53,7 @@ public final class VendorDialogueMenu extends TownMarketMenu {
             container.setItem(slot, ItemStack.EMPTY);
         }
         boolean principal = VendorService.isTownPrincipal(player);
-        String speaker = principal ? "镇长阿九 · 910 菜市场" : "910 行商";
+        String speaker = principal ? "镇长阿玖 · 910 菜市场" : "910 行商";
         double progress = TownMarketMod.vendorProgress(player);
         String greeting = TownMarketMod.vendorRewarded(player)
                 ? "“又见面了。货、消息，还是麻烦？”"
@@ -68,7 +69,7 @@ public final class VendorDialogueMenu extends TownMarketMenu {
         container.setItem(4, named(
                 Items.POLISHED_DEEPSLATE,
                 speaker,
-                principal ? "阿九放下手里的镇务账册。" : "行商挪开了盖着货箱的布。",
+                principal ? "阿玖放下手里的镇务账册。" : "行商挪开了盖着货箱的布。",
                 greeting,
                 relationship,
                 "“20、60、90，是三道门槛。关系越深，货越好，回收价也越高。”"
@@ -77,15 +78,17 @@ public final class VendorDialogueMenu extends TownMarketMenu {
         option(11, Items.EMERALD, "我想进货", "查看今日随机货架。");
         option(12, Items.CHEST, "处理普通杂物", "低价回收木材、矿锭和农产品。");
         if (TownMarketMod.procurementEnabled()) {
-            container.setItem(4, named(Items.WRITABLE_BOOK, speaker, "“城里的日常用度，靠各家把货送齐。”",
-                    "“等你们替城镇跑过几趟补给，又到过下界要塞，我就借你们工作台，把采购终端装起来。”"));
+            String introduction = TownVisits.acquaintanceLine(player, "vendor", "“城里的日常用度，靠各家把货送齐。”",
+                    "“记得军营和旅店借出去的那盏灯吗？那几份借条我还留着。”");
+            container.setItem(4, named(Items.WRITABLE_BOOK, speaker, introduction,
+                    "“采购公函上有每份委托的贡献和终端组装条件。”"));
             option(10, Items.WRITABLE_BOOK, "查看城镇采购公函", "交付补给、查看团队资格与组装终端。");
-            option(11, Items.EMERALD, "看看阿九的今日杂货", "游戏午夜换货，所有队伍共用库存。");
-            option(12, Items.BARREL, "在阿九柜台出售", "按镇内回收价结算。");
+            option(11, Items.EMERALD, "看看阿玖的今日杂货", "游戏午夜换货，所有队伍共用库存。");
+            option(12, Items.BARREL, "在阿玖柜台出售", "按镇内回收价结算。");
         }
         option(13, Items.COMPASS, "我只是路过", "结束交谈，不进行交易。");
         if (principal) {
-            option(15, Items.BOOK, "你为什么还亲自看账？", "聊聊阿九接手城务之前的事。");
+            option(15, Items.BOOK, "你为什么还亲自看账？", "聊聊阿玖接手城务之前的事。");
         }
         if (principal && MarketOutpostWorldgen.isCompact(player.level())) {
             String story = TownStory.option(player, TownStory.VENDOR);
@@ -135,16 +138,17 @@ public final class VendorDialogueMenu extends TownMarketMenu {
             return;
         }
         if (slotId == 15 && VendorService.isTownPrincipal(player)) {
-            showStory(Items.BOOK, "阿九 · 第一次开市",
+            TownVisits.discuss(player, "vendor", 0);
+            showStory(Items.BOOK, "阿玖 · 镇务账册",
                     "“头一次开市，我拿错了秤砣。赔足了麦子，卖麦的人才肯再来。”",
-                    "“现在，城墙、驿道、镇库都由我签字。账摊在这儿，哪一桩出了差错，我都得答得出来。”");
+                    "“北门熄灯那晚，玛拉先从旅店借油，唐砚替绕路的车夫记脚钱。东西是镇里用的，账也得由镇里认。”");
         } else if (slotId == 14 && MarketOutpostWorldgen.isCompact(player.level()) && VendorService.isTownPrincipal(player)) {
             List<String> lines = TownStory.advance(player, TownStory.VENDOR);
             String hint = TownStory.hint(player);
             if (lines.isEmpty() && hint == null) {
                 return;
             }
-            showStory(Items.LANTERN, "阿九 · " + TownStory.TITLE,
+            showStory(Items.LANTERN, "阿玖 · " + TownStory.TITLE,
                     lines.isEmpty() ? new String[]{hint} : lines.toArray(String[]::new));
         }
     }
@@ -154,7 +158,7 @@ public final class VendorDialogueMenu extends TownMarketMenu {
             container.setItem(slot, ItemStack.EMPTY);
         }
         container.setItem(4, named(icon, title, lines));
-        option(10, Items.ARROW, "继续和阿九交谈", "返回柜台。");
+        option(10, Items.ARROW, "继续和阿玖交谈", "返回柜台。");
         container.setItem(53, named(Items.BARRIER, "结束对话", "离开柜台。"));
         storyReply = true;
         container.setChanged();

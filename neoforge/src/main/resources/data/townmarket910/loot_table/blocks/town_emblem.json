@@ -1,0 +1,37 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:alternatives",
+          "children": [
+            {
+              "type": "minecraft:item",
+              "name": "townmarket910:town_emblem_seal",
+              "conditions": [
+                {
+                  "condition": "minecraft:block_state_property",
+                  "block": "townmarket910:town_emblem",
+                  "properties": {
+                    "seal": "true"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "minecraft:item",
+              "name": "townmarket910:town_emblem"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

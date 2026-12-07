@@ -25,7 +25,7 @@ final class TownVisits {
     private static final Map<UUID, Long> WARNED = new HashMap<>();
     private static final List<String> PEOPLE = List.of("vendor", "registrar", "guard", "gatekeeper", "captain",
             "innkeeper", "baker", "fisher", "gardener", "blacksmith", "quartermaster", "priest", "guildmaster",
-            "steward", "clerk", "airship", "resident", "tavern_drinker");
+            "steward", "airship", "resident", "tavern_drinker");
 
     private TownVisits() {}
 
@@ -42,6 +42,23 @@ final class TownVisits {
             TownMarketMod.saveTeamData();
             if (role.equals("vendor")) sync(player, TownVisitPayload.SYNC_ONLY);
         }
+    }
+
+    static void meetPerson(ServerPlayer player, String key, String name, String role) {
+        meet(player, role);
+        if (profile(player).meetPerson(key, name, role)) TownMarketMod.saveTeamData();
+    }
+
+    static boolean discuss(ServerPlayer player, String key, int topic) {
+        if (!profile(player).discuss(key, topic)) return false;
+        TownMarketMod.saveTeamData();
+        return true;
+    }
+
+    static String acquaintanceLine(ServerPlayer player, String key, String fallback, String familiar) {
+        var person = profile(player).person(key);
+        if (person == null || person.topics() == 0) return fallback;
+        return familiar + " · 好感 " + profile(player).affinity(person);
     }
 
     static void sync(ServerPlayer player, int notice) {
@@ -80,7 +97,7 @@ final class TownVisits {
 
     static void openRegistration(ServerPlayer player, MarketGuard registrar) {
         if (!canRegister(player, registrar)) return;
-        meet(player, "registrar");
+        meetPerson(player, registrar.getStringUUID(), TownCharacters.guardName(registrar), "registrar");
         player.openMenu(new SimpleMenuProvider((id, inventory, ignored) -> new RegistrationMenu(id, inventory, registrar),
                 Component.literal("townmarket910:dialogue_guard|registration")));
     }
@@ -94,11 +111,20 @@ final class TownVisits {
         var identity = profile.identity();
         entries.setItem(0, entry(Items.WRITTEN_BOOK, "910 菜市场好感", "访客 " + (identity == null ? "未登记" : identity.title),
                 "个人初始好感 " + (identity == null ? 0 : identity.standing) + "  ·  团队采购贡献 " + contribution));
-        for (int i = 0; i < PEOPLE.size(); i++) {
-            String role = PEOPLE.get(i);
-            int affinity = profile.affinity(role);
-            entries.setItem(i + 1, affinity < 0 ? entry(Items.PAPER, "？ 未知")
-                    : entry(Items.NAME_TAG, personName(role), "好感 " + affinity));
+        var contacts = profile.acquaintances();
+        int slot = 1;
+        for (String role : PEOPLE) {
+            var contact = contacts.stream().filter(person -> person.role().equals(role)).findFirst();
+            int affinity = contact.map(profile::affinity).orElseGet(() -> profile.affinity(role));
+            entries.setItem(slot++, affinity < 0 ? entry(Items.PAPER, "？ 未知")
+                    : entry(Items.NAME_TAG, contact.map(TownVisitProfile.Acquaintance::name).orElseGet(() -> personName(role)),
+                    "好感 " + affinity));
+        }
+        var added = new java.util.HashSet<>(PEOPLE);
+        for (var contact : contacts) {
+            if (added.remove(contact.role())) continue;
+            if (slot >= entries.getContainerSize()) break;
+            entries.setItem(slot++, entry(Items.NAME_TAG, contact.name(), "好感 " + profile.affinity(contact)));
         }
         player.openMenu(new SimpleMenuProvider((id, inventory, ignored) -> new TownMarketMenu(id, inventory, entries),
                 Component.literal("townmarket910:people_journal")));
@@ -106,7 +132,7 @@ final class TownVisits {
 
     private static String personName(String role) {
         return switch (role) {
-            case "vendor" -> "阿九";
+            case "vendor" -> "阿玖";
             case "registrar" -> "边境登记官";
             case "guard" -> "城防卫兵";
             case "resident" -> "城镇居民";
@@ -167,9 +193,10 @@ final class TownVisits {
                 tellingStory = !tellingStory;
                 for (int slot = 10; slot <= 15; slot++) display.setItem(slot, ItemStack.EMPTY);
                 if (tellingStory) {
+                    discuss(serverPlayer, registrar.getStringUUID(), 0);
                     String story = TownCharacters.northRegistrar(registrar)
-                            ? "第一次雪下到门口的时候，等查货的车从墙边排过了桥。我记了每个车夫的名字，第二天把册子带到这里。"
-                            : "收麦那个月，有孩子为给家里送饭和车队挤在一起。我请阿九把登记桌移到麦田外头，现在他们可以从支路回家。";
+                            ? "北门灯灭那晚，我把排队的车夫和孩子分开记，省得有人走丢。后来伊森留在城门管换灯，我把名册带到哨塔。"
+                            : "北门封了一会儿，车全绕到南边。我把自己的凳子搬去田边给赶车人歇脚。第二天阿玖来看，那儿就成了登记站。";
                     display.setItem(4, entry(Items.BOOK, TownCharacters.guardName(registrar), story));
                     display.setItem(15, entry(Items.ARROW, "返回登记", "回到访客名册。"));
                 } else {

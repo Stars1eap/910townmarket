@@ -21,8 +21,8 @@ public final class MarketVendor extends PathfinderMob {
     static final String TOWN_POST_TAG = "townmarket910_population_vendor";
     private static final EntityDataAccessor<Boolean> TOWN_PRINCIPAL =
             SynchedEntityData.defineId(MarketVendor.class, EntityDataSerializers.BOOLEAN);
-    private static final String PRINCIPAL_NAME = "910 菜市场镇长 · 阿九";
-    private static final String OLD_PRINCIPAL_NAME = "910 主事 · 阿九";
+    private static final String PRINCIPAL_NAME = "910 菜市场镇长 · 阿玖";
+    private static final String OLD_PRINCIPAL_NAME = "910 主事 · 阿玖";
     private static final String STALL_NAME = "910 行商";
     private static final String HOME_KEY = "townmarket910_vendor_home";
 

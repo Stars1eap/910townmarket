@@ -22,7 +22,7 @@ import java.util.List;
 import java.util.Locale;
 
 public final class MarketMenu extends TownMarketMenu {
-    public static final String AJIU_STOCK_LORE = "阿九库存：";
+    public static final String AJIU_STOCK_LORE = "阿玖库存：";
     private static final int CONTENT_SLOTS = 15;
     private static final int TAB_START = 35;
     private static final List<CategoryTab> TABS = MarketCatalog.groups().stream()
@@ -152,7 +152,7 @@ public final class MarketMenu extends TownMarketMenu {
         MarketState state = TownMarketMod.marketState(player);
         String suffix = query == null || query.isBlank() ? "" : " · 搜索·" + query;
         String stall = counter == null ? state.name : counter.rotatesStock() && !sellMode
-                ? "阿九的今日杂货" : counter.name() + "柜台";
+                ? "阿玖的今日杂货" : counter.name() + "柜台";
         String title = "910菜市场 · " + stall
                 + (sellMode ? " · 出售" : " · 购买")
                 + suffix
