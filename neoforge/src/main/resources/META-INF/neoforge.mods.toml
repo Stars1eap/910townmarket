@@ -31,12 +31,3 @@ type="required"
 versionRange="[26.3,26.4)"
 ordering="NONE"
 side="BOTH"
-
-[[dependencies.townmarket910]]
-modId="ae2"
-type="optional"
-versionRange="*"
-ordering="AFTER"
-side="BOTH"
-
-

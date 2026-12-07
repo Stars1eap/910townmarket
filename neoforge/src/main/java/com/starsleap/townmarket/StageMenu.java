@@ -34,6 +34,10 @@ public final class StageMenu extends TownMarketMenu {
     }
 
     public static void open(ServerPlayer player) {
+        if (TownMarketMod.procurementEnabled()) {
+            ProcurementMenu.open(player, false);
+            return;
+        }
         SimpleContainer container = new SimpleContainer(54);
         player.openMenu(new SimpleMenuProvider(
                 (id, inventory, ignored) -> new StageMenu(id, inventory, container, player),

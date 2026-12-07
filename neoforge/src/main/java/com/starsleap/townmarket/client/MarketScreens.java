@@ -100,10 +100,14 @@ public final class MarketScreens {
         if (value.startsWith("910菜市场使用指南")) {
             return new GuideScreen(menu, inventory, title);
         }
+        if (value.equals("townmarket910:people_journal")) {
+            return new TownPeopleScreen(menu, inventory, title);
+        }
         if (value.equals("townmarket910:town_journal")) {
             return new TownJournalScreen(menu, inventory, title);
         }
-        if (value.startsWith("townmarket910:dialogue_guard")
+        if (value.equals("townmarket910:procurement")
+                || value.startsWith("townmarket910:dialogue_guard")
                 || value.startsWith("townmarket910:dialogue_vendor")
                 || value.startsWith("townmarket910:dialogue_resident")) {
             return new GuardDialogueScreen(menu, inventory, title);

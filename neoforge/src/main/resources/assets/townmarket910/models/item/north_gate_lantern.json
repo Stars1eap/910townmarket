@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "townmarket910:item/north_gate_lantern"
+  }
+}

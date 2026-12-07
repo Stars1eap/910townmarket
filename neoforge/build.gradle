@@ -78,3 +78,28 @@ def finalLayoutTest = tasks.register('finalLayoutTest', JavaExec) {
     mainClass = 'com.starsleap.townmarket.TownFinalLayoutTest'
 }
 tasks.named('check') { dependsOn finalLayoutTest }
+
+def frontageRoutesTest = tasks.register('frontageRoutesTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    classpath = sourceSets.test.output + sourceSets.main.output
+    mainClass = 'com.starsleap.townmarket.TownFrontageRoutesTest'
+}
+tasks.named('check') { dependsOn frontageRoutesTest }
+
+def townLifeTest = tasks.register('townLifeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    classpath = sourceSets.test.output + sourceSets.main.output
+    mainClass = 'com.starsleap.townmarket.TownLifeRulesTest'
+}
+tasks.named('check') { dependsOn townLifeTest }
+
+// Uses temporary world directories without starting a game or server.
+def procurementPreviewTest = tasks.register('procurementPreviewTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    classpath = sourceSets.test.output + sourceSets.main.runtimeClasspath
+    mainClass = 'com.starsleap.townmarket.ProcurementPreviewTest'
+}
+tasks.named('check') { dependsOn procurementPreviewTest }

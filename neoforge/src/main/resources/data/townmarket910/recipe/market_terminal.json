@@ -1,5 +1,5 @@
 {
-  "type": "minecraft:crafting_shaped",
+  "type": "townmarket910:terminal_assembly",
   "category": "misc",
   "group": "910_market",
   "pattern": [

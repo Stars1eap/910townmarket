@@ -153,6 +153,9 @@ public final class TeamManageScreen extends AbstractContainerScreen<TownMarketMe
         drawList(graphics, false, players, playersOffset, x, y, mouseX, mouseY);
         drawList(graphics, true, teams, teamsOffset, x, y, mouseX, mouseY);
         for (int action = 0; action < ACTIONS.length; action++) {
+            if (action == 2 && menu.getSlot(52).getItem().isEmpty()) {
+                continue;
+            }
             int buttonX = actionX(action);
             TownUi.button(graphics, font, ACTIONS[action], buttonX, FOOTER_Y, FOOTER_WIDTH, FOOTER_HEIGHT,
                     interactive && TownUi.inside(x, y, buttonX, FOOTER_Y, FOOTER_WIDTH, FOOTER_HEIGHT),
@@ -323,6 +326,9 @@ public final class TeamManageScreen extends AbstractContainerScreen<TownMarketMe
             return true;
         }
         for (int action = 0; action < ACTIONS.length; action++) {
+            if (action == 2 && menu.getSlot(52).getItem().isEmpty()) {
+                continue;
+            }
             if (TownUi.inside(x, y, actionX(action), FOOTER_Y, FOOTER_WIDTH, FOOTER_HEIGHT)) {
                 runFooterAction(action);
                 return true;

@@ -26,6 +26,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.List;
 import java.util.Locale;
 
+import static com.starsleap.townmarket.MarketMenu.AJIU_STOCK_LORE;
 import static com.starsleap.townmarket.client.TownUi.*;
 
 public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> {
@@ -269,6 +270,7 @@ public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> 
         String buy = priceLabel(stack, "910 买入：", "买 ");
         String sell = priceLabel(stack, "910 卖出：", "卖 ");
         String collection = priceLabel(stack, "已收录 ", "已收录 ");
+        int ajiuStock = remainingLimit(stack, AJIU_STOCK_LORE, -1);
         boolean available = !locked && (!collection.isEmpty() || remainingLimit(stack, BUY_LIMIT, 0) > 0);
         int body = hover ? (available ? SELECTED : PAPER_SHADE) : locked ? PAPER_SHADE : PAPER_LIGHT;
         card(graphics, x, y, CARD_WIDTH, CARD_HEIGHT, body, hover && available ? COPPER : PAPER_LINE);
@@ -280,6 +282,11 @@ public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> 
         graphics.fill(x + 5, y + 23, x + CARD_WIDTH - 5, y + 24, PAPER_LINE);
         if (locked) {
             graphics.text(font, "尚未解锁", x + 5, y + 26, MUTED_INK, false);
+        } else if (ajiuStock == 0) {
+            graphics.text(font, "今日售罄", x + 5, y + 26, MUTED_INK, false);
+        } else if (ajiuStock > 0) {
+            graphics.text(font, trim(font, buy, 43), x + 5, y + 26, BUY_INK, false);
+            graphics.text(font, "余 " + ajiuStock, x + 52, y + 26, BRONZE_INK, false);
         } else if (!collection.isEmpty()) {
             graphics.text(font, trim(font, collection, CARD_WIDTH - 10), x + 5, y + 26, BUY_INK, false);
         } else if (!buy.isEmpty() && !sell.isEmpty()) {
@@ -502,7 +509,9 @@ public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> 
                             : "910 townmarket confirm-buy \""
                             + tradeItemId + "\" " + tradeQuantity
             );
-            onClose();
+            if (tradeSell || remainingLimit(tradeStack, AJIU_STOCK_LORE, -1) < 0) {
+                onClose();
+            }
         }
         tradeConfirmOpen = false;
         tradeAll = false;

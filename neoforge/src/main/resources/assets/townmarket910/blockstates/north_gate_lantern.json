@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "hanging=false": {
+      "model": "townmarket910:block/north_gate_lantern"
+    },
+    "hanging=true": {
+      "model": "townmarket910:block/north_gate_lantern_hanging"
+    }
+  }
+}

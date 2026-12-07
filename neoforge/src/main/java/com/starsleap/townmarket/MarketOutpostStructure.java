@@ -9,6 +9,7 @@ import net.minecraft.tags.BiomeTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.biome.BiomeResolver;
+import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -55,12 +56,13 @@ public final class MarketOutpostStructure extends Structure {
                     BlockPos origin = MarketTownPlacement.landscapeSite(state);
                     return Optional.of(new Site(center, sampleHeightGrid(terrain, origin,
                             MarketTownPlacement.usesWideLandscape(state) ? MarketTownHeightGrid.LANDSCAPE_EXTENT
-                                    : MarketTownHeightGrid.OLD_LANDSCAPE_EXTENT, true)));
+                                    : MarketTownHeightGrid.OLD_LANDSCAPE_EXTENT, true,
+                            MarketTownPlacement.usesCivicLayout(state), MarketTownPlacement.usesTownHallLayout(state))));
                 }
                 boolean expanded = MarketTownPlacement.usesExpandedDistricts(state);
                 BlockPos origin = findLocalSite(context, center, expanded);
                 int extent = expanded ? MarketTownHeightGrid.DISTRICT_EXTENT : MarketTownHeightGrid.EXTENT;
-                return Optional.ofNullable(origin).map(pos -> new Site(center, sampleHeightGrid(terrain, pos, extent, MarketTownPlacement.usesGradedStreets(state))));
+                return Optional.ofNullable(origin).map(pos -> new Site(center, sampleHeightGrid(terrain, pos, extent, MarketTownPlacement.usesGradedStreets(state), false, false)));
             });
         }
         if (site.isEmpty()) {
@@ -88,7 +90,9 @@ public final class MarketOutpostStructure extends Structure {
             TerrainSource source,
             BlockPos origin,
             int extent,
-            boolean gradedStreets
+            boolean gradedStreets,
+            boolean civicLayout,
+            boolean townHallLayout
     ) {
         int span = extent * 2;
         int step = MarketTownHeightGrid.STEP;
@@ -108,9 +112,10 @@ public final class MarketOutpostStructure extends Structure {
                         ? source.ground(worldX, worldZ) : y;
             }
         }
-        var terrain = new MarketTownHeightGrid(origin, step, grid, values, ground, extent, null, false, false, false);
+        var terrain = new MarketTownHeightGrid(origin, step, grid, values, ground, extent, null, false, false, false, false, false, false, false);
         return terrain.expanded() ? new MarketTownHeightGrid(origin, step, grid, values, ground, extent,
-                findHarbor(source, terrain), true, gradedStreets, terrain.wide()) : terrain;
+                findHarbor(source, terrain), true, gradedStreets, terrain.wide(), terrain.wide() && gradedStreets,
+                terrain.wide() && gradedStreets, civicLayout, townHallLayout) : terrain;
     }
 
     private static MarketTownHeightGrid.Harbor findHarbor(TerrainSource source, MarketTownHeightGrid terrain) {
@@ -215,7 +220,9 @@ public final class MarketOutpostStructure extends Structure {
                         oceanSides += side.getAxis() == Direction.Axis.X ? 24 : 13;
                     }
                 }
-                double score = oceanSides + random.nextDouble() * 12
+                var biome = biomes.getNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(sea), QuartPos.fromBlock(z));
+                boolean plains = biome.is(Biomes.PLAINS) || biome.is(Biomes.SUNFLOWER_PLAINS);
+                double score = oceanSides + (plains ? 9 : 0) + random.nextDouble() * 12
                         - Math.max(0, distance - PREFERRED_SITE_LIMIT) * 0.021;
                 candidates.add(new LandscapeCandidate(x, z, distance, score, oceanSides > 0));
             }
@@ -266,7 +273,7 @@ public final class MarketOutpostStructure extends Structure {
                 fallback = site;
             }
             if (candidate.coastal() && surveyedCoasts++ < 12) {
-                var terrain = sampleHeightGrid(source, site, MarketTownHeightGrid.OLD_LANDSCAPE_EXTENT, true);
+                var terrain = sampleHeightGrid(source, site, MarketTownHeightGrid.OLD_LANDSCAPE_EXTENT, true, false, false);
                 if (terrain.harbor() != null) return site;
             }
             if (fallback != null && !candidate.coastal() && checked >= 60) break;

@@ -22,7 +22,17 @@ LATEST_TEMPLATES = {
     "生存小屋2": "farm_cottage_2",
     "公会大厅": "guild_hall",
     "盘龙哨塔": "dragon_watchtower",
+    "哨塔_橡木": "oak_watchtower",
     "花船": "flower_ship",
+    "牛舍": "cattle_barn",
+    "樱花木小型住宅_农场版": "cherry_farmhouse",
+    "草莓小筑": "strawberry_cottage",
+    "村民交易所_一": "civic_exchange",
+    "小灯塔": "harbor_lighthouse",
+    "市政厅": "town_hall",
+    "从林木小凉亭": "jungle_pavilion",
+    "地球树雕像": "earth_tree_statue",
+    "樱花树_小": "cherry_park_tree",
 }
 NAMES = {
     **LATEST_TEMPLATES,
@@ -167,6 +177,8 @@ def convert(source: Path):
     for x, y, z, block in normalized:
         if source.stem == "花船" and (y == 0 and x == 0 or y == 35 and x == 51):
             continue  # Isolated selection markers outside the hull and roof.
+        if source.stem == "樱花树_小" and block["Name"] in {"minecraft:grass_block", "minecraft:waxed_lightning_rod"}:
+            continue  # Selection markers from the source world, outside the actual tree.
         key = json.dumps(block, sort_keys=True, ensure_ascii=False)
         state = palette_ids.get(key)
         if state is None:
@@ -251,6 +263,24 @@ def match_watchtower_to_gate(source):
     return matched
 
 
+def wall_watchtower(source):
+    result = nbtlib.File(source)
+    cutoff = 9
+    result["size"] = nbtlib.List[nbtlib.Int](
+        nbtlib.Int(value) for value in (int(source["size"][0]), int(source["size"][1]) - cutoff,
+                                        int(source["size"][2]))
+    )
+    blocks = []
+    for block in source["blocks"]:
+        x, y, z = map(int, block["pos"])
+        if y >= cutoff:
+            blocks.append(nbtlib.Compound({"pos": nbtlib.List[nbtlib.Int](
+                nbtlib.Int(value) for value in (x, y - cutoff, z)
+            ), "state": block["state"]}))
+    result["blocks"] = nbtlib.List[nbtlib.Compound](blocks)
+    return result
+
+
 def save_structure(structure, target):
     with target.open("wb") as raw:
         with gzip.GzipFile(fileobj=raw, filename="", mode="wb", mtime=0) as compressed:
@@ -275,6 +305,8 @@ def main():
         save_structure(structure, target)
         if name == "watchtower_cottage":
             save_structure(match_watchtower_to_gate(structure), output_dir / "matched_watchtower.nbt")
+        if name == "oak_watchtower":
+            save_structure(wall_watchtower(structure), output_dir / "oak_wall_watchtower.nbt")
         manifest.append(details)
         print(
             f"{source.stem} -> {target.name}: "
@@ -283,7 +315,12 @@ def main():
             f"{details['convertedSize']['z']}, "
             f"{details['nonAirBlocks']} blocks"
         )
-    (output_dir.parent / "imported-litematic-manifest.json").write_text(
+    manifest_path = output_dir.parent / "imported-litematic-manifest.json"
+    if manifest_path.is_file():
+        previous = {entry["converted"]: entry for entry in json.loads(manifest_path.read_text(encoding="utf-8"))}
+        previous.update({entry["converted"]: entry for entry in manifest})
+        manifest = sorted(previous.values(), key=lambda entry: entry["source"])
+    manifest_path.write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )

@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "minecraft:block/stripped_dark_oak_log",
+    "down": "minecraft:block/stripped_dark_oak_log_top",
+    "up": "minecraft:block/stripped_dark_oak_log_top",
+    "north": "townmarket910:block/town_notice_header_2",
+    "east": "minecraft:block/stripped_dark_oak_log",
+    "south": "minecraft:block/stripped_dark_oak_log",
+    "west": "minecraft:block/stripped_dark_oak_log"
+  }
+}

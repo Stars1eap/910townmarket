@@ -22,9 +22,10 @@ import java.util.List;
 import java.util.Locale;
 
 public final class MarketMenu extends TownMarketMenu {
+    public static final String AJIU_STOCK_LORE = "阿九库存：";
     private static final int CONTENT_SLOTS = 15;
     private static final int TAB_START = 35;
-    private static final List<CategoryTab> TABS = MarketCatalog.GROUPS.stream()
+    private static final List<CategoryTab> TABS = MarketCatalog.groups().stream()
             .map(group -> new CategoryTab(
                     group.id(),
                     group.label(),
@@ -38,6 +39,8 @@ public final class MarketMenu extends TownMarketMenu {
     private String category;
     private int page;
     private final boolean sellMode;
+    private final TownCounter counter;
+    private long ajiuDay;
     private List<Item> pageItems = List.of();
     private List<Item> cachedItems;
     private String query;
@@ -53,7 +56,8 @@ public final class MarketMenu extends TownMarketMenu {
             String category,
             int page,
             boolean sellMode,
-            String query
+            String query,
+            TownCounter counter
     ) {
         super(id, playerInventory, container);
         this.player = player;
@@ -61,6 +65,8 @@ public final class MarketMenu extends TownMarketMenu {
         this.category = normalizeCategory(category);
         this.page = Math.max(1, page);
         this.sellMode = sellMode;
+        this.counter = counter;
+        this.hideLocked = counter == null;
         this.query = query == null ? "" : query.trim();
         this.cachedItems = this.query.isBlank()
                 ? MarketCatalog.itemsForGroup(player, this.category)
@@ -79,11 +85,51 @@ public final class MarketMenu extends TownMarketMenu {
             boolean sellMode,
             String query
     ) {
-        openInternal(player, category, page, sellMode, query, false);
+        openInternal(player, category, page, sellMode, query, false, null);
     }
 
     public static void openSearchPrompt(ServerPlayer player) {
-        openInternal(player, "all", 1, false, "", true);
+        openInternal(player, "all", 1, false, "", true, null);
+    }
+
+    static void openCounter(ServerPlayer player, TownCounter counter, boolean sellMode) {
+        if (counter.canUse(player)) {
+            TownMarketMod.rememberMarketView(player, "all", 1, "", counter);
+        }
+        openInternal(player, "all", 1, sellMode, "", false, counter);
+    }
+
+    static void refreshCounterTrade(ServerPlayer player) {
+        if (player.containerMenu instanceof MarketMenu menu && menu.counter != null && menu.stillValid(player)) {
+            menu.rebuild();
+        }
+    }
+
+    static boolean refreshAjiuDay(ServerPlayer player) {
+        if (player.containerMenu instanceof MarketMenu menu && menu.isAjiuShop() && menu.stillValid(player)
+                && menu.ajiuDay != TownMarketMod.refreshAjiuStock(player).day()) {
+            menu.rebuild();
+            return true;
+        }
+        return false;
+    }
+
+    static void refreshAjiuStock(ServerPlayer player) {
+        if (player.containerMenu instanceof MarketMenu menu && menu.isAjiuShop() && menu.stillValid(player)) {
+            menu.rebuild();
+        }
+    }
+
+    private boolean isAjiuShop() {
+        return !sellMode && counter != null && counter.rotatesStock();
+    }
+
+    static TownCounter counterFor(ServerPlayer player) {
+        return player.containerMenu instanceof MarketMenu menu ? menu.counter : null;
+    }
+
+    static void reopen(ServerPlayer player, String category, int page, String query, TownCounter counter) {
+        openInternal(player, category, page, false, query, false, counter);
     }
 
     private static void openInternal(
@@ -92,21 +138,28 @@ public final class MarketMenu extends TownMarketMenu {
             int page,
             boolean sellMode,
             String query,
-            boolean focusSearch
+            boolean focusSearch,
+            TownCounter counter
     ) {
-        if (!TownMarketMod.requireMarketBook(player)) {
+        if (counter == null ? !TownMarketMod.requireMarketBook(player) : !counter.canUse(player)) {
+            if (counter != null) {
+                player.sendSystemMessage(Component.literal("柜台交易需要有效的团队身份，请先创建或加入团队并与店主交谈。")
+                        .withStyle(ChatFormatting.YELLOW));
+            }
             return;
         }
         SimpleContainer container = new SimpleContainer(54);
         MarketState state = TownMarketMod.marketState(player);
         String suffix = query == null || query.isBlank() ? "" : " · 搜索·" + query;
-        String title = "910菜市场 · " + state.name
+        String stall = counter == null ? state.name : counter.rotatesStock() && !sellMode
+                ? "阿九的今日杂货" : counter.name() + "柜台";
+        String title = "910菜市场 · " + stall
                 + (sellMode ? " · 出售" : " · 购买")
                 + suffix
                 + (focusSearch ? "|focusSearch" : "");
         player.openMenu(new SimpleMenuProvider(
                 (id, inventory, ignored) -> new MarketMenu(
-                        id, inventory, container, player, category, page, sellMode, query
+                        id, inventory, container, player, category, page, sellMode, query, counter
                 ),
                 Component.literal(title)
         ));
@@ -158,6 +211,10 @@ public final class MarketMenu extends TownMarketMenu {
     }
 
     private void rebuild() {
+        TownMarketMod.rollDay(player);
+        if (isAjiuShop()) {
+            ajiuDay = TownMarketMod.refreshAjiuStock(player).day();
+        }
         int clearStart = sellMode ? 36 : 0;
         for (int slot = clearStart; slot < 54; slot++) {
             container.setItem(slot, ItemStack.EMPTY);
@@ -185,25 +242,23 @@ public final class MarketMenu extends TownMarketMenu {
             rebuildModIndex();
             return;
         }
-        List<Item> visible = cachedItems;
-        if (query.isBlank()) {
-            visible = cachedItems.stream()
-                    .filter(item -> {
-                        Identifier id = BuiltInRegistries.ITEM.getKey(item);
-                        if (id == null) {
-                            return false;
-                        }
-                        if (hideLocked && !TownMarketMod.canBuyItem(player, id.toString())) {
-                            return false;
-                        }
-                        return switch (tradeFilter) {
-                            case BUY -> TownMarketMod.canBuyItem(player, id.toString());
-                            case SELL -> TownMarketMod.canSellItem(player, id.toString());
-                            case BOTH -> true;
-                        };
-                    })
-                    .toList();
-        }
+        List<Item> visible = cachedItems.stream().filter(item -> {
+            Identifier id = BuiltInRegistries.ITEM.getKey(item);
+            if (id == null || counter != null && !counter.stocks(id.toString())
+                    || isAjiuShop() && !TownMarketMod.ajiuStock().listed(id.toString())) {
+                return false;
+            }
+            boolean buy = TownMarketMod.canTrade(player, id.toString(), true, counter);
+            boolean sell = TownMarketMod.canTrade(player, id.toString(), false, counter);
+            if (query.isBlank() && hideLocked && !buy && !sell) {
+                return false;
+            }
+            return switch (tradeFilter) {
+                case BUY -> buy;
+                case SELL -> sell;
+                case BOTH -> true;
+            };
+        }).toList();
         pageItems = visible;
         int pages = Math.max(1, (pageItems.size() + CONTENT_SLOTS - 1) / CONTENT_SLOTS);
         page = Math.min(page, pages);
@@ -277,12 +332,27 @@ public final class MarketMenu extends TownMarketMenu {
 
         List<String> stageLore = new ArrayList<>();
         stageLore.add("共享余额：" + money(state.balance));
-        stageLore.add("当前阶段：" + currentStage(state));
-        stageLore.add("已解锁：" + state.unlockedChannels.stream()
-                .map(TownMarketMod::displayChannelName)
-                .sorted()
-                .reduce((left, right) -> left + "、" + right)
-                .orElse("无"));
+        if (TownMarketMod.procurementEnabled()) {
+            stageLore.add("全镇好感度 " + state.procurement.contribution() + " · 完成补给委托可提升");
+            if (counter != null) {
+                var pricing = TownMarketMod.procurementRules().pricing();
+                stageLore.add("柜台折扣 " + pricing.counterBuyDiscountPercent() + "% · 回收加价 "
+                        + pricing.counterSellBonusPercent() + "%（受价格上下限约束）");
+            }
+            if (isAjiuShop()) {
+                stageLore.add("主世界午夜换货 · 全服共用库存");
+            }
+            if (TownMarketMod.procurementCatalogEmpty()) {
+                stageLore.add("当前世界尚无采购商品。");
+            }
+        } else {
+            stageLore.add("当前阶段：" + currentStage(state));
+            stageLore.add("已解锁：" + state.unlockedChannels.stream()
+                    .map(TownMarketMod::displayChannelName)
+                    .sorted()
+                    .reduce((left, right) -> left + "、" + right)
+                    .orElse("无"));
+        }
         container.setItem(48, named(
                 Items.EXPERIENCE_BOTTLE,
                 "团队：" + state.name,
@@ -302,7 +372,7 @@ public final class MarketMenu extends TownMarketMenu {
         }
         container.setItem(49, named(
                 Items.KNOWLEDGE_BOOK,
-                "物资任务指引",
+                TownMarketMod.procurementEnabled() ? "采购公函" : "物资任务指引",
                 ChatFormatting.YELLOW,
                 progressLore.toArray(String[]::new)
         ));
@@ -393,13 +463,14 @@ public final class MarketMenu extends TownMarketMenu {
             return stack;
         }
         List<Component> lines = new ArrayList<>();
-        if (TownMarketMod.canSellItem(player, id.toString())) {
-            double unit = PreparedFoodRecipes.sellValue(
+        if (TownMarketMod.canTrade(player, id.toString(), false, counter)) {
+            double unit = TownMarketMod.sellValue(
                     player,
                     TownMarketMod.marketState(player),
                     id.toString(),
                     stack.getMaxStackSize(),
-                    1
+                    1,
+                    counter
             );
             lines.add(line("910 卖出：" + money(unit), ChatFormatting.GREEN));
             lines.add(line(
@@ -421,20 +492,12 @@ public final class MarketMenu extends TownMarketMenu {
         if (id == null) {
             return stack;
         }
-        boolean unlocked = TownMarketMod.canBuyItem(player, id.toString());
-        double buy = TownMarketMod.buyCost(
-                player,
-                id.toString(),
-                stack.getMaxStackSize(),
-                1
-        );
-        double sell = PreparedFoodRecipes.sellValue(
-                player,
-                TownMarketMod.marketState(player),
-                id.toString(),
-                stack.getMaxStackSize(),
-                1
-        );
+        String itemId = id.toString();
+        boolean preview = TownMarketMod.procurementEnabled();
+        boolean unlocked = TownMarketMod.canTrade(player, itemId, true, counter);
+        double buy = TownMarketMod.buyCost(player, itemId, stack.getMaxStackSize(), 1, counter);
+        double sell = TownMarketMod.sellValue(player, TownMarketMod.marketState(player),
+                itemId, stack.getMaxStackSize(), 1, counter);
         stack.set(DataComponents.CUSTOM_NAME,
                 Component.literal(MarketLocalization.itemName(stack)));
         List<Component> lore = new ArrayList<>();
@@ -442,12 +505,43 @@ public final class MarketMenu extends TownMarketMenu {
         String categoryLabel = entry == null
                 ? "未分类"
                 : MarketCatalog.categoryName(entry.category);
-        String channelLabel = itemChannels(id.toString());
+        String channelLabel = TownMarketMod.procurementEnabled() && entry != null
+                ? TownMarketMod.procurementRules().stageLabel(entry.procurementStage) : itemChannels(id.toString());
         lore.add(line(
                 "等级：" + TownMarketMod.itemTierLabel(id.toString())
                         + " · 分类：" + categoryLabel + " · 阶段：" + channelLabel,
                 ChatFormatting.DARK_AQUA
         ));
+        if (preview) {
+            long buyLimit = TownMarketMod.remainingDailyBuyLimit(player, itemId, counter);
+            if (buy > 0) {
+                lore.add(line("910 买入：" + money(buy), unlocked ? ChatFormatting.GREEN : ChatFormatting.DARK_GRAY));
+                if (isAjiuShop()) {
+                    int stock = TownMarketMod.ajiuStock().remaining(itemId);
+                    lore.add(line(AJIU_STOCK_LORE + stock, stock > 0 ? ChatFormatting.GOLD : ChatFormatting.RED));
+                }
+                lore.add(line("今日团队买入上限：" + buyLimit, ChatFormatting.GOLD));
+            } else {
+                lore.add(line("910 卖出：" + money(sell), ChatFormatting.YELLOW));
+                lore.add(line("今日团队卖出上限：" + TownMarketMod.remainingDailySellLimit(player, itemId), ChatFormatting.GOLD));
+                if (TownMarketMod.canTrade(player, itemId, false, counter)) {
+                    lore.add(line("在出售页选择背包中的物品", ChatFormatting.GRAY));
+                }
+            }
+            if (!unlocked && !TownMarketMod.canTrade(player, itemId, false, counter)) {
+                int affinity = counter == null ? 0 : TownCounter.minimumAffinity(counter.role(), itemId);
+                if (isAjiuShop() && entry != null && ProcurementRules.BASIC.equals(entry.procurementStage)) {
+                    affinity = 20;
+                }
+                lore.add(line(affinity == 0 ? "未解锁 · 条件见采购公函" : "未解锁 · 城镇好感度需达到 "
+                        + affinity + (affinity > 20 ? "，并开放相应商品阶段" : ""), ChatFormatting.GRAY));
+            } else if (unlocked && buyLimit > 0) {
+                lore.add(line("点击打开采购确认", ChatFormatting.GRAY));
+                lore.add(line(buyDestination(player), ChatFormatting.DARK_GREEN));
+            }
+            stack.set(DataComponents.LORE, new ItemLore(lore));
+            return stack;
+        }
         lore.add(line("910 买入：" + money(buy), unlocked ? ChatFormatting.GREEN : ChatFormatting.DARK_GRAY));
         lore.add(line(
                 TownMarketMod.canSellItem(player, id.toString())
@@ -479,7 +573,7 @@ public final class MarketMenu extends TownMarketMenu {
             lore.add(line(buyDestination(player), ChatFormatting.DARK_GREEN));
         } else {
             lore.add(line("当前状态：未解锁", ChatFormatting.RED));
-            lore.add(line("解锁渠道：" + itemChannels(id.toString()), ChatFormatting.GOLD));
+            lore.add(line("解锁渠道：" + channelLabel, ChatFormatting.GOLD));
             lore.add(line("在团队阶段页查看条件", ChatFormatting.GRAY));
         }
         stack.set(DataComponents.LORE, new ItemLore(lore));
@@ -503,7 +597,7 @@ public final class MarketMenu extends TownMarketMenu {
                     serverPlayer.closeContainer();
                     TownMarketMod.runNextTick(
                             serverPlayer,
-                            () -> open(serverPlayer, "mod:" + modId, 1, false)
+                            () -> openInternal(serverPlayer, "mod:" + modId, 1, false, "", false, counter)
                     );
                 }
                 return;
@@ -516,7 +610,13 @@ public final class MarketMenu extends TownMarketMenu {
             if (id == null) {
                 return;
             }
-            if (!TownMarketMod.canBuyItem(serverPlayer, id.toString())) {
+            if (!TownMarketMod.canTrade(serverPlayer, id.toString(), true, counter)) {
+                if (TownMarketMod.procurementEnabled()) {
+                    String message = TownMarketMod.canSellItem(serverPlayer, id.toString())
+                            ? "这是回收物资，请到出售页选择背包中的物品。" : "请在采购公函中查看这项物资的开放条件。";
+                    serverPlayer.sendSystemMessage(Component.literal(message).withStyle(ChatFormatting.YELLOW));
+                    return;
+                }
                 serverPlayer.sendSystemMessage(Component.literal(
                         "该商品尚未解锁。解锁渠道：" + itemChannels(id.toString())
                 ).withStyle(ChatFormatting.RED));
@@ -550,7 +650,7 @@ public final class MarketMenu extends TownMarketMenu {
                 serverPlayer.closeContainer();
                 TownMarketMod.runNextTick(
                         serverPlayer,
-                        () -> openSearchPrompt(serverPlayer)
+                        () -> openInternal(serverPlayer, "all", 1, false, "", true, counter)
                 );
             }
             case 47 -> {
@@ -592,7 +692,7 @@ public final class MarketMenu extends TownMarketMenu {
                 serverPlayer.closeContainer();
                 TownMarketMod.runNextTick(
                         serverPlayer,
-                        () -> open(serverPlayer, category, 1, true)
+                        () -> openInternal(serverPlayer, category, 1, true, "", false, counter)
                 );
             }
             case 51 -> {
@@ -629,7 +729,7 @@ public final class MarketMenu extends TownMarketMenu {
     }
 
     void rememberCurrentView() {
-        TownMarketMod.rememberMarketView(player, category, page, query);
+        TownMarketMod.rememberMarketView(player, category, page, query, counter);
     }
 
     private boolean isTabUnlocked(CategoryTab tab) {
@@ -671,8 +771,8 @@ public final class MarketMenu extends TownMarketMenu {
         return channel.isBlank() ? "基础市场" : TownMarketMod.displayChannelName(channel);
     }
 
-    private static String buyDestination(ServerPlayer player) {
-        if (TownMarketMod.aeConnected(player)) {
+    private String buyDestination(ServerPlayer player) {
+        if (counter == null && TownMarketMod.aeConnected(player)) {
             return "交付：确认后立即进入已连接的 AE 网络";
         }
         MarketState state = TownMarketMod.marketState(player);
@@ -753,7 +853,7 @@ public final class MarketMenu extends TownMarketMenu {
 
     @Override
     public boolean stillValid(Player player) {
-        return !player.isRemoved();
+        return player == this.player && !player.isRemoved() && (counter == null || counter.canUse(this.player));
     }
 
     private record CategoryTab(String id, String label, Item icon, List<String> categories) {

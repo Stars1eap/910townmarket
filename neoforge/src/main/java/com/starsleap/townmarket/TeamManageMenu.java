@@ -106,6 +106,16 @@ public final class TeamManageMenu extends TownMarketMenu {
                     "当前页面最多显示 17 个团队；管理员命令可查看完整列表。"
             ));
         }
+        if (!TownMarketMod.procurementEnabled()) {
+            addTeamGrantButton(container, team);
+        }
+        player.openMenu(new SimpleMenuProvider(
+                (id, inventory, ignored) -> new TeamManageMenu(id, inventory, container),
+                Component.literal("910菜市场 · 团队管理")
+        ));
+    }
+
+    private static void addTeamGrantButton(SimpleContainer container, MarketState team) {
         ItemStack grantAll = new ItemStack(Items.EMERALD);
         grantAll.set(DataComponents.CUSTOM_NAME, Component.literal("团队权限发放")
                 .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
@@ -115,10 +125,6 @@ public final class TeamManageMenu extends TownMarketMenu {
                 line("team_id=" + team.id)
         )));
         container.setItem(52, grantAll);
-        player.openMenu(new SimpleMenuProvider(
-                (id, inventory, ignored) -> new TeamManageMenu(id, inventory, container),
-                Component.literal("910菜市场 · 团队管理")
-        ));
     }
 
     private static ItemStack notice(String name, String description) {
@@ -142,6 +148,9 @@ public final class TeamManageMenu extends TownMarketMenu {
                 serverPlayer.sendSystemMessage(Component.literal(
                         "需要 910 指南或有效市场权限，并且必须已经加入团队。"
                 ).withStyle(ChatFormatting.RED));
+                return;
+            }
+            if (TownMarketMod.procurementEnabled()) {
                 return;
             }
             int granted = 0;

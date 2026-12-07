@@ -1,97 +1,89 @@
 package com.starsleap.townmarket;
 
-import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Prediction;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemLore;
 
 import java.util.List;
+
+import com.starsleap.townmarket.TownLifeRules.Stage;
 
 final class TownStory {
     static final String TITLE = "开市前的一盏灯";
     static final String VENDOR = "vendor";
 
-    private TownStory() {
-    }
-
-    private enum Stage {
-        START(VENDOR, "听听集市出了什么事",
-                "昨夜涨水，北门的旧灯掉进沟里。守门人怕清晨的货车看不清路。",
-                "先去交易厅西侧找旅店老板玛拉。她收留了那位赶车人，知道灯是怎么坏的。"),
-        INN("innkeeper", "打听北门旧灯",
-                "赶车人把碎灯捡了回来。玻璃裂了，铜环倒还好。我把它交给赫尔曼了。",
-                "绕过交易厅，到东侧铁匠铺找赫尔曼。你去看看他的活做完了没有。"),
-        FORGE("blacksmith", "问问灯罩修好了没有",
-                "铜环已经打直了。我在灯罩上加了个扣，马车经过时就吹不灭。",
-                "去北门内侧告诉伊森，新的灯罩可以挂了。他就在门洞旁值守。"),
-        GATE("gatekeeper", "告诉伊森灯罩修好了",
-                "那我去挂回旧钩子。你从门里面看，车辙拐过来时，正好能瞧见它。",
-                "回交易厅找阿九吧。告诉他，明早第一辆车还走北门。"),
-        RETURN(VENDOR, "告诉阿九北门恢复通行",
-                "好，明早第一车照常进镇。玛拉的面包和赫尔曼的炭都能按时到了。",
-                "这盏备用灯你留着。下回天黑赶路，看到北门的光，就知道快到集市了。"),
-        DONE("", "", "", "");
-
-        final String speaker;
-        final String option;
-        final String line;
-        final String next;
-
-        Stage(String speaker, String option, String line, String next) {
-            this.speaker = speaker;
-            this.option = option;
-            this.line = line;
-            this.next = next;
-        }
-    }
+    private TownStory() {}
 
     static String option(ServerPlayer player, String speaker) {
         Stage stage = stage(player);
-        return stage.speaker.equals(speaker) ? stage.option : null;
+        return stage.advance(speaker, TownNpcLoader.visitorPosts(player).keySet()) == null ? null : stage.option;
     }
 
     static String hint(ServerPlayer player) {
-        return switch (stage(player)) {
-            case INN -> "下一步：到交易厅西侧旅店找玛拉。";
-            case FORGE -> "下一步：到交易厅东侧铁匠铺找赫尔曼。";
-            case GATE -> "下一步：到北门内侧找值守的伊森。";
-            case RETURN -> "下一步：回中央交易厅找阿九。";
-            case DONE -> "北门的灯已经重新亮起。";
-            case START -> null;
+        Stage stage = stage(player);
+        if (stage == Stage.DONE) return "已完成：伊森收到了修好的灯。";
+        var posts = TownNpcLoader.visitorPosts(player);
+        if (posts.isEmpty()) return "到访 910 菜市场后，可在这里查看镇内剧情。";
+        if (!stage.available(posts.keySet())) return "当前城镇缺少后续接应岗位，旧灯故事暂未开放。";
+        return "当前目标：" + stage.option + " · " + destination(player, stage.speaker);
+    }
+
+    static String parcel(ServerPlayer player) {
+        String item = stage(player).parcel();
+        return item == null ? "当前没有待交接物件。" : "待交接：" + item + "（记在手册内，不占背包）";
+    }
+
+    static String destination(ServerPlayer player, String role) {
+        return destination(TownNpcLoader.visitorPosts(player).get(role), role);
+    }
+
+    private static String destination(BlockPos post, String role) {
+        String name = switch (role) {
+            case VENDOR -> "镇长阿九";
+            case "innkeeper" -> "旅店 · 玛拉";
+            case "blacksmith" -> "铁匠铺 · 赫尔曼";
+            case "gatekeeper" -> "北门 · 伊森";
+            case "baker" -> "面包坊";
+            case "gardener" -> "樱池花园";
+            case "quartermaster" -> "仓库";
+            case "fisher" -> "渔港 · 沈潮";
+            default -> TownNpcServices.title(role);
         };
+        return post == null ? name + "（暂无岗位指引）"
+                : name + "（X " + post.getX() + " / Z " + post.getZ() + "）";
     }
 
     static List<String> advance(ServerPlayer player, String speaker) {
-        Stage stage = stage(player);
-        if (!stage.speaker.equals(speaker) || stage == Stage.DONE) {
-            return List.of();
-        }
-        Stage next = Stage.values()[stage.ordinal() + 1];
+        var posts = TownNpcLoader.visitorPosts(player);
+        Stage current = stage(player);
+        Stage next = current.advance(speaker, posts.keySet());
+        if (next == null) return List.of();
         TownMarketMod.teamStore().dialogueNodes.put(key(player), next.name());
         TownMarketMod.saveTeamData();
+        String line = switch (current) {
+            case START -> "昨夜北门的灯摔坏了。玛拉替赶车人收着捡回来的铜环和碎灯罩。";
+            case INN -> "玛拉把包好的旧灯零件交给了你。她记得灯罩的裂口朝着风来的方向。";
+            case FORGE -> "赫尔曼收下零件，把修好的灯交给你：‘换了灯罩，旧铜环还能用。’";
+            case GATE -> "伊森收下灯：‘得等车队过去再换。先告诉阿九，明早照常走北门。’";
+            case RETURN -> "阿九把备用灯交给你：‘今天第一车能准时进城，有你一份。’";
+            case DONE -> throw new IllegalStateException();
+        };
         if (next == Stage.DONE) {
-            ItemStack lamp = new ItemStack(Items.LANTERN);
-            lamp.set(DataComponents.CUSTOM_NAME, Component.literal("北门备用灯").withStyle(ChatFormatting.GOLD));
+            ItemStack lamp = new ItemStack(ModItems.NORTH_GATE_LANTERN.get());
             lamp.set(DataComponents.LORE, new ItemLore(List.of(Component.literal("阿九赠予。北门重新开市的纪念。"))));
             player.getInventory().add(lamp);
-            if (!lamp.isEmpty()) {
-                player.drop(lamp, false, Prediction.SERVER_ONLY);
-            }
+            if (!lamp.isEmpty()) player.drop(lamp, false, Prediction.SERVER_ONLY);
+            return List.of(line, "已获得：910 北门提灯。");
         }
-        return List.of("“" + stage.line + "”", "“" + stage.next + "”");
+        return List.of(line, "下一站：" + destination(posts.get(next.speaker), next.speaker), parcel(player));
     }
 
     private static Stage stage(ServerPlayer player) {
-        String value = TownMarketMod.teamStore().dialogueNodes.getOrDefault(key(player), Stage.START.name());
-        try {
-            return Stage.valueOf(value);
-        } catch (IllegalArgumentException ignored) {
-            return Stage.START;
-        }
+        return Stage.read(TownMarketMod.teamStore().dialogueNodes.get(key(player)));
     }
 
     private static String key(ServerPlayer player) {

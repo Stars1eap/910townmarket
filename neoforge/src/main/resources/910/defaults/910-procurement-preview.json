@@ -1,0 +1,70 @@
+{
+  "enabled": false,
+  "branches": {
+    "module_ae2": {
+      "label": "AE2 采购",
+      "deliveries": 20
+    }
+  },
+  "qualifications": {
+    "terminalContribution": 100,
+    "workshopDeliveries": 8,
+    "workshopAlternateDeliveries": 6,
+    "workshopContractDeliveries": 2,
+    "rareDeliveries": 16
+  },
+  "contracts": {
+    "farm": {
+      "itemId": "minecraft:wheat",
+      "amount": 32,
+      "payout": 80
+    },
+    "fishing": {
+      "itemId": "minecraft:salmon",
+      "amount": 12,
+      "payout": 100
+    },
+    "ranch": {
+      "itemId": "minecraft:egg",
+      "amount": 16,
+      "payout": 100
+    },
+    "workshop": {
+      "itemId": "minecraft:resin_brick",
+      "amount": 16,
+      "payout": 120
+    }
+  },
+  "ajiuStock": {
+    "basic": [
+      "minecraft:tuff", "minecraft:calcite", "minecraft:red_sand", "minecraft:gravel",
+      "minecraft:glass", "minecraft:lantern", "minecraft:copper_ingot", "minecraft:oak_sapling",
+      "minecraft:spruce_sapling", "minecraft:baked_potato", "minecraft:honey_bottle", "minecraft:bone_meal"
+    ],
+    "workshop": [
+      "minecraft:quartz", "minecraft:glowstone_dust", "minecraft:amethyst_shard", "minecraft:slime_ball",
+      "minecraft:prismarine_shard", "minecraft:prismarine_crystals", "minecraft:packed_ice", "minecraft:white_wool"
+    ],
+    "rare": [
+      "minecraft:ender_pearl", "minecraft:ghast_tear", "minecraft:shulker_shell",
+      "minecraft:echo_shard", "minecraft:heart_of_the_sea"
+    ]
+  },
+  "pricing": {
+    "maxRisePercent": 4,
+    "maxFallPercent": 3,
+    "floorPercent": 85,
+    "ceilingPercent": 120,
+    "returnPercent": 20,
+    "purchaseUnitLimits": {
+      "min": 1,
+      "max": 200
+    },
+    "buybackUnitLimits": {
+      "min": 0.85,
+      "max": 10
+    },
+    "counterBuyDiscountPercent": 8,
+    "counterSellBonusPercent": 8
+  }
+}

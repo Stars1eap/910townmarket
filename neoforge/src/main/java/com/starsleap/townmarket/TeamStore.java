@@ -32,6 +32,9 @@ public final class TeamStore {
     public Map<String, String> playerTeams = new HashMap<>();
     public Map<String, String> pendingInvites = new HashMap<>();
     public Set<String> globalUnlockedChannels = new LinkedHashSet<>();
+    Set<String> procurementSuspensions = new LinkedHashSet<>();
+    private AjiuStock ajiuStock = new AjiuStock();
+    private Map<String, TownVisitProfile> townVisitors = new HashMap<>();
     public Set<String> authorizedPlayers = new LinkedHashSet<>();
     public Map<String, String> authorizedTeams = new HashMap<>();
     public Set<String> guideDeliveredPlayers = new LinkedHashSet<>();
@@ -77,6 +80,18 @@ public final class TeamStore {
         store.teams.put(DEFAULT_TEAM_ID, legacy);
         store.ensureLoaded();
         return store;
+    }
+
+    TownVisitProfile visitor(UUID player) {
+        if (townVisitors == null) townVisitors = new HashMap<>();
+        return townVisitors.computeIfAbsent(player.toString(), id -> new TownVisitProfile());
+    }
+
+    AjiuStock ajiuStock() {
+        if (ajiuStock == null) {
+            ajiuStock = new AjiuStock();
+        }
+        return ajiuStock;
     }
 
     public boolean save(Path file) {
@@ -324,6 +339,9 @@ public final class TeamStore {
         }
         if (globalUnlockedChannels == null) {
             globalUnlockedChannels = new LinkedHashSet<>();
+        }
+        if (procurementSuspensions == null) {
+            procurementSuspensions = new LinkedHashSet<>();
         }
         if (authorizedPlayers == null) {
             authorizedPlayers = new LinkedHashSet<>();

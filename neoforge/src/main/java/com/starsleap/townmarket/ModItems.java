@@ -83,6 +83,8 @@ public final class ModItems {
             ITEMS.registerSimpleBlockItem("market_banner", ModBlocks.MARKET_BANNER);
     public static final DeferredItem<net.minecraft.world.item.BlockItem> TOWN_NOTICE_BOARD =
             ITEMS.registerSimpleBlockItem("town_notice_board", ModBlocks.TOWN_NOTICE_BOARD);
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> NORTH_GATE_LANTERN =
+            ITEMS.registerSimpleBlockItem("north_gate_lantern", ModBlocks.NORTH_GATE_LANTERN);
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> TOWN_MARKET_TAB =
             CREATIVE_TABS.register(
                     "townmarket910",
@@ -104,6 +106,7 @@ public final class ModItems {
                                 output.accept(MARKET_STOCK_CHEST.get());
                                 output.accept(MARKET_BANNER.get());
                                 output.accept(TOWN_NOTICE_BOARD.get());
+                                output.accept(NORTH_GATE_LANTERN.get());
                             })
                             .build()
             );

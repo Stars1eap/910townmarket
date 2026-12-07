@@ -13,7 +13,8 @@ public final class VillageMarketEvents {
     @SubscribeEvent
     public static void onEntityInteract(PlayerInteractEvent.EntityInteract event) {
         Entity target = event.getTarget();
-        if (target.entityTags().contains(ResidentDialogueMenu.RESIDENT_TAG)) {
+        if (target.entityTags().contains(ResidentDialogueMenu.RESIDENT_TAG)
+                || event.getEntity().isShiftKeyDown() && TownCharacters.isWorkingVillager(target)) {
             if (event.getLevel().isClientSide()) {
                 return;
             }
@@ -22,7 +23,7 @@ public final class VillageMarketEvents {
             if (event.getEntity() instanceof ServerPlayer player
                     && !(player.containerMenu instanceof ResidentDialogueMenu)) {
                 String name = target.getCustomName() == null
-                        ? "910城镇居民"
+                        ? "910 菜市场居民"
                         : target.getCustomName().getString();
                 boolean special = target.entityTags().contains(TownResident.SPECIAL_TAG);
                 String role = target instanceof TownResident resident
@@ -50,12 +51,16 @@ public final class VillageMarketEvents {
             if (event.getEntity() instanceof ServerPlayer player
                     && !(player.containerMenu instanceof GuardDialogueMenu)) {
                 MarketGuard guard = target instanceof MarketGuard sentry ? sentry : null;
-                boolean archer = guard != null && guard.holdsGuardBow();
-                boolean checkpoint = guard != null && "边境关卡".equals(guard.role());
-                TownMarketMod.runNextTick(
-                        player,
-                        () -> GuardDialogueMenu.open(player, archer, checkpoint)
-                );
+                if (guard != null && guard.isRegistrar()) {
+                    TownMarketMod.runNextTick(player, () -> TownVisits.openRegistration(player, guard));
+                    return;
+                }
+                if (guard != null && guard.isAlive() && player.distanceToSqr(guard) <= 36) {
+                    TownVisits.meet(player, "guard");
+                }
+                if (guard != null) {
+                    TownMarketMod.runNextTick(player, () -> GuardDialogueMenu.open(player, guard));
+                }
             }
             return;
         }
@@ -73,7 +78,7 @@ public final class VillageMarketEvents {
         }
         TownMarketMod.runNextTick(
                 player,
-                () -> VendorService.open(player, target.blockPosition())
+                () -> VendorService.open(player, target)
         );
     }
 }

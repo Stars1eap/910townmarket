@@ -19,14 +19,18 @@ import java.util.List;
 final class TownJournalMenu extends TownMarketMenu {
     private final ServerPlayer player;
 
-    private TownJournalMenu(int id, Inventory inventory, ServerPlayer player) {
+    private TownJournalMenu(int id, Inventory inventory, ServerPlayer player, int page) {
         super(id, inventory, new SimpleContainer(DISPLAY_SLOTS));
         this.player = player;
-        showPage(10);
+        showPage(page);
     }
 
     static void open(ServerPlayer player) {
-        player.openMenu(new SimpleMenuProvider((id, inventory, ignored) -> new TownJournalMenu(id, inventory, player),
+        open(player, 10);
+    }
+
+    static void open(ServerPlayer player, int page) {
+        player.openMenu(new SimpleMenuProvider((id, inventory, ignored) -> new TownJournalMenu(id, inventory, player, page),
                 Component.literal("townmarket910:town_journal")));
     }
 
@@ -37,14 +41,18 @@ final class TownJournalMenu extends TownMarketMenu {
                     TownErrands.journalLine(player, "blacksmith"), TownErrands.journalLine(player, "quartermaster"));
             case 12 -> entry(4, Items.WRITABLE_BOOK, "委托 · 市场与北门", TownErrands.journalLine(player, "baker"),
                     TownErrands.journalLine(player, "gardener"), TownErrands.journalLine(player, "gatekeeper"));
-            case 13 -> entry(4, Items.COMPASS, "镇内去处", "交易厅 · 集市正北，阿九在柜台后。",
-                    "旅店在交易厅西边，铁匠铺在东边。", "粮仓在东南，面包房和樱花庭院在市场南边。",
-                    "伊森在北门内侧。沿门外土路可到附近农庄。");
+            case 13 -> {
+                var posts = TownNpcLoader.visitorPosts(player);
+                String[] directions = java.util.stream.Stream.of("vendor", "innkeeper", "blacksmith", "quartermaster",
+                                "baker", "gardener", "gatekeeper", "fisher")
+                        .filter(posts::containsKey).map(role -> TownStory.destination(player, role)).toArray(String[]::new);
+                entry(4, Items.COMPASS, "镇内去处", directions.length == 0
+                        ? new String[]{"到访 910 菜市场后，这里会列出实际岗位。"} : directions);
+            }
             default -> {
                 String hint = TownStory.hint(player);
-                entry(4, Items.LANTERN, TownStory.TITLE,
-                        hint == null ? "去交易厅找阿九，问他北门为什么迟迟没有开市。" : hint,
-                        "职业委托可以在相应的店铺接取与交付。");
+                entry(4, ModItems.NORTH_GATE_LANTERN.get(), TownStory.TITLE,
+                        hint, TownStory.parcel(player), "职业委托可以在相应的店铺接取与交付。");
             }
         }
         entry(10, Items.LANTERN, "北门旧灯");

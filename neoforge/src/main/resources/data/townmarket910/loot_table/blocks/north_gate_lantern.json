@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "townmarket910:north_gate_lantern"
+        }
+      ],
+      "rolls": 1
+    }
+  ],
+  "random_sequence": "townmarket910:blocks/north_gate_lantern"
+}

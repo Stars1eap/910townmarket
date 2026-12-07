@@ -201,6 +201,22 @@ public final class MarketGuideMenu extends TownMarketMenu {
             )
     );
 
+    private static Page playerPage(int index) {
+        if (!TownMarketMod.procurementEnabled() || index != PLAYER_PAGES.size() - 1) {
+            return PLAYER_PAGES.get(index);
+        }
+        var pricing = TownMarketMod.procurementRules().pricing();
+        return new Page("采购报价与回收", "团队共享采购单价与每日额度。", List.of(
+                new Entry("info:price-model", "同一采购日同一单价，累计采购会推高次日价格，累计出售会压低次日回收价", Items.GOLD_INGOT),
+                new Entry("info:price-bounds", "单日上涨最多 " + pricing.maxRisePercent() + "%、下跌最多 "
+                        + pricing.maxFallPercent() + "%，基准价区间 " + pricing.floorPercent() + "%～"
+                        + pricing.ceilingPercent() + "%", Items.GOLD_BLOCK),
+                new Entry("info:daily-reset", "主世界每运行 24,000 刻更新日额度。成交少时，报价逐步回到基准价", Items.CLOCK),
+                new Entry("info:procurement-directions", "采购品和回收品分开定价。补给委托在阿九柜台交付", Items.BARREL),
+                new Entry("info:procurement-orders", "普通订单和 AE2 直送共享团队额度。订单在确认时扣款", Items.CHEST)
+        ));
+    }
+
     private final ServerPlayer player;
     private final SimpleContainer container;
     private int page;
@@ -242,7 +258,7 @@ public final class MarketGuideMenu extends TownMarketMenu {
                         ""
                 ),
                 Component.literal(
-                        "910菜市场使用指南|rows=" + PLAYER_PAGES.get(
+                        "910菜市场使用指南|rows=" + playerPage(
                                 Math.max(0, Math.min(page, PLAYER_PAGES.size() - 1))
                         ).entries.size()
                 )
@@ -285,7 +301,7 @@ public final class MarketGuideMenu extends TownMarketMenu {
             container.setItem(slot, ItemStack.EMPTY);
         }
 
-        Page current = adminPage ? null : PLAYER_PAGES.get(page);
+        Page current = adminPage ? null : playerPage(page);
         List<Entry> entries = adminPage ? adminEntries() : current.entries;
         for (int index = 0; index < entries.size() && index < ENTRY_SLOTS.length; index++) {
             Entry entry = entries.get(index);
@@ -538,6 +554,14 @@ public final class MarketGuideMenu extends TownMarketMenu {
                     "返回玩家列表重新选择。",
                     Items.BARRIER
             ));
+        }
+        if (TownMarketMod.procurementEnabled()) {
+            String playerAction = "admin:player:" + target.getUUID();
+            return List.of(
+                    adminEntry(playerAction + ":grant", "恢复采购访问", "解除暂停，团队资格与终端组装要求继续生效。", Items.EMERALD_BLOCK),
+                    adminEntry(playerAction + ":revoke", "暂停采购访问", "暂停该玩家的远程采购、交付和终端组装。", Items.BARRIER),
+                    adminEntry(playerAction + ":guide", "打开管理员指南", "为该玩家打开管理员操作中心。", ModItems.GUIDE_BOOK.get())
+            );
         }
         boolean authorized = TownMarketMod.teamStore().isAuthorized(target.getUUID());
         return List.of(
@@ -930,7 +954,7 @@ public final class MarketGuideMenu extends TownMarketMenu {
                     .withStyle(ChatFormatting.RED));
             return;
         }
-        List<Entry> entries = adminPage ? adminEntries() : PLAYER_PAGES.get(page).entries;
+        List<Entry> entries = adminPage ? adminEntries() : playerPage(page).entries;
         int entryIndex = entryIndex(slotId);
         if (entryIndex >= 0 && entryIndex < entries.size()) {
             Entry entry = entries.get(entryIndex);

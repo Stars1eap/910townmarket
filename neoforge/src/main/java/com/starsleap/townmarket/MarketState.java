@@ -4,6 +4,8 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 
 import java.io.IOException;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
@@ -30,9 +32,13 @@ public final class MarketState {
     public long createdAt = 0L;
     public Map<String, String> memberRoles = new LinkedHashMap<>();
     public Map<String, String> memberNames = new LinkedHashMap<>();
+    private static final long MAX_BALANCE_CENTS = 100_000_000_000_000_000L;
     public double balance = 0.0;
+    private Long balanceCents;
     public long currentDay = 0;
     public Map<String, PriceData> prices = new HashMap<>();
+    private long procurementPriceDay;
+    private Map<String, PriceData> procurementPrices = new HashMap<>();
     public Map<String, Double> categoryTrends = new HashMap<>();
     public List<PendingOrder> orders = new ArrayList<>();
     public Set<String> unlockedChannels = new LinkedHashSet<>(Set.of("basic"));
@@ -42,6 +48,7 @@ public final class MarketState {
     public Map<String, Long> namespaceCounts = new HashMap<>();
     public Map<String, Long> categoryCounts = new HashMap<>();
     public Map<String, Long> craftedCounts = new HashMap<>();
+    ProcurementRules.Progress procurement = new ProcurementRules.Progress();
     public Set<String> advancements = new LinkedHashSet<>();
     public Set<String> visitedDimensions = new LinkedHashSet<>();
     public String mailboxDimension = "";
@@ -77,7 +84,15 @@ public final class MarketState {
     }
 
     void ensureLoadedFields() {
-        setBalance(balance);
+        if (balanceCents == null) {
+            setBalance(balance);
+        } else {
+            setBalanceCents(balanceCents);
+        }
+        if (procurementPrices == null) {
+            procurementPrices = new HashMap<>();
+        }
+        procurementPrices.values().removeIf(java.util.Objects::isNull);
         if (prices == null) {
             prices = new HashMap<>();
         }
@@ -129,6 +144,9 @@ public final class MarketState {
         } else {
             craftedCounts.entrySet().removeIf(entry -> entry.getKey() == null || entry.getValue() == null);
         }
+        if (procurement == null) {
+            procurement = new ProcurementRules.Progress();
+        }
         if (advancements == null) {
             advancements = new LinkedHashSet<>();
         }
@@ -151,22 +169,54 @@ public final class MarketState {
     }
 
     public void setBalance(double value) {
-        double safe = Double.isFinite(value) ? Math.max(0.0, value) : 0.0;
-        balance = Math.round(Math.min(MAX_BALANCE, safe) * 100.0) / 100.0;
+        setBalanceCents(Double.isFinite(value) ? toCents(Math.clamp(value, 0.0, MAX_BALANCE)) : 0);
+    }
+
+    private void setBalanceCents(long value) {
+        balanceCents = Math.clamp(value, 0L, MAX_BALANCE_CENTS);
+        balance = balanceCents / 100.0;
+    }
+
+    long balanceCents() {
+        return balanceCents == null ? toCents(Math.clamp(balance, 0.0, MAX_BALANCE)) : balanceCents;
+    }
+
+    private static long toCents(double value) {
+        return BigDecimal.valueOf(value).movePointRight(2).setScale(0, RoundingMode.HALF_UP).longValueExact();
     }
 
     public void addBalance(double value) {
         if (Double.isFinite(value) && value != 0.0) {
-            setBalance(balance + value);
+            setBalanceCents(balanceCents() + toCents(Math.clamp(value, -MAX_BALANCE, MAX_BALANCE)));
         }
     }
 
     public boolean spendBalance(double value) {
-        if (!Double.isFinite(value) || value < 0.0 || balance + 0.0001 < value) {
+        if (!Double.isFinite(value) || value < 0.0 || value > MAX_BALANCE) {
             return false;
         }
-        setBalance(balance - value);
+        long cost = toCents(value);
+        long available = balanceCents();
+        if (cost > available || value > 0 && cost == 0) {
+            return false;
+        }
+        setBalanceCents(available - cost);
         return true;
+    }
+
+    boolean rollProcurementDay(long day, MarketCatalog catalog, ProcurementPricing.Settings settings) {
+        if (day <= procurementPriceDay) {
+            return false;
+        }
+        long elapsed = day - procurementPriceDay;
+        procurementPrices.forEach((id, price) -> ProcurementPricing.advance(price, catalog.entry(id), settings, elapsed));
+        procurementPriceDay = day;
+        return true;
+    }
+
+    PriceData tradePrice(String itemId, boolean procurementEnabled) {
+        var entries = procurementEnabled ? procurementPrices : prices;
+        return entries.computeIfAbsent(itemId, ignored -> new PriceData());
     }
 
     public void save(Path file) {
@@ -300,13 +350,19 @@ public final class MarketState {
     }
 
     public void recordSale(String itemId, int count) {
-        PriceData data = prices.computeIfAbsent(itemId, ignored -> new PriceData());
-        data.soldToday += count;
+        recordSale(itemId, count, false);
+    }
+
+    void recordSale(String itemId, int count, boolean procurementEnabled) {
+        tradePrice(itemId, procurementEnabled).soldToday += Math.max(0, count);
     }
 
     public void recordPurchase(String itemId, int count) {
-        PriceData data = prices.computeIfAbsent(itemId, ignored -> new PriceData());
-        data.boughtToday += count;
+        recordPurchase(itemId, count, false);
+    }
+
+    void recordPurchase(String itemId, int count, boolean procurementEnabled) {
+        tradePrice(itemId, procurementEnabled).boughtToday += Math.max(0, count);
     }
 
     public String recordAcquisition(
@@ -393,6 +449,8 @@ public final class MarketState {
         public double multiplier = 1.0;
         public long boughtToday = 0;
         public long soldToday = 0;
+        long procurementBaseCents;
+        long procurementUnitCents;
     }
 
     public static final class PendingOrder {

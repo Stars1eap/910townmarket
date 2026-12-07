@@ -12,6 +12,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Prediction;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.HashMap;
@@ -86,12 +87,18 @@ public final class VendorService {
                 .build());
     }
 
-    static void open(ServerPlayer player, BlockPos pos) {
+    static void open(ServerPlayer player, Entity merchant) {
+        if (merchant instanceof MarketVendor vendor && vendor.isTownPrincipal() && merchant.isAlive()
+                && merchant.level() == player.level()
+                && player.distanceToSqr(merchant) <= 36) {
+            TownVisits.meet(player, "vendor");
+        }
         String playerId = player.getUUID().toString();
         SESSIONS.put(
                 playerId,
                 new VendorSession(
-                        pos.immutable(),
+                        merchant.blockPosition().immutable(),
+                        merchant,
                         player.level().dimension().identifier().toString(),
                         null
                 )
@@ -101,6 +108,11 @@ public final class VendorService {
         VendorDialogueMenu.open(player);
     }
 
+    static boolean isTownPrincipal(ServerPlayer player) {
+        VendorSession session = validSession(player);
+        return session != null && session.merchant() instanceof MarketVendor vendor && vendor.isTownPrincipal();
+    }
+
     static void openMarketMode(ServerPlayer player, VendorMenu.Mode mode) {
         VendorSession session = validSession(player);
         if (session == null) {
@@ -108,7 +120,7 @@ public final class VendorService {
         }
         SESSIONS.put(
                 player.getUUID().toString(),
-                new VendorSession(session.pos(), session.dimension(), mode)
+                new VendorSession(session.pos(), session.merchant(), session.dimension(), mode)
         );
         VendorMenu.open(player, mode);
     }
@@ -203,9 +215,8 @@ public final class VendorService {
                 prototype.getMaxStackSize(),
                 count
         );
-        TeamStore store = TownMarketMod.teamStore();
         MarketState market = TownMarketMod.marketState(player);
-        if (market.balance + 0.0001 < cost) {
+        if (!market.spendBalance(cost)) {
             player.sendSystemMessage(Component.literal(
                     "团队余额不足：需要 " + money(cost)
                             + "，当前 " + money(market.balance)
@@ -213,7 +224,6 @@ public final class VendorService {
             return false;
         }
 
-        market.spendBalance(cost);
         market.recordPurchase(itemId, count);
         int remainingToGive = count;
         while (remainingToGive > 0) {
@@ -327,6 +337,11 @@ public final class VendorService {
     }
 
     private static VendorSession validSession(ServerPlayer player) {
+        if (TownMarketMod.procurementEnabled()) {
+            player.sendSystemMessage(Component.literal("请在阿九柜台查看采购公函和补给委托。")
+                    .withStyle(ChatFormatting.YELLOW));
+            return null;
+        }
         VendorSession session = SESSIONS.get(player.getUUID().toString());
         if (session == null) {
             player.sendSystemMessage(Component.literal(
@@ -345,6 +360,13 @@ public final class VendorService {
             return null;
         }
         return session;
+    }
+
+    static void openCounter(ServerPlayer player, boolean sellMode) {
+        VendorSession session = SESSIONS.get(player.getUUID().toString());
+        if (session != null) {
+            MarketMenu.openCounter(player, new TownCounter(session.merchant(), TownCounter.CENTRAL), sellMode);
+        }
     }
 
     static boolean canTalk(ServerPlayer player) {
@@ -368,7 +390,7 @@ public final class VendorService {
         return Math.round(value * 100.0) / 100.0;
     }
 
-    private record VendorSession(BlockPos pos, String dimension, VendorMenu.Mode mode) {
+    private record VendorSession(BlockPos pos, Entity merchant, String dimension, VendorMenu.Mode mode) {
     }
 
     private record PreparedDonation(String itemId, int slot, int maxCount) {

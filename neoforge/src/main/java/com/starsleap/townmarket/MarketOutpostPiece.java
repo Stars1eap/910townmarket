@@ -24,6 +24,10 @@ public final class MarketOutpostPiece extends StructurePiece {
     private static final String FARM_APPROACHES_KEY = "FarmApproaches";
     private static final String GRADED_STREETS_KEY = "GradedStreets";
     private static final String FINISHED_ROADS_KEY = "FinishedRoads";
+    private static final String CONNECTED_FRONTAGES_KEY = "ConnectedFrontages";
+    private static final String FURNISHED_FRONTAGES_KEY = "FurnishedFrontages";
+    private static final String CIVIC_LAYOUT_KEY = "CivicLayout";
+    private static final String TOWN_HALL_LAYOUT_KEY = "TownHallLayout";
     private static final String HARBOR_KEY = "Harbor";
     private final BlockPos townOrigin;
     private final MarketTownHeightGrid heights;
@@ -69,7 +73,11 @@ public final class MarketOutpostPiece extends StructurePiece {
                         .filter(harbor -> harbor.seaward().getAxis().isHorizontal()).orElse(null),
                 tag.getBooleanOr(FARM_APPROACHES_KEY, false),
                 tag.getBooleanOr(GRADED_STREETS_KEY, false),
-                tag.getBooleanOr(FINISHED_ROADS_KEY, false)
+                tag.getBooleanOr(FINISHED_ROADS_KEY, false),
+                tag.getBooleanOr(CONNECTED_FRONTAGES_KEY, false),
+                tag.getBooleanOr(FURNISHED_FRONTAGES_KEY, false),
+                tag.getBooleanOr(CIVIC_LAYOUT_KEY, false),
+                tag.getBooleanOr(TOWN_HALL_LAYOUT_KEY, false)
         );
     }
 
@@ -123,6 +131,10 @@ public final class MarketOutpostPiece extends StructurePiece {
             if (heights.finishedRoads()) {
                 tag.putBoolean(FINISHED_ROADS_KEY, true);
             }
+            if (heights.connectedFrontages()) tag.putBoolean(CONNECTED_FRONTAGES_KEY, true);
+            if (heights.furnishedFrontages()) tag.putBoolean(FURNISHED_FRONTAGES_KEY, true);
+            if (heights.civicLayout()) tag.putBoolean(CIVIC_LAYOUT_KEY, true);
+            if (heights.townHallLayout()) tag.putBoolean(TOWN_HALL_LAYOUT_KEY, true);
             if (heights.harbor() != null) {
                 var harbor = heights.harbor();
                 tag.putIntArray(HARBOR_KEY, new int[]{harbor.x(), harbor.z(), harbor.waterY(),

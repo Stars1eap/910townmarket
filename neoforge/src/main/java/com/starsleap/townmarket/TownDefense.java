@@ -39,11 +39,11 @@ final class TownDefense {
     }
 
     static void checkGuardArrow(ProjectileImpactEvent event) {
-        if (!(event.getProjectile().getOwner() instanceof MarketGuard)
+        if (!(event.getProjectile().getOwner() instanceof MarketGuard guard)
                 || !(event.getProjectile().level() instanceof ServerLevel level)
                 || !(event.getRayTraceResult() instanceof EntityHitResult hit)) return;
         Entity target = hit.getEntity();
-        if (!(target instanceof Enemy) && !(target instanceof ServerPlayer player && isHostile(level, player))) {
+        if (!(target instanceof Enemy) && !(target instanceof ServerPlayer player && isHostile(level, guard, player))) {
             event.setCanceled(true);
         }
     }
@@ -59,10 +59,13 @@ final class TownDefense {
         }
     }
 
-    static boolean isHostile(ServerLevel level, ServerPlayer player) {
-        return !player.isCreative() && !player.isSpectator() && player.isAlive()
-                && player.getPersistentData().getLongOr(HOSTILE_UNTIL, 0) > level.getGameTime()
-                && withinTown(level, player.blockPosition());
+    static boolean isHostile(ServerLevel level, MarketGuard guard, ServerPlayer player) {
+        if (player.isCreative() || player.isSpectator() || !player.isAlive() || !withinTown(level, player.blockPosition())) {
+            return false;
+        }
+        if (player.getPersistentData().getLongOr(HOSTILE_UNTIL, 0) > level.getGameTime()) return true;
+        return !guard.isRegistrar() && TownVisits.trespassing(level, player)
+                && wallDistance(level, guard.home()) <= 5 && wallDistance(level, guard.blockPosition()) <= 5;
     }
 
     private static boolean isTownNpc(Entity entity) {
@@ -72,11 +75,15 @@ final class TownDefense {
     }
 
     static boolean withinTown(ServerLevel level, BlockPos pos) {
+        return wallDistance(level, pos) <= 0;
+    }
+
+    private static double wallDistance(ServerLevel level, BlockPos pos) {
         MarketTownHeightGrid terrain = MarketOutpostWorldgen.compactTerrain(level);
-        if (terrain == null) return false;
+        if (terrain == null) return Double.POSITIVE_INFINITY;
         int x = pos.getX() - terrain.origin().getX();
         int z = pos.getZ() - terrain.origin().getZ();
-        return Math.abs(x) <= terrain.extent() && Math.abs(z) <= terrain.extent()
-                && TownMarketTownBuilder.terrainWallDistance(terrain, x, z) <= 0;
+        if (Math.abs(x) > terrain.extent() || Math.abs(z) > terrain.extent()) return Double.POSITIVE_INFINITY;
+        return TownMarketTownBuilder.terrainWallDistance(terrain, x, z);
     }
 }

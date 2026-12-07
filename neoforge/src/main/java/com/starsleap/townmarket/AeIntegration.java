@@ -115,7 +115,7 @@ public final class AeIntegration {
         int shown = Math.min(matches.size(), 30);
         for (int index = 0; index < shown; index++) {
             StoredItem item = matches.get(index);
-            double unit = PreparedFoodRecipes.sellValue(
+            double unit = TownMarketMod.sellValue(
                     player,
                     TownMarketMod.marketState(player),
                     item.id,
@@ -176,10 +176,7 @@ public final class AeIntegration {
                     .withStyle(ChatFormatting.RED));
             return false;
         }
-        if (!TownMarketMod.economyConfig().freeAePower) {
-            terminal.terminal.usePower(player, Math.max(10.0, extracted / 32.0), terminal.stack);
-        }
-        double value = PreparedFoodRecipes.sellValue(
+        double value = TownMarketMod.sellValue(
                 player,
                 TownMarketMod.marketState(player),
                 target.id,
@@ -189,6 +186,9 @@ public final class AeIntegration {
         double balance = TownMarketMod.sellAeItems(
                 player, target.id, (int) extracted, value
         );
+        if (!TownMarketMod.economyConfig().freeAePower) {
+            terminal.terminal.usePower(player, Math.max(10.0, extracted / 32.0), terminal.stack);
+        }
         player.sendSystemMessage(Component.literal(
                 "已从 AE 出售 " + target.name + " ×" + extracted
                         + "，获得 " + TownMarketMod.formatMoney(value)
@@ -230,13 +230,18 @@ public final class AeIntegration {
                     .withStyle(ChatFormatting.RED));
             return false;
         }
-        double fullCost = TownMarketMod.buyCost(
-                player,
-                id.toString(),
-                prototype.getMaxStackSize(),
-                requested
-        );
-        if (market.balance + 0.0001 < fullCost) {
+        String itemId = id.toString();
+        AEItemKey key = AEItemKey.of(prototype);
+        if (key == null) {
+            player.sendSystemMessage(Component.literal("无法生成 AE 物品键。")
+                    .withStyle(ChatFormatting.RED));
+            return false;
+        }
+        boolean preview = TownMarketMod.procurementEnabled();
+        double unitCost = TownMarketMod.buyCost(player, itemId, prototype.getMaxStackSize(), 1);
+        double fullCost = preview ? unitCost * requested
+                : TownMarketMod.buyCost(player, itemId, prototype.getMaxStackSize(), requested);
+        if (!market.spendBalance(fullCost)) {
             player.sendSystemMessage(Component.literal(
                     "共享余额不足：需要 " + TownMarketMod.formatMoney(fullCost)
                             + "，当前 " + TownMarketMod.formatMoney(market.balance)
@@ -244,12 +249,6 @@ public final class AeIntegration {
             return false;
         }
 
-        AEItemKey key = AEItemKey.of(new ItemStack(item, 1));
-        if (key == null) {
-            player.sendSystemMessage(Component.literal("无法生成 AE 物品键。")
-                    .withStyle(ChatFormatting.RED));
-            return false;
-        }
         long inserted = terminal.storage.insert(
                 key,
                 requested,
@@ -257,19 +256,16 @@ public final class AeIntegration {
                 new PlayerSource(player)
         );
         if (inserted <= 0) {
+            market.addBalance(fullCost);
             player.sendSystemMessage(Component.literal("AE 网络存储空间不足。")
                     .withStyle(ChatFormatting.RED));
             return false;
         }
 
-        double cost = TownMarketMod.buyCost(
-                player,
-                id.toString(),
-                prototype.getMaxStackSize(),
-                (int) inserted
-        );
-        market.spendBalance(cost);
-        market.recordPurchase(id.toString(), (int) inserted);
+        double cost = preview ? unitCost * inserted
+                : TownMarketMod.buyCost(player, itemId, prototype.getMaxStackSize(), (int) inserted);
+        market.addBalance(fullCost - cost);
+        market.recordPurchase(itemId, (int) inserted, preview);
         TownMarketMod.saveMarket();
         if (!TownMarketMod.economyConfig().freeAePower) {
             terminal.terminal.usePower(player, Math.max(10.0, inserted / 16.0), terminal.stack);

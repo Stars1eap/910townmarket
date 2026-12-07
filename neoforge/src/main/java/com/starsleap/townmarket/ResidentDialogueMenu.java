@@ -19,25 +19,6 @@ import java.util.List;
 
 public final class ResidentDialogueMenu extends TownMarketMenu {
     public static final String RESIDENT_TAG = "townmarket910_resident";
-    private static final List<String> MARKET_LINES = List.of(
-            "“以前赶一次集要走半天。现在摊位就在街心，日子像是一下子短了。”",
-            "“阿九收账很精，可他从不在秤上骗人。这样的市场，住着心里踏实。”",
-            "“孩子们最爱看那些蓝黑色的旗子。他们说，看见旗子就知道晚饭有着落。”",
-            "“市场热闹归热闹，夜里还是安静。有人守门，大家睡得比以前安稳。”"
-    );
-    private static final List<String> SAFETY_LINES = List.of(
-            "“入口的守卫不爱笑，但怪物真来了，他们总是先站出去。”",
-            "“以前晚上没人敢出门，现在路灯亮着，巡逻的人也一直在。”",
-            "“暗哨藏在哪儿我不知道。可知道他们还在，本身就是一件安心的事。”",
-            "“这镇子不算富，可孩子能在街上跑，老人能坐在门口晒太阳。”"
-    );
-    private static final List<String> LIFE_LINES = List.of(
-            "“我想把屋顶修一修，再给孩子添一张自己的床。日子总得往前看。”",
-            "“等攒够钱，我想在市场边开一家小店，不只卖货，也给别人歇脚。”",
-            "“我不求大富大贵。街上有灯，锅里有汤，朋友敲门时能笑着开门，就够了。”",
-            "“也许以后这里会有学校、戏台和更大的广场。现在先把今天过好。”"
-    );
-
     private final ServerPlayer player;
     private final SimpleContainer container;
     private final String residentName;
@@ -45,6 +26,7 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
     private final String role;
     private final String dialogueKey;
     private final Entity resident;
+    private final TownCharacters.Character character;
     private boolean replied;
 
     private ResidentDialogueMenu(
@@ -61,11 +43,12 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
         this.player = player;
         this.container = container;
         this.residentName = residentName == null || residentName.isBlank()
-                ? "910城镇居民"
+                ? "910 菜市场居民"
                 : residentName;
         this.special = special;
         this.role = role == null || role.isBlank() ? "resident" : role;
         this.resident = resident;
+        this.character = TownCharacters.resident(resident, this.role);
         this.dialogueKey = player.getUUID() + "|" + resident.getStringUUID();
         rebuildRoot();
     }
@@ -80,6 +63,7 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
         if (!canTalkTo(player, resident)) {
             return;
         }
+        TownVisits.meet(player, special ? role : "resident");
         String portrait = special ? role : "resident";
         if (!special && resident instanceof TownResident townResident) {
             portrait = "resident_" + townResident.skinVariant();
@@ -107,52 +91,43 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
                 TownMarketMod.teamStore().dialogueNodes.get(dialogueKey)
         );
         clear();
-        container.setItem(4, named(
-                Items.EMERALD,
-                residentName,
-                returning
-                        ? "镇民认出了你，放下手里的活。"
-                        : special
-                        ? "这位主城居民停下手里的工作，向你点了点头。"
-                        : "镇民放下手里的活，朝你点了点头。",
-                returning
-                        ? "“又见面了。上回说的话，我还记得。今天想聊什么？”"
-                        : "“客人？还是来赶集的？这条街现在可比从前像样多了。”"
-        ));
-        option(10, Items.BREAD, "市场现在怎么样？", "听听居民对菜市街的看法。");
+        container.setItem(4, named(Items.EMERALD, residentName,
+                returning ? "你又遇见了" + residentName + "。" : "你和" + residentName + "打了个招呼。",
+                "“" + character.greeting() + "”"));
+        topicOption(10, character.work());
         String errand = errandOption();
         if (errand != null) {
             option(11, Items.WRITABLE_BOOK, errand, "查看委托要求和报酬。");
+            topicOption(16, character.past());
         } else {
-            option(11, Items.IRON_SWORD, "这里安全吗？", "问问守卫和城镇治安。");
+            topicOption(11, character.past());
         }
         String story = storyOption();
         if (story != null) {
             option(12, Items.LANTERN, story, TownStory.TITLE);
+            topicOption(17, TownCharacters.personal(resident));
         } else {
-            option(12, Items.CAKE, "你对以后有什么期待？", "聊聊居民对未来生活的向往。");
+            topicOption(12, TownCharacters.personal(resident));
         }
         option(13, Items.COMPASS, "告辞", "结束交谈。");
         if (special) {
-            option(14, roleIcon(), TownNpcServices.optionLabel(role),
-                    "这是一项与主城建筑职能相关的日常服务。");
+            option(14, roleIcon(), TownNpcServices.optionLabel(role), TownNpcServices.description(role));
+            if (TownMarketMod.procurementEnabled() && TownCounter.hasShop(role)) {
+                option(15, Items.EMERALD, "查看" + TownNpcServices.title(role) + "的货架", "本地报价随市场变化，商品按全镇好感度开放。");
+            }
+        } else if (!TownNpcLoader.visitorPosts(player).isEmpty()) {
+            option(14, Items.COMPASS, "问问镇内怎么走", "查看已生成的公共岗位。");
         }
         flush();
     }
 
-    private void respond(List<String> lines) {
-        replied = true;
-        clear();
-        String response = lines.get(player.level().getRandom().nextInt(lines.size()));
-        container.setItem(4, named(
-                Items.EMERALD,
-                residentName,
-                "居民想了想，语气平和。",
-                response
-        ));
-        option(10, Items.BOOK, "继续交谈", "返回话题列表。");
-        option(13, Items.COMPASS, "结束对话", "向居民道别。");
-        flush();
+    private void topicOption(int slot, TownCharacters.Topic topic) {
+        option(slot, Items.BOOK, topic.question(), "和这位镇民聊聊。");
+    }
+
+    private void discuss(TownCharacters.Topic topic) {
+        setNode("resident:conversation");
+        showReply(Items.BOOK, topic.question(), List.of("“" + topic.reply() + "”"));
     }
 
     private String storyOption() {
@@ -191,33 +166,30 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
             if (replied) {
                 rebuildRoot();
             } else {
-                setNode("resident:market");
-                respond(MARKET_LINES);
+                discuss(character.work());
             }
         } else if (slotId == 11 && !replied) {
             if (errandOption() != null) {
                 showReply(Items.WRITABLE_BOOK, TownErrands.title(role), TownErrands.act(player, role));
             } else {
-                setNode("resident:safety");
-                respond(SAFETY_LINES);
+                discuss(character.past());
             }
         } else if (slotId == 12 && !replied) {
             if (storyOption() != null) {
                 tellStory();
             } else {
-                setNode("resident:life");
-                if (resident instanceof TownResident townResident && TownResident.isChildVariant(townResident.variant())) {
-                    respond(List.of("“我想去风车上面看麦田。娘说站得够高，连城外的驿道都能看见。”",
-                            "“我会帮家里把麦穗扎好。做完了就去找伙伴，看谁先跑到樱花池。”"));
-                } else if (resident instanceof TownResident townResident && TownResident.isElderVariant(townResident.variant())) {
-                    respond(List.of("“看着孩子在坊间跑来跑去，我就想给家门口添一张长凳，坐久一点。”",
-                            "“我年轻时这里还只有磨坊和小路。如今每天要过两趟集，都认不齐摊主了。”"));
-                } else {
-                    respond(LIFE_LINES);
-                }
+                discuss(TownCharacters.personal(resident));
             }
-        } else if (slotId == 14 && special && !replied) {
-            performService();
+        } else if (slotId == 16 && !replied && errandOption() != null) {
+            discuss(character.past());
+        } else if (slotId == 17 && !replied && storyOption() != null) {
+            discuss(TownCharacters.personal(resident));
+        } else if (slotId == 14 && !replied) {
+            if (special) performService();
+            else if (!TownNpcLoader.visitorPosts(player).isEmpty()) TownJournalMenu.open(player, 13);
+        } else if (slotId == 15 && !replied && special && TownCounter.hasShop(role)
+                && TownMarketMod.procurementEnabled()) {
+            MarketMenu.openCounter(player, new TownCounter(resident, role), false);
         } else if (slotId == 13 || slotId == 53) {
             player.closeContainer();
         }
@@ -226,6 +198,11 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
     private void performService() {
         replied = true;
         setNode("resident:service:" + role);
+        int page = TownNpcServices.journalPage(role);
+        if (page >= 0) {
+            TownJournalMenu.open(player, page);
+            return;
+        }
         String message = TownNpcServices.use(player, role);
         TownNpcServices.message(player, role, message);
         clear();
@@ -233,7 +210,7 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
                 Items.EMERALD,
                 residentName,
                 message,
-                "“910 城会记住每一次往来。”"
+                "“有事再来找我。”"
         ));
         option(13, Items.COMPASS, "结束对话", "结束交谈。");
         flush();

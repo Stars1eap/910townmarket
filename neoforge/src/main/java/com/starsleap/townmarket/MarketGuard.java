@@ -38,6 +38,7 @@ public final class MarketGuard extends PathfinderMob implements RangedAttackMob 
     private static final String PATROL_AXIS_KEY = "townmarket910_patrol_axis";
     private static final String PATROL_CURSOR_KEY = "townmarket910_patrol_cursor";
     private static final String PATROL_WAIT_KEY = "townmarket910_patrol_wait";
+    static final String REGISTRAR = "边境登记官";
     static final String CAPTAIN_SUFFIX = "队长";
     static final String BOW_SUFFIX = "弓手";
     private static final double BASE_MELEE_DAMAGE = 1.0;
@@ -190,14 +191,18 @@ public final class MarketGuard extends PathfinderMob implements RangedAttackMob 
             setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
         }
         LivingEntity target = getTarget();
+        boolean hostile = target != null && isThreat(level, target);
+        Component label = guardName(TownCharacters.guardName(this), hostile && target instanceof ServerPlayer);
+        if (!label.equals(getCustomName())) setCustomName(label);
         if (isStationaryArcher() || onPlannedWallRoute() && target != null) {
             getNavigation().stop();
         }
-        if (target != null && isThreat(level, target)) {
+        if (hostile) {
             returnStartTick = -1;
             return;
         }
         if (target != null) setTarget(null);
+        if (isRegistrar() && approachVisitor(level)) return;
         Player player = level.getNearestPlayer(this, 12.0);
         if (player != null) {
             getLookControl().setLookAt(player, 30.0F, 30.0F);
@@ -218,7 +223,7 @@ public final class MarketGuard extends PathfinderMob implements RangedAttackMob 
 
     private boolean isThreat(ServerLevel level, LivingEntity target) {
         if (!target.isAlive()) return false;
-        return target instanceof Enemy || target instanceof ServerPlayer player && TownDefense.isHostile(level, player);
+        return target instanceof Enemy || target instanceof ServerPlayer player && TownDefense.isHostile(level, this, player);
     }
 
     @Override
@@ -278,9 +283,46 @@ public final class MarketGuard extends PathfinderMob implements RangedAttackMob 
         }
     }
 
+    private static Component guardName(String role, boolean hostile) {
+        return Component.literal("910 守卫 · " + role)
+                .withStyle(hostile ? ChatFormatting.RED : ChatFormatting.DARK_GREEN, ChatFormatting.BOLD);
+    }
+
+    boolean isRegistrar() {
+        return REGISTRAR.equals(role()) || "边境关卡".equals(role())
+                && (entityTags().contains("townmarket910_population_checkpoint_north_-1")
+                || entityTags().contains("townmarket910_population_checkpoint_south_1"));
+    }
+
+    private boolean approachVisitor(ServerLevel level) {
+        long[] route = getPersistentData().getLongArray(ROUTE_KEY).orElseGet(() -> new long[0]);
+        BlockPos landing = route.length == 0 ? home() : BlockPos.of(route[route.length - 1]);
+        ServerPlayer visitor = null;
+        double nearest = 18 * 18;
+        for (ServerPlayer player : level.players()) {
+            double distance = player.distanceToSqr(landing.getX() + 0.5, landing.getY(), landing.getZ() + 0.5);
+            if (distance < nearest && player.isAlive() && !player.isSpectator() && !TownVisits.registered(player)) {
+                nearest = distance;
+                visitor = player;
+            }
+        }
+        if (visitor == null) return false;
+        if (distanceToSqr(landing.getX() + 0.5, landing.getY(), landing.getZ() + 0.5) > 2) {
+            if (NpcAiThrottle.canRepath(this)) {
+                getNavigation().moveTo(landing.getX() + 0.5, landing.getY(), landing.getZ() + 0.5, 0.85);
+            }
+        } else {
+            getLookControl().setLookAt(visitor, 30, 30);
+            if (distanceToSqr(visitor) <= 64 && getSensing().hasLineOfSight(visitor) && visitor.containerMenu == visitor.inventoryMenu
+                    && !TownVisits.profile(visitor).knows("registrar")) {
+                TownVisits.openRegistration(visitor, this);
+            }
+        }
+        return true;
+    }
+
     static void configure(MarketGuard guard, String role) {
-        guard.setCustomName(Component.literal("910 守卫 · " + role)
-                .withStyle(ChatFormatting.DARK_GREEN, ChatFormatting.BOLD));
+        guard.setCustomName(guardName(role, false));
         guard.setCustomNameVisible(true);
         guard.setPersistenceRequired();
         guard.setPermanentlyInvulnerable(true);
@@ -362,7 +404,7 @@ public final class MarketGuard extends PathfinderMob implements RangedAttackMob 
         return separator < 0 ? "入口岗" : name.substring(separator + 1).trim();
     }
 
-    private BlockPos home() {
+    BlockPos home() {
         if (!getPersistentData().contains(HOME_KEY)) {
             getPersistentData().putLong(HOME_KEY, blockPosition().asLong());
         }

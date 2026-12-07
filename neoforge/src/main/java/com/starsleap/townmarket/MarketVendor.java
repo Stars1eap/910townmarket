@@ -21,7 +21,8 @@ public final class MarketVendor extends PathfinderMob {
     static final String TOWN_POST_TAG = "townmarket910_population_vendor";
     private static final EntityDataAccessor<Boolean> TOWN_PRINCIPAL =
             SynchedEntityData.defineId(MarketVendor.class, EntityDataSerializers.BOOLEAN);
-    private static final String PRINCIPAL_NAME = "910 主事 · 阿九";
+    private static final String PRINCIPAL_NAME = "910 菜市场镇长 · 阿九";
+    private static final String OLD_PRINCIPAL_NAME = "910 主事 · 阿九";
     private static final String STALL_NAME = "910 行商";
     private static final String HOME_KEY = "townmarket910_vendor_home";
 
@@ -40,7 +41,7 @@ public final class MarketVendor extends PathfinderMob {
         super.readAdditionalSaveData(input);
         if (entityTags().contains(TOWN_POST_TAG)) {
             markTownPrincipal();
-        } else if (getCustomName() != null && PRINCIPAL_NAME.equals(getCustomName().getString())) {
+        } else if (getCustomName() != null && isPrincipalName(getCustomName().getString())) {
             setCustomName(stallName());
         }
     }
@@ -52,13 +53,18 @@ public final class MarketVendor extends PathfinderMob {
     void markTownPrincipal() {
         addTag(TOWN_POST_TAG);
         entityData.set(TOWN_PRINCIPAL, true);
-        if (getCustomName() == null || STALL_NAME.equals(getCustomName().getString())) {
+        if (getCustomName() == null || STALL_NAME.equals(getCustomName().getString())
+                || OLD_PRINCIPAL_NAME.equals(getCustomName().getString())) {
             setCustomName(Component.literal(PRINCIPAL_NAME).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
         }
         if (getMainHandItem().isEmpty()) {
             setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(ModItems.TOWN_TOKEN.get()));
         }
         setDropChance(EquipmentSlot.MAINHAND, 0.0F);
+    }
+
+    private static boolean isPrincipalName(String name) {
+        return PRINCIPAL_NAME.equals(name) || OLD_PRINCIPAL_NAME.equals(name);
     }
 
     static Component stallName() {

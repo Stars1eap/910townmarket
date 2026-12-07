@@ -20,7 +20,9 @@ import java.util.WeakHashMap;
 final class MarketTownPlacement implements StructurePlacement {
     static final MapCodec<MarketTownPlacement> CODEC = MapCodec.unit(MarketTownPlacement::new);
     private static final int TILE_CHUNKS = 8;
-    private static final String LANDSCAPE_LAYOUT = "5";
+    private static final String TOWN_HALL_LAYOUT = "7";
+    private static final String CIVIC_LAYOUT = "6";
+    private static final String WIDE_LANDSCAPE_LAYOUT = "5";
     private static final String OLD_LANDSCAPE_LAYOUT = "4";
     private static final Map<RandomState, Layout> TILED_WORLDS =
             Collections.synchronizedMap(new WeakHashMap<>());
@@ -35,7 +37,7 @@ final class MarketTownPlacement implements StructurePlacement {
         try {
             if (!Files.isRegularFile(marker) && !level.getServer().getWorldData().overworldData().isInitialized()) {
                 BlockPos site = MarketOutpostStructure.selectLandscapeSite(level);
-                String contents = LANDSCAPE_LAYOUT + "\n";
+                String contents = TOWN_HALL_LAYOUT + "\n";
                 if (site != null) {
                     contents += site.getX() + " " + site.getY() + " " + site.getZ() + "\n";
                     TownMarketMod.LOGGER.info("Selected the 910 landscape town site at {}", site);
@@ -85,12 +87,30 @@ final class MarketTownPlacement implements StructurePlacement {
     }
 
     private static boolean isLandscape(String version) {
-        return LANDSCAPE_LAYOUT.equals(version) || OLD_LANDSCAPE_LAYOUT.equals(version);
+        return isWideLandscape(version) || OLD_LANDSCAPE_LAYOUT.equals(version);
     }
 
     static boolean usesWideLandscape(RandomState state) {
         Layout layout = TILED_WORLDS.get(state);
-        return layout != null && LANDSCAPE_LAYOUT.equals(layout.version());
+        return layout != null && isWideLandscape(layout.version());
+    }
+
+    static boolean usesCivicLayout(RandomState state) {
+        Layout layout = TILED_WORLDS.get(state);
+        return layout != null && isCivicLayout(layout.version());
+    }
+
+    static boolean usesTownHallLayout(RandomState state) {
+        Layout layout = TILED_WORLDS.get(state);
+        return layout != null && TOWN_HALL_LAYOUT.equals(layout.version());
+    }
+
+    private static boolean isCivicLayout(String version) {
+        return CIVIC_LAYOUT.equals(version) || TOWN_HALL_LAYOUT.equals(version);
+    }
+
+    private static boolean isWideLandscape(String version) {
+        return WIDE_LANDSCAPE_LAYOUT.equals(version) || isCivicLayout(version);
     }
 
     static boolean usesExpandedDistricts(RandomState state) {

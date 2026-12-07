@@ -22,6 +22,16 @@ final class PriceHintEvents {
         if (entry == null) {
             return;
         }
+        if (TownMarketMod.procurementEnabled()) {
+            var rules = TownMarketMod.procurementRules();
+            boolean buy = rules.tradeLimit(id, entry, true) > 0;
+            if (buy || rules.tradeLimit(id, entry, false) > 0) {
+                event.getToolTip().add(Component.literal(
+                        (buy ? "910 基准采购价 " : "910 基准回收价 ") + money(ProcurementPricing.baseCents(entry, rules.pricing()) / 100.0)
+                ).withStyle(buy ? ChatFormatting.GREEN : ChatFormatting.YELLOW));
+            }
+            return;
+        }
         EconomyConfig config = TownMarketMod.economyConfig();
         double buy = entry.basePrice * config.buyMultiplier;
         double sell = entry.basePrice * config.sellMultiplier;

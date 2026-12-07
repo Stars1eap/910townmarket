@@ -250,7 +250,8 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
             worldPlans = PLANS.computeIfAbsent(templates, ignored -> new ConcurrentHashMap<>());
         }
         Key key = new Key(seed, heights.origin(), heights.extent(), heights.farmApproaches(),
-                heights.gradedStreets(), heights.finishedRoads());
+                heights.gradedStreets(), heights.finishedRoads(), heights.connectedFrontages(), heights.furnishedFrontages(),
+                heights.civicLayout(), heights.townHallLayout());
         return worldPlans.computeIfAbsent(key, ignored -> new TownGenerationPlan(templates, key.seed(), heights));
     }
 
@@ -388,6 +389,10 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
         npcPosts.put(role, pos.immutable());
     }
 
+    BlockPos npcPost(String role) {
+        return npcPosts.get(role);
+    }
+
     Map<String, BlockPos> npcPosts() {
         return Map.copyOf(npcPosts);
     }
@@ -444,7 +449,8 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
     }
 
     private record Key(long seed, BlockPos origin, int extent, boolean farmApproaches, boolean gradedStreets,
-                       boolean finishedRoads) {
+                       boolean finishedRoads, boolean connectedFrontages, boolean furnishedFrontages,
+                       boolean civicLayout, boolean townHallLayout) {
     }
 
     private interface Placement {

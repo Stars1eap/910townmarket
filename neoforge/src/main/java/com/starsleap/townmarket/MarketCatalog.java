@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 
 final class MarketCatalog {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -28,22 +29,28 @@ final class MarketCatalog {
     record Group(String id, String label, Item icon, Set<String> categories) {
     }
 
-    static final List<Group> GROUPS = List.of(
-            new Group("all", "全部商品", Items.CHEST,
-                    Set.of()),
-            new Group("building", "建筑材料", Items.BRICKS,
-                    Set.of("building")),
-            new Group("materials", "矿物与原料", Items.IRON_INGOT,
-                    Set.of("materials", "general")),
-            new Group("furniture", "家具与装饰", Items.OAK_STAIRS,
-                    Set.of("furniture")),
-            new Group("fish", "鱼类水产", Items.COD,
-                    Set.of("fish")),
-            new Group("food", "食物农庄", Items.BREAD,
-                    Set.of("food", "beekeeping")),
-            new Group("mods", "Mod 物品", Items.CRAFTING_TABLE,
-                    Set.of())
-    );
+    static List<Group> groups() {
+        return Groups.ALL;
+    }
+
+    private static final class Groups {
+        private static final List<Group> ALL = List.of(
+                new Group("all", "全部商品", Items.CHEST,
+                        Set.of()),
+                new Group("building", "建筑材料", Items.BRICKS,
+                        Set.of("building")),
+                new Group("materials", "矿物与原料", Items.IRON_INGOT,
+                        Set.of("materials", "general")),
+                new Group("furniture", "家具与装饰", Items.OAK_STAIRS,
+                        Set.of("furniture")),
+                new Group("fish", "鱼类水产", Items.COD,
+                        Set.of("fish")),
+                new Group("food", "食物农庄", Items.BREAD,
+                        Set.of("food", "beekeeping")),
+                new Group("mods", "Mod 物品", Items.CRAFTING_TABLE,
+                        Set.of())
+        );
+    }
 
     record ModEntry(String id, String label, Item icon, int itemCount) {
     }
@@ -72,41 +79,45 @@ final class MarketCatalog {
             return new MarketCatalog();
         }
         try {
-            MarketCatalog catalog = GSON.fromJson(
-                    Files.readString(file, StandardCharsets.UTF_8),
-                    MarketCatalog.class
-            );
-            if (catalog == null) {
-                return new MarketCatalog();
-            }
-            if (catalog.items == null) {
-                catalog.items = new LinkedHashMap<>();
-            }
-            catalog.items.entrySet().removeIf(entry ->
-                    entry.getKey() == null
-                            || entry.getKey().isBlank()
-                            || entry.getValue() == null
-            );
-            for (Map.Entry<String, Entry> mapEntry : catalog.items.entrySet()) {
-                String itemId = mapEntry.getKey();
-                Entry entry = mapEntry.getValue();
-                if (entry.category == null) {
-                    entry.category = "";
-                }
-                if (!Double.isFinite(entry.basePrice)) {
-                    entry.basePrice = 0.5;
-                }
-                double minimum = "ae2:creative_energy_cell".equals(itemId) ? 0.0 : 0.5;
-                entry.basePrice = Math.max(
-                        minimum,
-                        Math.min(MAX_BASE_PRICE, entry.basePrice)
-                );
-            }
-            return catalog;
+            return loadChecked(file);
         } catch (Exception exception) {
             TownMarketMod.LOGGER.error("Failed to load 910 market catalog {}", file, exception);
             return new MarketCatalog();
         }
+    }
+
+    static MarketCatalog loadChecked(Path file) throws IOException {
+        MarketCatalog catalog = GSON.fromJson(
+                Files.readString(file, StandardCharsets.UTF_8),
+                MarketCatalog.class
+        );
+        if (catalog == null) {
+            throw new IOException("Empty market catalog: " + file);
+        }
+        if (catalog.items == null) {
+            catalog.items = new LinkedHashMap<>();
+        }
+        catalog.items.entrySet().removeIf(entry ->
+                entry.getKey() == null
+                        || entry.getKey().isBlank()
+                        || entry.getValue() == null
+        );
+        for (Map.Entry<String, Entry> mapEntry : catalog.items.entrySet()) {
+            String itemId = mapEntry.getKey();
+            Entry entry = mapEntry.getValue();
+            if (entry.category == null) {
+                entry.category = "";
+            }
+            if (!Double.isFinite(entry.basePrice)) {
+                entry.basePrice = 0.5;
+            }
+            double minimum = "ae2:creative_energy_cell".equals(itemId) ? 0.0 : 0.5;
+            entry.basePrice = Math.max(
+                    minimum,
+                    Math.min(MAX_BASE_PRICE, entry.basePrice)
+            );
+        }
+        return catalog;
     }
 
     public void ensureInitialGeneration(Path file) {
@@ -176,6 +187,12 @@ final class MarketCatalog {
         return entry == null || !entry.enabled ? null : entry;
     }
 
+    boolean hasProcurementItem(String itemId, ProcurementRules rules, Predicate<String> registered) {
+        Entry entry = entry(itemId);
+        return entry != null && rules.hasStage(entry.procurementStage) && registered.test(itemId)
+                && (rules.tradeLimit(itemId, entry, true) > 0 || rules.tradeLimit(itemId, entry, false) > 0);
+    }
+
     public boolean contains(String itemId) {
         return entry(itemId) != null;
     }
@@ -210,7 +227,7 @@ final class MarketCatalog {
 
     static Group group(String reference) {
         String normalized = normalizeGroup(reference);
-        for (Group group : GROUPS) {
+        for (Group group : groups()) {
             if (group.id().equals(normalized)) {
                 return group;
             }
@@ -401,6 +418,10 @@ final class MarketCatalog {
         if (group.id().equals("all") || group.id().equals("mods")) {
             return true;
         }
+        if (TownMarketMod.procurementEnabled()) {
+            return itemsForGroup(player, group.id()).stream().map(TownMarketMod::itemId)
+                    .anyMatch(id -> TownMarketMod.isItemMarketUnlocked(player, id));
+        }
         if (group.id().equals("building") || group.id().equals("materials")
                 || group.id().equals("furniture")
                 || group.id().equals("fish") || group.id().equals("food")) {
@@ -417,7 +438,7 @@ final class MarketCatalog {
     }
 
     static List<Group> visibleGroups(ServerPlayer player) {
-        return GROUPS.stream()
+        return groups().stream()
                 .filter(group -> isGroupUnlocked(player, group))
                 .toList();
     }
@@ -520,7 +541,7 @@ final class MarketCatalog {
         long started = System.nanoTime();
         int itemCount = tradableItems().size();
         searchIndex();
-        for (Group group : GROUPS) {
+        for (Group group : groups()) {
             itemsForGroup(null, group.id());
         }
         modEntries(null);
@@ -548,8 +569,15 @@ final class MarketCatalog {
 
     public static final class Entry {
         public String category = "";
+        String procurementStage;
+        Integer dailyBuyLimit;
+        Integer dailySellLimit;
         public double basePrice = 0.0;
         public boolean enabled = true;
+
+        Integer procurementDailyLimit(boolean buying) {
+            return buying ? dailyBuyLimit : dailySellLimit;
+        }
     }
 }
 

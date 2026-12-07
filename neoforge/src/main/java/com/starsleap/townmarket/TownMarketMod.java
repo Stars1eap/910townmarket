@@ -53,6 +53,8 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -63,6 +65,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 
 @Mod(TownMarketMod.MOD_ID)
@@ -81,6 +84,7 @@ public final class TownMarketMod {
     private static UnlockRules unlockRules;
     private static EconomyConfig economyConfig;
     private static MarketCatalog marketCatalog;
+    private static ProcurementRules procurement = new ProcurementRules();
     private static TeamStore store;
     private static MarketState defaultMarket;
     private static MarketState market;
@@ -96,6 +100,7 @@ public final class TownMarketMod {
         ModStructures.register(modBus);
         ModItems.register(modBus);
         ModMenus.register(modBus);
+        TerminalAssemblyRecipe.register(modBus);
         ModNetwork.register(modBus);
         configDirectory = null;
         teamFile = null;
@@ -247,7 +252,9 @@ public final class TownMarketMod {
                                                     int granted = count;
                                                     context.getSource().sendSuccess(
                                                             () -> Component.literal(
-                                                                    "已为 " + granted + " 名在线玩家发放 910菜市场终端。"
+                                                                    procurementEnabled()
+                                                                            ? "已解除 " + granted + " 名玩家的采购权限限制。"
+                                                                            : "已为 " + granted + " 名在线玩家发放 910菜市场终端。"
                                                             ),
                                                             true
                                                     );
@@ -263,7 +270,9 @@ public final class TownMarketMod {
                                     int granted = count;
                                     context.getSource().sendSuccess(
                                             () -> Component.literal(
-                                                    "已为全部 " + granted + " 名在线玩家发放 910菜市场终端。"
+                                                    procurementEnabled()
+                                                            ? "已解除所有 " + granted + " 名在线玩家的采购权限限制。"
+                                                            : "已为全部 " + granted + " 名在线玩家发放 910菜市场终端。"
                                             ),
                                             true
                                     );
@@ -282,8 +291,9 @@ public final class TownMarketMod {
                                                             int granted = count;
                                                             context.getSource().sendSuccess(
                                                                     () -> Component.literal(
-                                                                            "已授予 " + granted
-                                                                                    + " 名玩家当前存档的市场访问权。"
+                                                                            procurementEnabled()
+                                                                                    ? "已解除 " + granted + " 名玩家的采购权限限制。"
+                                                                                    : "已授予 " + granted + " 名玩家当前存档的市场访问权。"
                                                                     ),
                                                                     true
                                                             );
@@ -511,6 +521,11 @@ public final class TownMarketMod {
                                 }))
                                 .then(Commands.literal("catalog")
                                         .then(Commands.literal("sync").executes(context -> {
+                                            if (procurementEnabled()) {
+                                                context.getSource().sendFailure(Component.literal(
+                                                        "前瞻目录由本世界配置维护。可用 /910 admin unlockrules reload 重载。"));
+                                                return 0;
+                                            }
                                             int added = marketCatalog.syncInstalledItems(catalogFile);
                                             MarketState.configureCatalog(marketCatalog);
                                             context.getSource().sendSuccess(
@@ -608,6 +623,10 @@ public final class TownMarketMod {
                                 })))
         );
         CommandNode<CommandSourceStack> marketCommands = Commands.literal("townmarket")
+                .then(Commands.literal("contacts").executes(context -> {
+                    TownVisits.openJournal(context.getSource().getPlayerOrException());
+                    return 1;
+                }))
                         .executes(context -> {
                             openTerminal(context.getSource().getPlayerOrException());
                             return 1;
@@ -769,7 +788,7 @@ public final class TownMarketMod {
                                         })))))
                         .then(Commands.literal("return-buy").executes(context -> {
                             ServerPlayer player = context.getSource().getPlayerOrException();
-                            if (!requireMarketBook(player)) {
+                            if (!requireReturningMarket(player)) {
                                 return 0;
                             }
                             player.closeContainer();
@@ -821,7 +840,7 @@ public final class TownMarketMod {
                                 confirmSellAll(context.getSource().getPlayerOrException()) ? 1 : 0))
                         .then(Commands.literal("return-market").executes(context -> {
                             ServerPlayer player = context.getSource().getPlayerOrException();
-                            if (!requireMarketBook(player)) {
+                            if (!requireReturningMarket(player)) {
                                 return 0;
                             }
                             player.closeContainer();
@@ -896,6 +915,10 @@ public final class TownMarketMod {
                         }))
                         .then(Commands.literal("view-orders").executes(context -> {
                             ServerPlayer player = context.getSource().getPlayerOrException();
+                            if (MarketMenu.counterFor(player) != null) {
+                                sendOrders(player);
+                                return 1;
+                            }
                             if (!requireMarketBook(player)) {
                                 return 0;
                             }
@@ -948,6 +971,10 @@ public final class TownMarketMod {
                         }))
                         .then(Commands.literal("collect-ui").executes(context -> {
                             ServerPlayer player = context.getSource().getPlayerOrException();
+                            if (MarketMenu.counterFor(player) != null) {
+                                collectOrders(player);
+                                return 1;
+                            }
                             if (!requireMarketBook(player)) {
                                 return 0;
                             }
@@ -973,6 +1000,7 @@ public final class TownMarketMod {
 
     private static void onPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         PLAYERS_IN_TOWN.remove(event.getEntity().getUUID());
+        TownVisits.forgetWarning(event.getEntity().getUUID());
     }
 
     private static void updateTownPresence(MinecraftServer server) {
@@ -981,45 +1009,36 @@ public final class TownMarketMod {
         if (origin == null) return; // Location is resolved asynchronously on world startup.
         MarketTownHeightGrid terrain = MarketOutpostWorldgen.compactTerrain(overworld);
         int extent = terrain == null ? MarketTownHeightGrid.LEGACY_EXTENT : terrain.extent();
+        boolean hasCheckpoints = terrain != null && terrain.landscaped();
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             BlockPos position = player.blockPosition();
             if (player.level() == overworld && TownTerritory.contains(origin.getX(), origin.getZ(), extent,
                     position.getX(), position.getZ())) {
                 if (PLAYERS_IN_TOWN.add(player.getUUID())) {
-                    player.sendSystemMessage(townEntryNotice());
+                    TownVisits.sync(player, hasCheckpoints && !TownVisits.registered(player)
+                            ? TownVisitPayload.ENTER_UNREGISTERED : TownVisitPayload.ENTER_REGISTERED);
                 }
             } else {
                 PLAYERS_IN_TOWN.remove(player.getUUID());
             }
+            if (hasCheckpoints) TownVisits.checkEntry(overworld, player);
         }
-    }
-
-    private static Component townEntryNotice() {
-        int trim = 0xB58A50;
-        int gold = 0xFFD478;
-        int ivory = 0xFFF1CD;
-        return Component.literal("╔══════════════ ◆ ══════════════╗\n").withColor(trim)
-                .append(Component.literal("║  "))
-                .append(Component.translatable("message.townmarket910.enter_town.notice").withColor(gold))
-                .append(Component.literal("\n║  "))
-                .append(Component.translatable("message.townmarket910.enter_town.name")
-                        .withColor(gold).withStyle(ChatFormatting.BOLD))
-                .append(Component.literal("\n║  "))
-                .append(Component.translatable("message.townmarket910.enter_town").withColor(ivory))
-                .append(Component.literal("\n║  "))
-                .append(Component.translatable("message.townmarket910.enter_town.rules").withColor(ivory))
-                .append(Component.literal("\n╚═════════════════════════════╝"));
     }
 
     private static void onPlayerLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
+            TownVisits.sync(player, TownVisitPayload.SYNC_ONLY);
             MarketState team = store.teamFor(player.getUUID());
             boolean firstEntry = store.guideDeliveredPlayers.add(player.getUUID().toString());
             if (firstEntry && !hasGuideBook(player)) {
                 giveGuideBook(player);
             }
             save();
-            upgradeLegacyTerminal(player);
+            if (procurementEnabled()) {
+                ProcurementService.observeMilestones(player);
+            } else {
+                upgradeLegacyTerminal(player);
+            }
             if (store.hasTeam(player.getUUID())) {
                 player.sendSystemMessage(Component.literal(
                         "当前 910 团队：" + team.name + " (" + team.id + ") · 身份："
@@ -1041,25 +1060,27 @@ public final class TownMarketMod {
     }
 
     private static void onServerStarted(ServerStartedEvent event) {
+        loadWorldData(event.getServer());
         try {
-            loadWorldData(event.getServer());
-            marketCatalog.ensureInitialGeneration(catalogFile);
-            int added = marketCatalog.syncInstalledItems(catalogFile);
-            int repriced = marketCatalog.revalueFromRecipes(event.getServer(), catalogFile);
-            marketCatalog.save(catalogFile);
-            MarketState.configureCatalog(marketCatalog);
-            MarketCatalog.warmIndexes();
-            LOGGER.info(
-                    "910 market catalog ready: items={}, newlyAdded={}, recipePriceUpdates={}",
-                    marketCatalog.items.size(),
-                    added,
-                    repriced
-            );
+            if (!procurementEnabled()) {
+                initializeLegacyCatalog(event.getServer());
+            }
         } catch (RuntimeException exception) {
             MarketState.configureCatalog(marketCatalog);
             LOGGER.error("910 market catalog valuation failed; keeping fallback prices", exception);
         }
         MarketOutpostWorldgen.recover(event.getServer());
+    }
+
+    private static void initializeLegacyCatalog(MinecraftServer server) {
+        marketCatalog.ensureInitialGeneration(catalogFile);
+        int added = marketCatalog.syncInstalledItems(catalogFile);
+        int repriced = marketCatalog.revalueFromRecipes(server, catalogFile);
+        marketCatalog.save(catalogFile);
+        MarketState.configureCatalog(marketCatalog);
+        MarketCatalog.warmIndexes();
+        LOGGER.info("910 market catalog ready: items={}, newlyAdded={}, recipePriceUpdates={}",
+                marketCatalog.items.size(), added, repriced);
     }
 
     private static void loadWorldData(MinecraftServer server) {
@@ -1069,6 +1090,7 @@ public final class TownMarketMod {
         TownNpcLoader.reset();
         MarketOutpostWorldgen.reset();
         PLAYERS_IN_TOWN.clear();
+        TownVisits.clear();
         SkinAutoMapper.reset();
         MarketCatalog.clearCache();
         MarketValuation.clearCache();
@@ -1078,7 +1100,13 @@ public final class TownMarketMod {
         Path worldFile = worldData.resolve("teams.json");
         configDirectory = worldData.resolve("config");
         economyFile = configDirectory.resolve("910-economy.json");
-        catalogFile = configDirectory.resolve("910-market-catalog.json");
+        try {
+            procurement = ProcurementRules.load(configDirectory);
+            catalogFile = procurementEnabled() ? ProcurementRules.catalogFile(configDirectory)
+                    : configDirectory.resolve("910-market-catalog.json");
+        } catch (IOException exception) {
+            throw new UncheckedIOException("Failed to read the current world's 910 procurement settings", exception);
+        }
         unlockRules = UnlockRules.loadDirectory(configDirectory);
         economyConfig = EconomyConfig.load(economyFile);
         marketCatalog = MarketCatalog.load(catalogFile);
@@ -1108,6 +1136,10 @@ public final class TownMarketMod {
         String advancement = event.getAdvancement().id().toString();
         market.recordAdvancement(advancement);
         dirty = true;
+        if (procurementEnabled() && (ProcurementRules.FORTRESS.equals(advancement)
+                || ProcurementRules.END_CITY.equals(advancement))) {
+            ProcurementService.observeMilestones(player);
+        }
         evaluateUnlocks(market, player);
     }
 
@@ -1149,7 +1181,7 @@ public final class TownMarketMod {
             if (id != null) {
                 MarketState team = marketFor(player);
                 team.recordCrafted(id.toString(), crafted.getCount());
-                if (crafted.is(ModItems.MARKET_TERMINAL.get())) {
+                if (crafted.is(ModItems.MARKET_TERMINAL.get()) && !procurementEnabled()) {
                     authorizeMarketAccess(player);
                     player.sendSystemMessage(Component.literal(
                             "910菜市场终端已制作。右键打开市场，Shift+右键查看指南。"
@@ -1182,21 +1214,23 @@ public final class TownMarketMod {
     private static int tickCounter;
 
     private static void onServerTick(ServerTickEvent.Post event) {
-        MarketOutpostDecorations.cleanMarketCanopies(event.getServer());
-        TownNpcLoader.tick(event.getServer());
-        updateTownPresence(event.getServer());
+        MinecraftServer server = event.getServer();
+        MarketOutpostDecorations.cleanMarketCanopies(server);
+        TownNpcLoader.tick(server);
+        updateTownPresence(server);
         tickCounter++;
+        if (procurementEnabled() && tickCounter % 20 == 0) {
+            for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                MarketMenu.refreshAjiuDay(player);
+            }
+        }
         if (tickCounter < 100) {
             return;
         }
         tickCounter = 0;
-        MinecraftServer server = event.getServer();
         long day = server.overworld().getGameTime() / 24000L;
         for (MarketState team : store.teams.values()) {
-            if (day != team.currentDay) {
-                team.rollDay(day);
-                dirty = true;
-            }
+            dirty |= rollTeamDay(team, day);
             if (deliverToMailbox(team, server) > 0) {
                 dirty = true;
             }
@@ -1322,14 +1356,14 @@ public final class TownMarketMod {
             if (count <= 0) {
                 continue;
             }
-            double value = PreparedFoodRecipes.sellValue(
+            double value = sellValue(
                     player,
                     market,
                     id,
                     stack.getMaxStackSize(),
                     count
             );
-            market.recordSale(id, count);
+            market.recordSale(id, count, procurementEnabled());
             totalCount += count;
             totalValue += value;
             stack.shrink(count);
@@ -1383,7 +1417,7 @@ public final class TownMarketMod {
             }
             Item item = BuiltInRegistries.ITEM.getValue(itemId);
             if (item == Items.AIR) {
-                iterator.remove();
+                // A paid order for an optional mod remains claimable when that item returns.
                 continue;
             }
 
@@ -1470,7 +1504,7 @@ public final class TownMarketMod {
                     .withStyle(ChatFormatting.RED));
             return;
         }
-        double value = PreparedFoodRecipes.sellValue(
+        double value = sellValue(
                 player,
                 market,
                 itemId,
@@ -1479,7 +1513,7 @@ public final class TownMarketMod {
         );
         stack.shrink(count);
         market.addBalance(value);
-        market.recordSale(itemId, count);
+        market.recordSale(itemId, count, procurementEnabled());
         save();
         player.sendSystemMessage(Component.literal(
                 "已出售 " + stackName(itemId) + " ×" + count + "，获得 " + money(value) + " 小镇币。"
@@ -1487,8 +1521,9 @@ public final class TownMarketMod {
         awardAdvancement(player, "first_sale");
     }
 
-    static void sellInventorySlot(ServerPlayer player, int slot, int requested) {
-        if (!requireMarketBook(player)) {
+    private static void sellInventorySlot(ServerPlayer player, int slot, int requested) {
+        TownCounter counter = MarketMenu.counterFor(player);
+        if (!requireTradeAccess(player)) {
             return;
         }
         if (slot < 0 || slot >= 36) {
@@ -1506,7 +1541,7 @@ public final class TownMarketMod {
             return;
         }
         Identifier id = BuiltInRegistries.ITEM.getKey(stack.getItem());
-        if (id == null || !canSellItem(player, id.toString())) {
+        if (id == null || !canTrade(player, id.toString(), false, counter)) {
             player.sendSystemMessage(Component.literal("市场不收购这件物品。")
                     .withStyle(ChatFormatting.RED));
             return;
@@ -1518,20 +1553,22 @@ public final class TownMarketMod {
                     .withStyle(ChatFormatting.RED));
             return;
         }
-        double value = PreparedFoodRecipes.sellValue(
+        double value = sellValue(
                 player,
                 market,
                 id.toString(),
                 stack.getMaxStackSize(),
-                count
+                count,
+                counter
         );
-        market.addBalance(value);
-        market.recordSale(id.toString(), count);
         stack.shrink(count);
         if (stack.isEmpty()) {
             inventory.setItem(slot, ItemStack.EMPTY);
         }
+        market.addBalance(value);
+        market.recordSale(id.toString(), count, procurementEnabled());
         save();
+        MarketMenu.refreshCounterTrade(player);
         player.sendSystemMessage(Component.literal(
                 "已出售 " + stackName(id.toString()) + " ×" + count
                         + "，获得 " + money(value) + "。团队余额：" + money(market.balance)
@@ -1556,7 +1593,7 @@ public final class TownMarketMod {
                     .withStyle(ChatFormatting.YELLOW));
             return;
         }
-        if (market.balance + 0.0001 < UNBREAKABLE_SERVICE_COST) {
+        if (!market.spendBalance(UNBREAKABLE_SERVICE_COST)) {
             player.sendSystemMessage(Component.literal(
                     "共享余额不足：无法破坏改造需要 " + money(UNBREAKABLE_SERVICE_COST)
                             + "，当前 " + money(market.balance)
@@ -1564,7 +1601,6 @@ public final class TownMarketMod {
             return;
         }
 
-        market.spendBalance(UNBREAKABLE_SERVICE_COST);
         stack.set(DataComponents.UNBREAKABLE, Unit.INSTANCE);
         save();
         player.sendSystemMessage(Component.literal(
@@ -1575,7 +1611,8 @@ public final class TownMarketMod {
     }
 
     private static void sellAll(ServerPlayer player) {
-        if (!requireMarketBook(player)) {
+        TownCounter counter = MarketMenu.counterFor(player);
+        if (!requireTradeAccess(player)) {
             return;
         }
         MarketState market = marketFor(player);
@@ -1584,14 +1621,14 @@ public final class TownMarketMod {
         int totalItems = 0;
         double totalValue = 0.0;
 
-        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+        for (int slot = 0; slot < 36; slot++) {
             ItemStack stack = inventory.getItem(slot);
             if (stack.isEmpty() || isMarketBook(stack) || !isTradable(stack)) {
                 continue;
             }
             Identifier id = BuiltInRegistries.ITEM.getKey(stack.getItem());
             String itemId = id.toString();
-            if (!canSellItem(player, itemId)) {
+            if (!canTrade(player, itemId, false, counter)) {
                 continue;
             }
             long remaining = remainingDailySellLimit(player, itemId);
@@ -1599,14 +1636,15 @@ public final class TownMarketMod {
             if (count <= 0) {
                 continue;
             }
-            double value = PreparedFoodRecipes.sellValue(
+            double value = sellValue(
                     player,
                     market,
                     itemId,
                     stack.getMaxStackSize(),
-                    count
+                    count,
+                    counter
             );
-            market.recordSale(itemId, count);
+            market.recordSale(itemId, count, procurementEnabled());
             totalItems += count;
             totalValue += value;
             stack.shrink(count);
@@ -1622,6 +1660,7 @@ public final class TownMarketMod {
         }
         market.addBalance(totalValue);
         save();
+        MarketMenu.refreshCounterTrade(player);
         player.sendSystemMessage(Component.literal(
                 "已出售 " + totalItems + " 件可售资源，获得 " + money(totalValue) + " 小镇币。"
         ).withStyle(ChatFormatting.GREEN));
@@ -1629,11 +1668,18 @@ public final class TownMarketMod {
     }
 
     static boolean prepareBuy(ServerPlayer player, String rawItemId) {
-        if (!requireMarketBook(player)) {
+        if (!requireTradeAccess(player)) {
             return false;
         }
+        if (MarketMenu.refreshAjiuDay(player)) {
+            player.sendSystemMessage(Component.literal("阿九已经换货，请重新选择今日商品。")
+                    .withStyle(ChatFormatting.YELLOW));
+            return false;
+        }
+        TownCounter counter = MarketMenu.counterFor(player);
+        AjiuStock stock = ajiuStockForPurchase(player, counter);
         Identifier id = Identifier.tryParse(rawItemId);
-        if (id == null || !canBuyItem(player, id.toString())) {
+        if (id == null || !canTrade(player, id.toString(), true, counter)) {
             player.sendSystemMessage(Component.literal("这件商品当前不能购买。")
                     .withStyle(ChatFormatting.RED));
             return false;
@@ -1645,35 +1691,41 @@ public final class TownMarketMod {
             return false;
         }
         rollDay(player);
-        int maximum = (int) Math.min(256, remainingDailyBuyLimit(player, id.toString()));
+        int maximum = (int) Math.min(256, remainingDailyBuyLimit(player, id.toString(), counter));
         if (maximum <= 0) {
-            player.sendSystemMessage(Component.literal("该商品今日购买额度已用完。")
+            player.sendSystemMessage(Component.literal("该商品今日库存或团队购买额度已用完。")
                     .withStyle(ChatFormatting.RED));
             return false;
         }
         PREPARED_TRADES.put(
                 player.getUUID().toString(),
-                new PreparedTrade(id.toString(), -1, maximum)
+                prepareTrade(player, id.toString(), -1, maximum, stock == null ? null : stock.day())
         );
         return true;
     }
 
     private static boolean confirmBuy(ServerPlayer player, String rawItemId, int count) {
-        if (!requireMarketBook(player)) {
+        if (!requireTradeAccess(player)) {
             return false;
         }
+        TownCounter counter = MarketMenu.counterFor(player);
+        AjiuStock stock = ajiuStockForPurchase(player, counter);
         PreparedTrade prepared = PREPARED_TRADES.remove(player.getUUID().toString());
         Identifier id = Identifier.tryParse(rawItemId);
-        if (prepared == null || id == null || !prepared.itemId.equals(id.toString())
+        if (!matchesPreparedTrade(player, prepared) || prepared.inventorySlot != -1
+                || stock != null && !Objects.equals(prepared.ajiuDay(), stock.day())
+                || id == null || !prepared.itemId.equals(id.toString())
                 || count < 1 || count > prepared.maxCount) {
+            MarketMenu.refreshAjiuDay(player);
             player.sendSystemMessage(Component.literal(
                     "购买确认已失效，请重新选择商品和数量。"
             ).withStyle(ChatFormatting.RED));
             return false;
         }
         rollDay(player);
-        if (count > remainingDailyBuyLimit(player, id.toString())) {
-            player.sendSystemMessage(Component.literal("该商品今日购买额度不足。")
+        if (count > remainingDailyBuyLimit(player, id.toString(), counter)) {
+            MarketMenu.refreshCounterTrade(player);
+            player.sendSystemMessage(Component.literal("该商品今日库存或团队购买额度不足。")
                     .withStyle(ChatFormatting.RED));
             return false;
         }
@@ -1681,7 +1733,7 @@ public final class TownMarketMod {
     }
 
     static boolean prepareSell(ServerPlayer player, int slot) {
-        if (!requireMarketBook(player)) {
+        if (!requireTradeAccess(player)) {
             return false;
         }
         if (slot < 0 || slot >= 36) {
@@ -1691,7 +1743,7 @@ public final class TownMarketMod {
         }
         ItemStack stack = player.getInventory().getItem(slot);
         Identifier id = stack.isEmpty() ? null : BuiltInRegistries.ITEM.getKey(stack.getItem());
-        if (id == null || !canSellItem(player, id.toString())) {
+        if (id == null || !canTrade(player, id.toString(), false, MarketMenu.counterFor(player))) {
             player.sendSystemMessage(Component.literal("这个背包物品不能出售。")
                     .withStyle(ChatFormatting.RED));
             return false;
@@ -1706,19 +1758,19 @@ public final class TownMarketMod {
         }
         PREPARED_TRADES.put(
                 player.getUUID().toString(),
-                new PreparedTrade(id.toString(), slot, maximum)
+                prepareTrade(player, id.toString(), slot, maximum)
         );
         return true;
     }
 
     private static boolean confirmSell(ServerPlayer player, int slot, int count) {
-        if (!requireMarketBook(player)) {
+        if (!requireTradeAccess(player)) {
             return false;
         }
         PreparedTrade prepared = PREPARED_TRADES.remove(player.getUUID().toString());
         ItemStack stack = player.getInventory().getItem(slot);
         Identifier id = stack.isEmpty() ? null : BuiltInRegistries.ITEM.getKey(stack.getItem());
-        if (prepared == null || prepared.inventorySlot != slot || id == null
+        if (!matchesPreparedTrade(player, prepared) || prepared.inventorySlot != slot || id == null
                 || !prepared.itemId.equals(id.toString()) || count < 1
                 || count > Math.min(prepared.maxCount, stack.getCount())) {
             player.sendSystemMessage(Component.literal(
@@ -1731,7 +1783,7 @@ public final class TownMarketMod {
     }
 
     private static boolean prepareSellAll(ServerPlayer player) {
-        if (!requireMarketBook(player)) {
+        if (!requireTradeAccess(player)) {
             return false;
         }
         rollDay(player);
@@ -1740,7 +1792,7 @@ public final class TownMarketMod {
         for (int slot = 0; slot < 36; slot++) {
             ItemStack stack = inventory.getItem(slot);
             Identifier id = stack.isEmpty() ? null : BuiltInRegistries.ITEM.getKey(stack.getItem());
-            if (id != null && canSellItem(player, id.toString())) {
+            if (id != null && canTrade(player, id.toString(), false, MarketMenu.counterFor(player))) {
                 available += (int) Math.min(
                         stack.getCount(),
                         remainingDailySellLimit(player, id.toString())
@@ -1754,17 +1806,17 @@ public final class TownMarketMod {
         }
         PREPARED_TRADES.put(
                 player.getUUID().toString(),
-                new PreparedTrade("*", -1, available)
+                prepareTrade(player, "*", -1, available)
         );
         return true;
     }
 
     private static boolean confirmSellAll(ServerPlayer player) {
-        if (!requireMarketBook(player)) {
+        if (!requireTradeAccess(player)) {
             return false;
         }
         PreparedTrade prepared = PREPARED_TRADES.remove(player.getUUID().toString());
-        if (prepared == null || !"*".equals(prepared.itemId)) {
+        if (!matchesPreparedTrade(player, prepared) || !"*".equals(prepared.itemId)) {
             player.sendSystemMessage(Component.literal(
                     "出售确认已失效，请重新打开出售页面。"
             ).withStyle(ChatFormatting.RED));
@@ -1782,9 +1834,11 @@ public final class TownMarketMod {
     }
 
     static boolean buy(ServerPlayer player, String rawItemId, int count) {
-        if (!requireMarketBook(player)) {
+        TownCounter counter = MarketMenu.counterFor(player);
+        if (count <= 0 || !requireTradeAccess(player)) {
             return false;
         }
+        AjiuStock stock = ajiuStockForPurchase(player, counter);
         MarketState market = marketFor(player);
         rollDay(player);
         Identifier id = Identifier.tryParse(rawItemId);
@@ -1793,9 +1847,10 @@ public final class TownMarketMod {
                     .withStyle(ChatFormatting.RED));
             return false;
         }
-        if (!canBuyItem(player, id.toString())) {
-            player.sendSystemMessage(Component.literal(
-                    "这件物品只用于出售，或属于会破坏市场平衡的压缩物品，市场不出售。"
+        if (!canTrade(player, id.toString(), true, counter)) {
+            player.sendSystemMessage(Component.literal(procurementEnabled()
+                    ? "该物品的采购资格尚未开放，或已保留给补给委托。"
+                    : "这件物品只用于出售，或属于会破坏市场平衡的压缩物品，市场不出售。"
             )
                     .withStyle(ChatFormatting.RED));
             return false;
@@ -1806,31 +1861,43 @@ public final class TownMarketMod {
                     .withStyle(ChatFormatting.RED));
             return false;
         }
-        long remaining = remainingDailyBuyLimit(player, id.toString());
+        long remaining = remainingDailyBuyLimit(player, id.toString(), counter);
         if (count > remaining) {
             player.sendSystemMessage(Component.literal(
-                    "该商品今日团队购买额度不足：剩余 " + remaining + " 个。"
+                    "该商品今日库存或团队购买额度不足：剩余 " + remaining + " 个。"
             ).withStyle(ChatFormatting.RED));
             return false;
         }
 
         ItemStack prototype = item.getDefaultInstance();
-        double cost = buyCost(player, id.toString(), prototype.getMaxStackSize(), count);
-        if (market.balance + 0.0001 < cost) {
+        double cost = buyCost(player, id.toString(), prototype.getMaxStackSize(), count, counter);
+        if (!market.spendBalance(cost)) {
             player.sendSystemMessage(Component.literal(
                     "共享余额不足：需要 " + money(cost) + "，当前 " + money(market.balance)
             ).withStyle(ChatFormatting.RED));
             return false;
         }
 
-        market.spendBalance(cost);
+        if (stock != null && !stock.take(id.toString(), count)) {
+            market.addBalance(cost);
+            player.sendSystemMessage(Component.literal("阿九的剩余库存不足，货款已退回。").withStyle(ChatFormatting.RED));
+            return false;
+        }
+
         MarketState.PendingOrder order = new MarketState.PendingOrder();
         order.itemId = id.toString();
         order.count = count;
         order.readyDay = 0L;
         market.orders.add(order);
-        market.recordPurchase(id.toString(), count);
+        market.recordPurchase(id.toString(), count, procurementEnabled());
         save();
+        if (stock == null) {
+            MarketMenu.refreshCounterTrade(player);
+        } else {
+            for (ServerPlayer viewer : player.level().getServer().getPlayerList().getPlayers()) {
+                MarketMenu.refreshAjiuStock(viewer);
+            }
+        }
 
         player.sendSystemMessage(Component.literal(
                 "购买成功：" + prototype.getHoverName().getString() + " ×" + count
@@ -1862,9 +1929,13 @@ public final class TownMarketMod {
             if (id == null) {
                 continue;
             }
+            if (procurementEnabled()) {
+                sendProcurementQuote(player, market, id.toString(), "• " + stack.getHoverName().getString() + " [" + id + "]");
+                continue;
+            }
             boolean unlocked = canBuyItem(player, id.toString());
             double unitBuy = buyCost(player, id.toString(), stack.getMaxStackSize(), 1);
-            double unitSell = PreparedFoodRecipes.sellValue(
+            double unitSell = sellValue(
                     player,
                     market,
                     id.toString(),
@@ -1914,9 +1985,13 @@ public final class TownMarketMod {
             if (id == null) {
                 continue;
             }
+            if (procurementEnabled()) {
+                sendProcurementQuote(player, market, id.toString(), "• " + stack.getHoverName().getString());
+                continue;
+            }
             boolean unlocked = canBuyItem(player, id.toString());
             double unitBuy = buyCost(player, id.toString(), stack.getMaxStackSize(), 1);
-            double unitSell = PreparedFoodRecipes.sellValue(
+            double unitSell = sellValue(
                     player,
                     market,
                     id.toString(),
@@ -1940,7 +2015,19 @@ public final class TownMarketMod {
         }
     }
 
+    private static void sendProcurementQuote(ServerPlayer player, MarketState market, String itemId, String name) {
+        boolean buying = dailyMarketLimit(itemId, true) > 0;
+        boolean unlocked = isItemMarketUnlocked(player, itemId);
+        double unit = procurementQuote(market, itemId, buying, 1, false);
+        player.sendSystemMessage(Component.literal(name + (buying ? " · 采购 " : " · 回收 ") + money(unit)
+                + (unlocked ? "" : " · 待解锁")).withStyle(unlocked ? ChatFormatting.WHITE : ChatFormatting.DARK_GRAY));
+    }
+
     private static void sendUnlocks(ServerPlayer player) {
+        if (procurementEnabled()) {
+            sendGuide(player);
+            return;
+        }
         if (!requireMarketBook(player)) {
             return;
         }
@@ -2026,7 +2113,7 @@ public final class TownMarketMod {
     }
 
     private static void sendOrders(ServerPlayer player) {
-        if (!requireMarketBook(player)) {
+        if (!requireTradeAccess(player)) {
             return;
         }
         MarketState market = marketFor(player);
@@ -2053,7 +2140,7 @@ public final class TownMarketMod {
     }
 
     private static void collectOrders(ServerPlayer player) {
-        if (!requireMarketBook(player)) {
+        if (!requireTradeAccess(player)) {
             return;
         }
         MarketState market = marketFor(player);
@@ -2069,7 +2156,7 @@ public final class TownMarketMod {
             }
             Item item = BuiltInRegistries.ITEM.getValue(id);
             if (item == Items.AIR) {
-                iterator.remove();
+                // A paid order for an optional mod remains claimable when that item returns.
                 continue;
             }
 
@@ -2087,6 +2174,7 @@ public final class TownMarketMod {
             iterator.remove();
         }
         save();
+        MarketMenu.refreshCounterTrade(player);
 
         if (delivered == 0) {
             player.sendSystemMessage(Component.literal("当前没有待领取订单。")
@@ -2101,11 +2189,21 @@ public final class TownMarketMod {
 
     static void rollDay(ServerPlayer player) {
         MarketState market = marketFor(player);
-        long day = player.level().getGameTime() / 24000L;
-        if (day != market.currentDay) {
-            market.rollDay(day);
+        long day = player.level().getServer().overworld().getGameTime() / 24000L;
+        if (rollTeamDay(market, day)) {
             save();
         }
+    }
+
+    private static boolean rollTeamDay(MarketState team, long day) {
+        if (procurementEnabled()) {
+            return team.rollProcurementDay(day, marketCatalog, procurement.pricing());
+        }
+        if (day <= team.currentDay) {
+            return false;
+        }
+        team.rollDay(day);
+        return true;
     }
 
     private static void save() {
@@ -2126,6 +2224,9 @@ public final class TownMarketMod {
             MinecraftServer server,
             ServerPlayer actor
     ) {
+        if (procurementEnabled()) {
+            return;
+        }
         List<String> unlocked = unlockRules.evaluate(team);
         if (unlocked.isEmpty()) {
             return;
@@ -2149,14 +2250,35 @@ public final class TownMarketMod {
     }
 
     static int reloadUnlockRules(CommandSourceStack source) {
-        unlockRules = UnlockRules.loadDirectory(configDirectory);
+        if (procurementEnabled()) {
+            try {
+                marketCatalog = MarketCatalog.loadChecked(catalogFile);
+            } catch (IOException | com.google.gson.JsonParseException exception) {
+                LOGGER.warn("Could not reload this world's procurement catalog {}", catalogFile, exception);
+                source.sendFailure(Component.literal("采购目录重载失败，继续使用当前目录。请检查本世界目录文件的 JSON。"));
+                return 0;
+            }
+        } else {
+            unlockRules = UnlockRules.loadDirectory(configDirectory);
+            marketCatalog = MarketCatalog.load(catalogFile);
+            marketCatalog.ensureInitialGeneration(catalogFile);
+        }
         economyConfig = EconomyConfig.load(economyFile);
-        marketCatalog = MarketCatalog.load(catalogFile);
-        marketCatalog.ensureInitialGeneration(catalogFile);
         MarketCatalog.clearCache();
         MarketState.configureEconomy(economyConfig);
         MarketState.configureCatalog(marketCatalog);
         MarketCatalog.warmIndexes();
+        if (procurementEnabled()) {
+            PREPARED_TRADES.clear();
+            for (ServerPlayer online : source.getServer().getPlayerList().getPlayers()) {
+                if (online.containerMenu instanceof MarketMenu) {
+                    online.closeContainer();
+                }
+            }
+            source.sendSuccess(() -> Component.literal("已重载本世界的采购目录与经济参数。可用商品 "
+                    + procurementCatalogSize() + " 项。"), true);
+            return 1;
+        }
         source.sendSuccess(
                 () -> Component.literal(
                         "阶段解锁规则已重载：" + unlockRules.channels.size()
@@ -2168,6 +2290,46 @@ public final class TownMarketMod {
             evaluateUnlocks(team, source.getServer(), null);
         }
         return 1;
+    }
+
+    static AjiuStock ajiuStock() {
+        return store.ajiuStock();
+    }
+
+    static AjiuStock refreshAjiuStock(ServerPlayer player) {
+        AjiuStock stock = ajiuStock();
+        ServerLevel overworld = player.level().getServer().overworld();
+        if (stock.refresh(overworld.getOverworldClockTime(), procurement.ajiuSettings(), overworld.getSeed(),
+                (item, stage) -> isTradableId(item) && dailyMarketLimit(item, true) > 0
+                        && stage.equals(marketCatalog.entry(item).procurementStage))) {
+            save();
+        }
+        return stock;
+    }
+
+    private static AjiuStock ajiuStockForPurchase(ServerPlayer player, TownCounter counter) {
+        return counter != null && counter.rotatesStock() ? refreshAjiuStock(player) : null;
+    }
+
+    static ProcurementRules procurementRules() {
+        return procurement;
+    }
+
+    static boolean procurementEnabled() {
+        return procurement.enabled();
+    }
+
+    static boolean procurementCatalogEmpty() {
+        return procurementCatalogSize() == 0;
+    }
+
+    static long procurementCatalogSize() {
+        return marketCatalog.items.keySet().stream().filter(TownMarketMod::isTradableId).count();
+    }
+
+    static boolean procurementStageHasGoods(String stage) {
+        return marketCatalog.items.entrySet().stream()
+                .anyMatch(entry -> stage.equals(entry.getValue().procurementStage) && isTradableId(entry.getKey()));
     }
 
     static TeamStore teamStore() {
@@ -2194,20 +2356,17 @@ public final class TownMarketMod {
         save();
     }
 
-    static void rememberMarketView(
-            ServerPlayer player,
-            String category,
-            int page,
-            String query
-    ) {
-        MARKET_RETURN_VIEWS.put(
-                player.getUUID().toString(),
-                new MarketView(category, page, query == null ? "" : query)
-        );
+    static void rememberMarketView(ServerPlayer player, String category, int page, String query, TownCounter counter) {
+        MARKET_RETURN_VIEWS.put(player.getUUID().toString(), new MarketView(category, page, query, counter));
+    }
+
+    private static boolean requireReturningMarket(ServerPlayer player) {
+        MarketView view = MARKET_RETURN_VIEWS.get(player.getUUID().toString());
+        return view == null || view.counter() == null ? requireMarketBook(player) : requireCounter(player, view.counter());
     }
 
     static void openReturningMarket(ServerPlayer player) {
-        if (!requireMarketBook(player)) {
+        if (!requireReturningMarket(player)) {
             return;
         }
         MarketView view = MARKET_RETURN_VIEWS.get(player.getUUID().toString());
@@ -2215,7 +2374,7 @@ public final class TownMarketMod {
             MarketMenu.open(player, "all", 1, false);
             return;
         }
-        MarketMenu.open(player, view.category(), view.page(), false, view.query());
+        MarketMenu.reopen(player, view.category(), view.page(), view.query(), view.counter());
     }
 
     static void runNextTick(ServerPlayer player, Runnable task) {
@@ -2228,7 +2387,9 @@ public final class TownMarketMod {
     }
 
     static void grantMarketBook(ServerPlayer target) {
-        adminGiveBook(target);
+        if (!procurementEnabled()) {
+            adminGiveBook(target);
+        }
     }
 
     static boolean isVendorDonatable(String itemId) {
@@ -2447,6 +2608,13 @@ public final class TownMarketMod {
     }
 
     private static void adminGiveBook(ServerPlayer target) {
+        if (procurementEnabled()) {
+            store.procurementSuspensions.remove(target.getUUID().toString());
+            save();
+            target.sendSystemMessage(Component.literal("管理员已解除采购权限限制。终端组装仍按团队资格办理。")
+                    .withStyle(ChatFormatting.GOLD));
+            return;
+        }
         authorizeMarketAccess(target);
         save();
         if (!hasMarketBook(target)) {
@@ -2460,6 +2628,14 @@ public final class TownMarketMod {
 
     private static void revokeMarketAccess(ServerPlayer target) {
         String playerId = target.getUUID().toString();
+        if (procurementEnabled()) {
+            store.procurementSuspensions.add(playerId);
+            PREPARED_TRADES.remove(playerId);
+            save();
+            target.sendSystemMessage(Component.literal("管理员已暂停你的采购访问和终端组装。")
+                    .withStyle(ChatFormatting.RED));
+            return;
+        }
         store.revokeAuthorization(target.getUUID());
         for (MarketState team : store.teams.values()) {
             team.marketCrafters.remove(playerId);
@@ -2477,7 +2653,29 @@ public final class TownMarketMod {
                 && player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER);
     }
 
+    private static boolean requireTradeAccess(ServerPlayer player) {
+        TownCounter counter = MarketMenu.counterFor(player);
+        return counter == null ? requireMarketBook(player) : requireCounter(player, counter);
+    }
+
+    private static boolean requireCounter(ServerPlayer player, TownCounter counter) {
+        if (counter.canUse(player)) {
+            return true;
+        }
+        player.sendSystemMessage(Component.literal("柜台会话已失效，请回到店主身边重新交谈。")
+                .withStyle(ChatFormatting.RED));
+        return false;
+    }
+
     static boolean requireMarketBook(ServerPlayer player) {
+        if (procurementEnabled()) {
+            if (ProcurementService.canAssemble(player) && ProcurementService.hasTerminal(player)) {
+                return true;
+            }
+            player.sendSystemMessage(Component.literal("远程采购需要持有阿九工作台组装的本队终端，且采购权限有效。")
+                    .withStyle(ChatFormatting.RED));
+            return false;
+        }
         if (!hasMarketBook(player)) {
             player.sendSystemMessage(Component.literal(
                     "需要使用当前存档中的实体 910菜市场终端。"
@@ -2502,9 +2700,22 @@ public final class TownMarketMod {
     }
 
     static void openTerminal(ServerPlayer player) {
+        MARKET_RETURN_VIEWS.remove(player.getUUID().toString());
         if (player.containerMenu != player.inventoryMenu) {
             player.closeContainer();
             runNextTick(player, () -> openTerminal(player));
+            return;
+        }
+        if (procurementEnabled()) {
+            if (!requireMarketBook(player)) {
+                ProcurementMenu.open(player, false);
+                return;
+            }
+            if (procurementCatalogEmpty()) {
+                player.sendSystemMessage(Component.literal("采购前瞻 · 本世界的商品目录为空。")
+                        .withStyle(ChatFormatting.GOLD));
+            }
+            MarketMenu.open(player, "all", 1, false);
             return;
         }
         if (!hasMarketBook(player)) {
@@ -2592,7 +2803,7 @@ public final class TownMarketMod {
     }
 
     static List<String> nextStageConditions(ServerPlayer player) {
-        return unlockRules.progress(marketFor(player));
+        return procurementEnabled() ? ProcurementService.status(player) : unlockRules.progress(marketFor(player));
     }
 
     static void saveMarket() {
@@ -2602,7 +2813,7 @@ public final class TownMarketMod {
     static double sellAeItems(ServerPlayer player, String itemId, int count, double value) {
         MarketState market = marketFor(player);
         market.addBalance(value);
-        market.recordSale(itemId, count);
+        market.recordSale(itemId, count, procurementEnabled());
         save();
         awardAdvancement(player, "first_sale");
         awardAdvancement(player, aePresent ? "ae_trade" : "first_sale");
@@ -2616,6 +2827,9 @@ public final class TownMarketMod {
     static boolean canBuyItem(ServerPlayer player, String itemId) {
         if (!isTradableId(itemId)) {
             return false;
+        }
+        if (procurementEnabled()) {
+            return dailyMarketLimit(itemId, true) > 0 && isItemMarketUnlocked(player, itemId);
         }
         if (MarketPolicy.isUnrefinedMineral(itemId)) {
             return false;
@@ -2642,6 +2856,13 @@ public final class TownMarketMod {
     }
 
     static double buyCost(ServerPlayer player, String itemId, int maxStackSize, int count) {
+        return buyCost(player, itemId, maxStackSize, count, null);
+    }
+
+    static double buyCost(ServerPlayer player, String itemId, int maxStackSize, int count, TownCounter counter) {
+        if (procurementEnabled()) {
+            return procurementQuote(marketFor(player), itemId, true, count, counter != null);
+        }
         String freeChannel = economyConfig().freeBuyChannel(itemId);
         if (!freeChannel.isBlank()
                 && marketFor(player).unlockedChannels.contains(freeChannel)) {
@@ -2650,7 +2871,34 @@ public final class TownMarketMod {
         return marketFor(player).buyCost(itemId, maxStackSize, count);
     }
 
+    static double sellValue(ServerPlayer player, MarketState market, String itemId, int maxStackSize, int count) {
+        return sellValue(player, market, itemId, maxStackSize, count, null);
+    }
+
+    static double sellValue(ServerPlayer player, MarketState market, String itemId, int maxStackSize, int count,
+                            TownCounter counter) {
+        return procurementEnabled() ? procurementQuote(market, itemId, false, count, counter != null)
+                : PreparedFoodRecipes.sellValue(player, market, itemId, maxStackSize, count);
+    }
+
+    private static double procurementQuote(MarketState market, String itemId, boolean buying, int count, boolean counter) {
+        MarketCatalog.Entry entry = marketCatalog.entry(itemId);
+        return procurement.tradeLimit(itemId, entry, buying) == 0 ? 0.0
+                : ProcurementPricing.quoteCents(market.tradePrice(itemId, true), entry, procurement.pricing(),
+                buying, count, counter) / 100.0;
+    }
+
+    static boolean canTrade(ServerPlayer player, String itemId, boolean buying, TownCounter counter) {
+        if (counter == null) {
+            return buying ? canBuyItem(player, itemId) : canSellItem(player, itemId);
+        }
+        return isTradableId(itemId) && dailyMarketLimit(itemId, buying) > 0 && counter.unlocked(player, itemId, buying);
+    }
+
     static boolean canSellItem(ServerPlayer player, String itemId) {
+        if (procurementEnabled()) {
+            return dailyMarketLimit(itemId, false) > 0 && isItemMarketUnlocked(player, itemId);
+        }
         if (!MarketPolicy.isSellable(itemId) || itemId.contains("creative_")) {
             return false;
         }
@@ -2660,8 +2908,11 @@ public final class TownMarketMod {
                 && !config.sellItemDenied(itemId);
     }
 
-    static int dailyMarketLimit(String itemId) {
+    private static int dailyMarketLimit(String itemId, boolean buying) {
         MarketCatalog.Entry entry = marketCatalog.entry(itemId);
+        if (procurementEnabled()) {
+            return procurement.tradeLimit(itemId, entry, buying);
+        }
         double basePrice = entry == null ? 0.0 : entry.basePrice;
         return MarketQuota.dailyLimit(
                 categoryOf(itemId),
@@ -2672,22 +2923,25 @@ public final class TownMarketMod {
     }
 
     static long remainingDailyBuyLimit(ServerPlayer player, String itemId) {
-        MarketState.PriceData price = marketFor(player).prices.computeIfAbsent(
-                itemId,
-                ignored -> new MarketState.PriceData()
-        );
-        return Math.max(0L, dailyMarketLimit(itemId) - price.boughtToday);
+        return remainingDailyBuyLimit(player, itemId, null);
+    }
+
+    static long remainingDailyBuyLimit(ServerPlayer player, String itemId, TownCounter counter) {
+        MarketState.PriceData price = marketFor(player).tradePrice(itemId, procurementEnabled());
+        long teamLimit = Math.max(0L, dailyMarketLimit(itemId, true) - price.boughtToday);
+        return counter != null && counter.rotatesStock() ? Math.min(teamLimit, ajiuStock().remaining(itemId)) : teamLimit;
     }
 
     static long remainingDailySellLimit(ServerPlayer player, String itemId) {
-        MarketState.PriceData price = marketFor(player).prices.computeIfAbsent(
-                itemId,
-                ignored -> new MarketState.PriceData()
-        );
-        return Math.max(0L, dailyMarketLimit(itemId) - price.soldToday);
+        MarketState.PriceData price = marketFor(player).tradePrice(itemId, procurementEnabled());
+        return Math.max(0L, dailyMarketLimit(itemId, false) - price.soldToday);
     }
 
     static boolean isItemMarketUnlocked(ServerPlayer player, String itemId) {
+        if (procurementEnabled()) {
+            MarketCatalog.Entry entry = catalogEntry(itemId);
+            return entry != null && isTradableId(itemId) && ProcurementService.unlocked(player, entry.procurementStage);
+        }
         String specialChannel = specialItemChannel(itemId);
         if (!specialChannel.isBlank()) {
             return isChannelUnlocked(player, specialChannel);
@@ -2736,7 +2990,7 @@ public final class TownMarketMod {
     }
 
     static boolean buyViaAeOrOrder(ServerPlayer player, String itemId, int count) {
-        if (aeConnected(player)) {
+        if (MarketMenu.counterFor(player) == null && aeConnected(player)) {
             return AeIntegration.buyItem(player, itemId, count);
         }
         return buy(player, itemId, count);
@@ -2746,7 +3000,7 @@ public final class TownMarketMod {
         return aeConnected(player) && AeIntegration.sellItem(player, itemId, count);
     }
 
-    private static void awardAdvancement(ServerPlayer player, String name) {
+    static void awardAdvancement(ServerPlayer player, String name) {
         if (name == null || name.isBlank()) {
             return;
         }
@@ -2870,7 +3124,11 @@ public final class TownMarketMod {
             runNextTick(player, () -> sendGuide(player));
             return;
         }
-        MarketGuideMenu.open(player, 0);
+        if (procurementEnabled()) {
+            ProcurementMenu.open(player, false);
+        } else {
+            MarketGuideMenu.open(player, 0);
+        }
     }
 
     private static boolean isTradable(ItemStack stack) {
@@ -2879,10 +3137,23 @@ public final class TownMarketMod {
     }
 
     static boolean isTradableId(String id) {
-        return marketCatalog.contains(id) && isBaseTradableId(id);
+        if (!procurementEnabled()) {
+            return marketCatalog.contains(id) && isBaseTradableId(id);
+        }
+        return marketCatalog.hasProcurementItem(id, procurement, TownMarketMod::isRegisteredMarketItem);
+    }
+
+    private static boolean isRegisteredMarketItem(String id) {
+        Identifier itemId = Identifier.tryParse(id);
+        return itemId != null && BuiltInRegistries.ITEM.containsKey(itemId)
+                && !id.contains("creative_") && isAllowedMarketId(id);
     }
 
     static boolean isBaseTradableId(String id) {
+        return isAllowedMarketId(id) && MarketPolicy.isListed(id.toLowerCase(Locale.ROOT));
+    }
+
+    private static boolean isAllowedMarketId(String id) {
         String value = id.toLowerCase(Locale.ROOT);
         return !value.equals("minecraft:air")
                 && !value.startsWith("townmarket910:")
@@ -2911,8 +3182,7 @@ public final class TownMarketMod {
                 && !value.equals("minecraft:fire")
                 && !value.equals("minecraft:soul_fire")
                 && !value.equals("minecraft:water")
-                && !value.equals("minecraft:lava")
-                && MarketPolicy.isListed(value);
+                && !value.equals("minecraft:lava");
     }
 
     static String categoryOf(String itemId) {
@@ -3144,10 +3414,26 @@ public final class TownMarketMod {
         return Math.round(value * 100.0) / 100.0;
     }
 
-    private record MarketView(String category, int page, String query) {
+    private record MarketView(String category, int page, String query, TownCounter counter) {
     }
 
-    private record PreparedTrade(String itemId, int inventorySlot, int maxCount) {
+    private static PreparedTrade prepareTrade(ServerPlayer player, String itemId, int slot, int maxCount) {
+        return prepareTrade(player, itemId, slot, maxCount, null);
+    }
+
+    private static PreparedTrade prepareTrade(ServerPlayer player, String itemId, int slot, int maxCount, Long ajiuDay) {
+        return new PreparedTrade(itemId, slot, maxCount, marketFor(player).id,
+                MarketMenu.counterFor(player) == null ? null : player.containerMenu, ajiuDay);
+    }
+
+    private static boolean matchesPreparedTrade(ServerPlayer player, PreparedTrade prepared) {
+        return prepared != null && prepared.teamId().equals(marketFor(player).id)
+                && (MarketMenu.counterFor(player) == null
+                ? prepared.counterMenu() == null : prepared.counterMenu() == player.containerMenu);
+    }
+
+    private record PreparedTrade(String itemId, int inventorySlot, int maxCount, String teamId,
+                                 net.minecraft.world.inventory.AbstractContainerMenu counterMenu, Long ajiuDay) {
     }
 }
 

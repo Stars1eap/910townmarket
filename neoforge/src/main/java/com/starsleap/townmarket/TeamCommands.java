@@ -449,6 +449,10 @@ public final class TeamCommands {
     }
 
     private static int giveTeamBook(ServerPlayer player, ServerPlayer target) {
+        if (TownMarketMod.procurementEnabled()) {
+            fail(player, "采购前瞻的终端需由符合资格的团队成员到阿九工作台组装。");
+            return 0;
+        }
         MarketState team = TownMarketMod.marketFor(player);
         if (!requireTeamRecruiter(player, team)) {
             return 0;
@@ -821,6 +825,10 @@ public final class TeamCommands {
             String reference,
             Iterable<ServerPlayer> players
     ) {
+        if (TownMarketMod.procurementEnabled()) {
+            source.sendFailure(Component.literal("采购前瞻请通过 /910 admin access grant 恢复被暂停的访问权。"));
+            return 0;
+        }
         MarketState team = TownMarketMod.teamStore().findTeam(reference);
         if (team == null) {
             source.sendFailure(Component.literal("找不到团队：" + reference));
@@ -856,7 +864,7 @@ public final class TeamCommands {
         if (operation.equals("set")) {
             team.setBalance(amount);
         } else if (operation.equals("add")) {
-            team.setBalance(team.balance + amount);
+            team.addBalance(amount);
         }
         if (!operation.equals("get")) {
             TownMarketMod.saveTeamData();
@@ -996,8 +1004,10 @@ public final class TeamCommands {
     }
 
     static boolean hasGuideOrMarketAccess(ServerPlayer player) {
-        if (TownMarketMod.teamStore().isAuthorized(player.getUUID())
-                && TownMarketMod.hasMarketTerminal(player)) {
+        boolean terminalAccess = TownMarketMod.procurementEnabled()
+                ? ProcurementService.canAssemble(player) && ProcurementService.hasTerminal(player)
+                : TownMarketMod.teamStore().isAuthorized(player.getUUID()) && TownMarketMod.hasMarketTerminal(player);
+        if (terminalAccess) {
             return true;
         }
         for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {

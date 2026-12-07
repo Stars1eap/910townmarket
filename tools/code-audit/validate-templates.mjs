@@ -138,7 +138,7 @@ try {
   failures.push(`Invalid imported structure manifest: ${error.message}`);
 }
 // The converter also derives a gate-matched watchtower from the source tower.
-const expectedImports = new Set(["matched_watchtower.nbt"]);
+const expectedImports = new Set(["matched_watchtower.nbt", "oak_wall_watchtower.nbt"]);
 for (const { converted } of importedManifest) {
   if (typeof converted !== "string" || !/^[a-z0-9_]+\.nbt$/.test(converted)) {
     failures.push(`Invalid converted template name: ${converted}`);
@@ -156,6 +156,14 @@ for (const file of importedFiles) {
 for (const name of expectedImports) failures.push(`Missing imported template: ${name}`);
 const authoredCount = files.length - importedFiles.length;
 if (authoredCount !== 24) failures.push(`Expected 24 authored templates, found ${authoredCount}`);
+
+const builderSource = readFileSync(join(root, "neoforge", "src", "main", "java", "com", "starsleap", "townmarket",
+  "TownMarketTownBuilder.java"), "utf8");
+const fixtureSection = builderSource.split("private static void furnishTownInterior(")[1].split("private static void fixture(")[0];
+const fixtures = new Map([...fixtureSection.matchAll(/case "([^"]+)" -> \{([^}]+)\}/g)].map(([, name, body]) => [
+  `imported/${name}.nbt`, [...body.matchAll(/fixture\(city, anchor, size, rotation, (\d+), (\d+), (\d+), Blocks\.\w+, (true|false)\);/g)]
+    .map(([, x, y, z, light]) => [Number(x), Number(y), Number(z), light === "true"])
+]));
 
 for (const file of files) {
   try {
@@ -181,6 +189,20 @@ for (const file of files) {
       throw new Error("Palette entries must use the Minecraft 26.3 id/properties keys");
     }
     const paletteNames = root.palette.map(entry => entry.id);
+    const interior = fixtures.get(relative);
+    if (interior) {
+      const placed = new Map(root.blocks.map(entry => [String(entry.pos), paletteNames[entry.state]]));
+      const empty = name => !name || /:(?:air|cave_air|structure_void)$/.test(name);
+      for (const [x, y, z, light] of interior) {
+        const support = interior.some(([i, j, k]) => i === x && j === y - 1 && k === z)
+          || !empty(placed.get(`${x},${y - 1},${z}`));
+        if (!support || !empty(placed.get(`${x},${y},${z}`))
+          || (light && !empty(placed.get(`${x},${y + 1},${z}`)))) {
+          throw new Error(`Interior fixture lacks support or would overwrite the template at ${x},${y},${z}`);
+        }
+      }
+      fixtures.delete(relative);
+    }
     const resources = paletteNames.filter(name => Object.hasOwn(resourceReplacements, name));
     if (resources.length) {
       throw new Error(`Template contains building resources: ${[...new Set(resources)].join(", ")}`);
@@ -246,6 +268,8 @@ for (const file of files) {
     failures.push(`${file}: ${error.stack ?? error.message}`);
   }
 }
+
+for (const path of fixtures.keys()) failures.push(`Missing template for furniture audit: ${path}`);
 
 if (failures.length) {
   console.error(failures.join("\n"));

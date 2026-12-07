@@ -4,6 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ChunkPos;
@@ -36,6 +37,17 @@ final class TownNpcLoader {
                 key,
                 ignored -> new TownCenter(level, immutable, MarketOutpostWorldgen.compactTerrain(level))
         );
+    }
+
+    /** Cached population plan only; directions must not generate or load chunks. */
+    static Map<String, BlockPos> visitorPosts(ServerPlayer player) {
+        ServerLevel level = player.level();
+        BlockPos origin = MarketOutpostWorldgen.resolvedOrigin(level);
+        if (origin == null) return Map.of();
+        var center = CENTERS.get(level.dimension().identifier() + "|" + origin.asLong());
+        if (center == null || center.level != level || !TownTerritory.contains(origin.getX(), origin.getZ(), center.extent,
+                player.getBlockX(), player.getBlockZ())) return Map.of();
+        return center.destinations;
     }
 
     static int activateForVisitor(
@@ -207,6 +219,8 @@ final class TownNpcLoader {
     }
 
     private static final class TownCenter {
+        private final ServerLevel level;
+        private final Map<String, BlockPos> destinations;
         private final ResourceKey<Level> dimension;
         private final BlockPos origin;
         private final List<TownMarketTownBuilder.PopulationTask> tasks;
@@ -216,6 +230,7 @@ final class TownNpcLoader {
         private long nextScanTick;
 
         private TownCenter(ServerLevel level, BlockPos origin, MarketTownHeightGrid terrain) {
+            this.level = level;
             this.dimension = level.dimension();
             this.origin = origin;
             this.expanded = terrain != null && terrain.expanded();
@@ -224,6 +239,15 @@ final class TownNpcLoader {
                     ? TownGenerationPlan.get(level.getStructureTemplateManager(), level.getSeed(), terrain) : null;
             this.tasks = TownMarketTownBuilder.populationTasks(origin, terrain,
                     plan == null ? Map.of() : plan.npcPosts(), plan == null ? Map.of() : plan.npcRoutes());
+            var posts = new java.util.HashMap<String, BlockPos>();
+            for (var task : tasks) {
+                if (task.kind() == TownMarketTownBuilder.PopulationKind.VENDOR
+                        && (terrain == null || !terrain.expanded() || plan.npcPost("vendor") != null)) {
+                    posts.putIfAbsent("vendor", task.pos());
+                }
+                if (task.kind() == TownMarketTownBuilder.PopulationKind.SPECIAL) posts.putIfAbsent(task.role(), task.pos());
+            }
+            this.destinations = Map.copyOf(posts);
         }
 
         private ResourceKey<Level> dimension() {

@@ -33,12 +33,26 @@ for (const file of walk(resources, ".json")) {
 const blocks = readdirSync(join(resources, "assets", "townmarket910", "blockstates"))
   .filter(name => name.endsWith(".json"))
   .map(name => name.slice(0, -5));
+const questRewards = new Set(["north_gate_lantern"]);
+for (const reward of questRewards) {
+  if (!blocks.includes(reward)) fail(`Missing quest reward block: ${reward}`);
+  for (const resource of [
+    `models/block/${reward}.json`, `models/block/${reward}_hanging.json`, `models/item/${reward}.json`,
+    `textures/block/${reward}.png`, `textures/item/${reward}.png`
+  ]) {
+    try {
+      statSync(join(resources, "assets/townmarket910", resource));
+    } catch {
+      fail(`Missing quest reward resource: ${resource}`);
+    }
+  }
+}
 for (const block of blocks) {
   for (const path of [
     `assets/townmarket910/blockstates/${block}.json`,
     `assets/townmarket910/items/${block}.json`,
     `data/townmarket910/loot_table/blocks/${block}.json`,
-    `data/townmarket910/recipe/${block}.json`
+    ...(questRewards.has(block) ? [] : [`data/townmarket910/recipe/${block}.json`])
   ]) {
     try {
       statSync(join(resources, path));
@@ -51,6 +65,12 @@ for (const block of blocks) {
 for (const path of [
   "assets/townmarket910/models/block/town_notice_board.json",
   "assets/townmarket910/textures/block/town_notice_board.png",
+  "assets/townmarket910/models/block/town_notice_header_1.json",
+  "assets/townmarket910/textures/block/town_notice_header_1.png",
+  "assets/townmarket910/models/block/town_notice_header_2.json",
+  "assets/townmarket910/textures/block/town_notice_header_2.png",
+  "assets/townmarket910/models/block/town_notice_header_3.json",
+  "assets/townmarket910/textures/block/town_notice_header_3.png",
   "assets/townmarket910/items/town_journal.json",
   "assets/townmarket910/models/item/town_journal.json",
   "assets/townmarket910/textures/item/town_journal.png",

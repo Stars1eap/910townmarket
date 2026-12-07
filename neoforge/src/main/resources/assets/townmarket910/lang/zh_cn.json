@@ -1,8 +1,11 @@
 {
   "message.townmarket910.enter_town.notice": "城镇告示 · 入境提醒",
-  "message.townmarket910.enter_town.name": "910 菜市场城镇",
+  "message.townmarket910.enter_town.name": "910 菜市场",
   "message.townmarket910.enter_town": "您已进入城镇范围。",
   "message.townmarket910.enter_town.rules": "请遵守城镇规则。",
+  "message.townmarket910.enter_town.register": "进城前请在北门或南门外的边境哨塔登记。",
+  "message.townmarket910.enter_town.guard_warning": "未登记进入城墙内，城防卫兵将警告并攻击。",
+  "gui.townmarket910.people_journal": "城镇图鉴",
   "itemGroup.townmarket910": "910 菜市场",
   "key.townmarket910.open": "打开 910菜市场",
   "item.townmarket910.market_terminal": "910菜市场终端",
@@ -22,11 +25,12 @@
   "item.townmarket910.market_stock_chest": "910商人库存箱",
   "block.townmarket910.market_banner": "910 城徽旗",
   "item.townmarket910.market_banner": "910 城徽旗",
+  "block.townmarket910.north_gate_lantern": "910 北门提灯",
   "block.townmarket910.town_notice_board": "910 镇务公告牌",
   "item.townmarket910.town_notice_board": "910 镇务公告牌",
   "entity.townmarket910.market_vendor": "黑市掮客",
   "entity.townmarket910.market_guard": "910 黑市守卫",
-  "entity.townmarket910.town_resident": "910 城镇居民",
+  "entity.townmarket910.town_resident": "910 菜市场居民",
   "block.townmarket910.banner.market_910": "910 菜市街"
 }
 

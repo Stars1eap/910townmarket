@@ -18,17 +18,11 @@ import java.util.List;
 
 public final class GuardDialogueMenu extends TownMarketMenu {
     public static final String GUARD_TAG = "townmarket910_guard";
-    private static final List<String> INTROS = List.of(
-            "站住。你来 910 占领地有什么目的？",
-            "帽子压低，手别乱碰。这里是 910 的地盘。",
-            "陌生面孔。别在市场周围惹事，明白吗？",
-            "你可以走，可以看，但不要说谎，也不要捣乱。"
-    );
-
     private final ServerPlayer player;
     private final SimpleContainer container;
-    private final String intro;
-    private final boolean checkpoint;
+    private final MarketGuard guard;
+    private final TownCharacters.Character character;
+    private final boolean captain;
     private boolean responded;
 
     private GuardDialogueMenu(
@@ -36,18 +30,19 @@ public final class GuardDialogueMenu extends TownMarketMenu {
             Inventory inventory,
             SimpleContainer container,
             ServerPlayer player,
-            boolean checkpoint
+            MarketGuard guard
     ) {
         super(id, inventory, container);
         this.player = player;
         this.container = container;
-        this.checkpoint = checkpoint;
-        this.intro = checkpoint ? "前面是 910 城镇。来赶集、交货，还是借路？"
-                : INTROS.get(player.level().getRandom().nextInt(INTROS.size()));
+        this.guard = guard;
+        this.character = TownCharacters.guard(guard);
+        this.captain = guard.role().endsWith(MarketGuard.CAPTAIN_SUFFIX);
         rebuildIntro();
     }
 
-    public static void open(ServerPlayer player, boolean archer, boolean checkpoint) {
+    static void open(ServerPlayer player, MarketGuard guard) {
+        if (!canTalk(player, guard)) return;
         SimpleContainer container = new SimpleContainer(54);
         player.openMenu(new SimpleMenuProvider(
                 (id, inventory, ignored) -> new GuardDialogueMenu(
@@ -55,9 +50,9 @@ public final class GuardDialogueMenu extends TownMarketMenu {
                         inventory,
                         container,
                         player,
-                        checkpoint
+                        guard
                 ),
-                Component.literal(archer ? "townmarket910:dialogue_guard|archer" : "townmarket910:dialogue_guard")
+                Component.literal(guard.holdsGuardBow() ? "townmarket910:dialogue_guard|archer" : "townmarket910:dialogue_guard")
         ));
     }
 
@@ -66,19 +61,17 @@ public final class GuardDialogueMenu extends TownMarketMenu {
         clear();
         container.setItem(4, named(
                 Items.IRON_HELMET,
-                "910 守备队",
-                "守卫盯着你，手始终没有离开武器。",
-                "“" + intro + "”"
+                TownCharacters.guardName(guard),
+                "“" + character.greeting() + "”"
         ));
-        option(10, Items.EMERALD, "说明来意",
-                checkpoint ? "说明你要进城赶集或交货。" : "告诉守卫你是为了黑市交易而来。");
-        option(11, Items.COMPASS, "只是路过",
-                checkpoint ? "询问怎样经过关卡。" : "表示自己只是经过这个村庄。");
-        option(12, Items.BARRIER, "保持沉默",
-                "不回答问题，等待对方继续。");
+        option(10, Items.BOOK, character.work().question(), "打听这一带的守备工作。");
+        option(11, Items.COMPASS, "该怎么去市政厅？", "请守卫指路。");
+        option(12, Items.WRITABLE_BOOK, character.past().question(), "听听守卫记得最清楚的那一次值勤。");
+        option(15, Items.NAME_TAG, TownCharacters.offDuty(guard).question(), "聊聊换班之后的生活。");
         option(13, Items.CAKE, "送上一份礼物",
                 hasGiftToday() ? "今天已经送过礼物，守卫记得你的心意。" :
                         "送出一件高价值物资，每天只能赠送一次。");
+        if (captain) option(14, Items.COMPASS, "问问巡逻和进城路线", "查看城门、市政厅和守备岗位。");
         flush();
     }
 
@@ -86,21 +79,17 @@ public final class GuardDialogueMenu extends TownMarketMenu {
         responded = true;
         clear();
         String response = switch (option) {
-            case 10 -> checkpoint ? "“沿灯笼大道走进城门，跟着市集路牌。交货去公会大厅。”"
-                    : "“阿九的客人？那就守规矩。交易找掮客，别碰居民的箱子。”";
-            case 11 -> checkpoint ? "“可以通行。麦田里有人干活，走石路就好。”"
-                    : "“最好如此。旗帜和披风你看到了，就该知道这里谁说了算。”";
-            case 13 -> "“有心了。礼物我收下，但别指望用几块金子买通守卫。”";
-            default -> "“沉默也算回答。记住，手上沾了麻烦，我会先找到你。”";
+            case 10 -> character.work().reply();
+            case 11 -> TownVisits.registered(player)
+                    ? "沿主路进入中央广场，市政厅就在两座交易所中间。"
+                    : "先到南边或北边的边境登记站办登记，再走主路去中央广场。";
+            case 12 -> character.past().reply();
+            case 13 -> "我收下你的心意。等我交班，我会把东西送到公共仓里。";
+            case 15 -> TownCharacters.offDuty(guard).reply();
+            default -> throw new IllegalArgumentException("Unknown guard dialogue option: " + option);
         };
-        container.setItem(4, named(
-                Items.IRON_HELMET,
-                "910 守备队",
-                "守卫短暂打量了你。",
-                "“" + response + "”"
-        ));
-        option(10, Items.ARROW, "结束对话",
-                "离开守卫的盘问。");
+        container.setItem(4, named(Items.IRON_HELMET, TownCharacters.guardName(guard), "“" + response + "”"));
+        option(10, Items.ARROW, "继续交谈", "回到话题列表。");
         flush();
     }
 
@@ -138,17 +127,20 @@ public final class GuardDialogueMenu extends TownMarketMenu {
 
     @Override
     public void clicked(int slotId, int button, ContainerInput input, Player clickedPlayer) {
-        if (!(clickedPlayer instanceof ServerPlayer serverPlayer)) {
+        if (!(clickedPlayer instanceof ServerPlayer serverPlayer) || !stillValid(clickedPlayer)) {
             return;
         }
-        if (responded && (slotId == 10 || slotId == 14)) {
-            player.closeContainer();
-        } else if (slotId == 10 || slotId == 11 || slotId == 12) {
+        if (slotId == 53) {
+            serverPlayer.closeContainer();
+        } else if (responded) {
+            if (slotId == 10) rebuildIntro();
+        } else if (slotId == 10 || slotId == 11 || slotId == 12 || slotId == 15) {
             respond(slotId);
         } else if (slotId == 13) {
             giveGift();
-        } else if (slotId == 53) {
-            serverPlayer.closeContainer();
+        } else if (slotId == 14 && captain) {
+            player.sendSystemMessage(Component.literal(TownNpcServices.use(player, "captain")));
+            TownJournalMenu.open(player, 13);
         }
     }
 
@@ -216,6 +208,11 @@ public final class GuardDialogueMenu extends TownMarketMenu {
 
     @Override
     public boolean stillValid(Player player) {
-        return player == this.player && !player.isRemoved();
+        return player == this.player && canTalk(this.player, guard);
+    }
+
+    private static boolean canTalk(ServerPlayer player, MarketGuard guard) {
+        return player.isAlive() && !player.isSpectator() && guard.isAlive()
+                && player.level() == guard.level() && player.distanceToSqr(guard) <= 36;
     }
 }

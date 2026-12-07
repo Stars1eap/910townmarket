@@ -1,7 +1,52 @@
 {
   "variants": {
-    "": {
+    "panel=0": {
       "model": "townmarket910:block/town_notice_board"
+    },
+    "facing=north,panel=1": {
+      "model": "townmarket910:block/town_notice_header_1"
+    },
+    "facing=north,panel=2": {
+      "model": "townmarket910:block/town_notice_header_2"
+    },
+    "facing=north,panel=3": {
+      "model": "townmarket910:block/town_notice_header_3"
+    },
+    "facing=east,panel=1": {
+      "model": "townmarket910:block/town_notice_header_1",
+      "y": 90
+    },
+    "facing=east,panel=2": {
+      "model": "townmarket910:block/town_notice_header_2",
+      "y": 90
+    },
+    "facing=east,panel=3": {
+      "model": "townmarket910:block/town_notice_header_3",
+      "y": 90
+    },
+    "facing=south,panel=1": {
+      "model": "townmarket910:block/town_notice_header_1",
+      "y": 180
+    },
+    "facing=south,panel=2": {
+      "model": "townmarket910:block/town_notice_header_2",
+      "y": 180
+    },
+    "facing=south,panel=3": {
+      "model": "townmarket910:block/town_notice_header_3",
+      "y": 180
+    },
+    "facing=west,panel=1": {
+      "model": "townmarket910:block/town_notice_header_1",
+      "y": 270
+    },
+    "facing=west,panel=2": {
+      "model": "townmarket910:block/town_notice_header_2",
+      "y": 270
+    },
+    "facing=west,panel=3": {
+      "model": "townmarket910:block/town_notice_header_3",
+      "y": 270
     }
   }
 }

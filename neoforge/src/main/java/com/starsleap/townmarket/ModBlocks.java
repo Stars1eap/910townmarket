@@ -1,6 +1,7 @@
 package com.starsleap.townmarket;
 
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.LanternBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
@@ -41,6 +42,11 @@ public final class ModBlocks {
     public static final DeferredBlock<TownNoticeBoardBlock> TOWN_NOTICE_BOARD = BLOCKS.registerBlock(
             "town_notice_board", TownNoticeBoardBlock::new,
             properties -> properties.mapColor(MapColor.WOOD).strength(1.5F).sound(SoundType.WOOD)
+    );
+    public static final DeferredBlock<LanternBlock> NORTH_GATE_LANTERN = BLOCKS.registerBlock(
+            "north_gate_lantern", LanternBlock::new,
+            properties -> properties.mapColor(MapColor.COLOR_ORANGE).strength(3.5F)
+                    .sound(SoundType.LANTERN).noOcclusion().requiresCorrectToolForDrops().lightLevel(state -> 15)
     );
     private ModBlocks() {
     }

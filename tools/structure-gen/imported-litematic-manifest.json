@@ -104,6 +104,19 @@
     "nonAirBlocks": 17104
   },
   {
+    "source": "从林木小凉亭.litematic",
+    "sourceSha256": "6ACB150C702503668C6486A169C437FD904BB518D78FA05F27FFA7D5667D7DF2",
+    "sourceDataVersion": 3465,
+    "sourceAuthor": "",
+    "converted": "jungle_pavilion.nbt",
+    "convertedSize": {
+      "x": 11,
+      "y": 9,
+      "z": 12
+    },
+    "nonAirBlocks": 352
+  },
+  {
     "source": "仓库熔炉工坊.litematic",
     "sourceSha256": "D8C037CBFB02354EBECB1118D525970AA575B13769A39CE3935C91ACAD3A1857",
     "sourceDataVersion": 4189,
@@ -143,6 +156,19 @@
     "nonAirBlocks": 23011
   },
   {
+    "source": "哨塔_橡木.litematic",
+    "sourceSha256": "8684A0F761893520DCEB38FC2A866D941EDAECF14F5D0B09996ED4DEF0C7C731",
+    "sourceDataVersion": 3465,
+    "sourceAuthor": "",
+    "converted": "oak_watchtower.nbt",
+    "convertedSize": {
+      "x": 9,
+      "y": 16,
+      "z": 9
+    },
+    "nonAirBlocks": 400
+  },
+  {
     "source": "哨塔小屋.litematic",
     "sourceSha256": "A3CCD28CC5653F922A4F3040AC0ECEDE1CE3AB3816D0AA86A726FAFCA83C4E40",
     "sourceDataVersion": 4671,
@@ -167,6 +193,19 @@
       "z": 41
     },
     "nonAirBlocks": 14196
+  },
+  {
+    "source": "地球树雕像.litematic",
+    "sourceSha256": "133CD54A8373D09AD97A6678BFFA585BC974E382ABF9D24C9EED94F6DA45AA66",
+    "sourceDataVersion": 3465,
+    "sourceAuthor": "",
+    "converted": "earth_tree_statue.nbt",
+    "convertedSize": {
+      "x": 13,
+      "y": 18,
+      "z": 13
+    },
+    "nonAirBlocks": 745
   },
   {
     "source": "城门.litematic",
@@ -221,6 +260,32 @@
     "nonAirBlocks": 9967
   },
   {
+    "source": "小灯塔.litematic",
+    "sourceSha256": "759DE5817D96C9309BB41B05739925468A9A81EF5FCF6708DDC1BAB72A4E9A01",
+    "sourceDataVersion": 5023,
+    "sourceAuthor": "Rimuru_Meranti",
+    "converted": "harbor_lighthouse.nbt",
+    "convertedSize": {
+      "x": 7,
+      "y": 20,
+      "z": 7
+    },
+    "nonAirBlocks": 390
+  },
+  {
+    "source": "市政厅.litematic",
+    "sourceSha256": "EC4143FAE14082C1A9951D5441564F64D0427E714A7DA55D91975F942F4E8AD1",
+    "sourceDataVersion": 4438,
+    "sourceAuthor": "",
+    "converted": "town_hall.nbt",
+    "convertedSize": {
+      "x": 39,
+      "y": 30,
+      "z": 27
+    },
+    "nonAirBlocks": 5947
+  },
+  {
     "source": "幽匿神殿.litematic",
     "sourceSha256": "3F5FA4048D6BAF978653E972857A0237887D129851E4D88020C281F9F049B2B7",
     "sourceDataVersion": 3465,
@@ -234,6 +299,19 @@
     "nonAirBlocks": 10300
   },
   {
+    "source": "村民交易所_一.litematic",
+    "sourceSha256": "63A1795F0C47B2405807E03FBAD45930BA44B35290A7F02C394F0D83D7BF0301",
+    "sourceDataVersion": 3465,
+    "sourceAuthor": "wyfly2421",
+    "converted": "civic_exchange.nbt",
+    "convertedSize": {
+      "x": 41,
+      "y": 33,
+      "z": 48
+    },
+    "nonAirBlocks": 6583
+  },
+  {
     "source": "樱花日式小屋.litematic",
     "sourceSha256": "281BDF0FEB3222F5F68505FBC1D7FBB1AE8E19BF2520506440DCB161A5A2CDCC",
     "sourceDataVersion": 4189,
@@ -245,6 +323,32 @@
       "z": 48
     },
     "nonAirBlocks": 10924
+  },
+  {
+    "source": "樱花木小型住宅_农场版.litematic",
+    "sourceSha256": "17A05C02EF9BD50818355D490A969D0287B662EAB99A4B3E915AFD2E8B161031",
+    "sourceDataVersion": 4438,
+    "sourceAuthor": "",
+    "converted": "cherry_farmhouse.nbt",
+    "convertedSize": {
+      "x": 16,
+      "y": 10,
+      "z": 19
+    },
+    "nonAirBlocks": 1223
+  },
+  {
+    "source": "樱花树_小.litematic",
+    "sourceSha256": "131BA374A60B39E97D22661AEB9BC21FFE3148018074A7E240358DA2B59335B1",
+    "sourceDataVersion": 4903,
+    "sourceAuthor": "Quaint_awa",
+    "converted": "cherry_park_tree.nbt",
+    "convertedSize": {
+      "x": 71,
+      "y": 61,
+      "z": 95
+    },
+    "nonAirBlocks": 13781
   },
   {
     "source": "池塘樱花树.litematic",
@@ -271,6 +375,19 @@
       "z": 36
     },
     "nonAirBlocks": 2527
+  },
+  {
+    "source": "牛舍.litematic",
+    "sourceSha256": "0809D7E065CB92B7E22A761CCFACBFA0912ECADBA5CD250211DA5C33643646EF",
+    "sourceDataVersion": 3465,
+    "sourceAuthor": "GraySun8151",
+    "converted": "cattle_barn.nbt",
+    "convertedSize": {
+      "x": 73,
+      "y": 46,
+      "z": 62
+    },
+    "nonAirBlocks": 10291
   },
   {
     "source": "班德尔酒馆.litematic",
@@ -388,6 +505,19 @@
       "z": 39
     },
     "nonAirBlocks": 5365
+  },
+  {
+    "source": "草莓小筑.litematic",
+    "sourceSha256": "29E055A1C23D7668F4DDCC73260589AAFA715E68B1249812528E34521E3AFC6E",
+    "sourceDataVersion": 4189,
+    "sourceAuthor": "GraySun8151",
+    "converted": "strawberry_cottage.nbt",
+    "convertedSize": {
+      "x": 21,
+      "y": 21,
+      "z": 19
+    },
+    "nonAirBlocks": 1502
   },
   {
     "source": "酒桶小木屋.litematic",
