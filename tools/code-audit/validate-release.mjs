@@ -127,8 +127,11 @@ if (!town.includes("buildMainGatehouse(city, northGateZ())")
 if (!town.includes("boolean reverseColumns = faceZ == cz - halfDepth")) {
   fail("Gate crests must use the explicit north/south viewing orientation");
 }
-if (!town.includes("new boolean[RESERVE_RADIUS * 2 + 1]")) {
-  fail("The building reservation grid no longer matches the 500-block city");
+if (!town.includes("reserveRadius = terrain != null && terrain.adaptiveLayout() ? terrain.extent()")
+    || !town.includes(": MarketTownHeightGrid.LANDSCAPE_EXTENT")
+    || !town.includes("reserved = new boolean[reserveRadius * 2 + 1][reserveRadius * 2 + 1]")
+    || !town.includes("roadMask = new boolean[reserveRadius * 2 + 1][reserveRadius * 2 + 1]")) {
+  fail("Road and building masks must cover the selected adaptive extent without resizing existing layouts");
 }
 for (const imported of [
   'templateId(\"imported/trading_hall\")',
@@ -231,8 +234,11 @@ if (!commands.includes(".requires(VillageMarketCommands::isAdmin)")
     || !commands.includes("getCollisionShape") || !commands.includes("getWorldBorder()")) {
   fail("Town teleport must require operator access and validate the landing surface and border");
 }
-if (!worldgenStructure.includes("MIN_SPAWN_CLEARANCE = 4000")
-    || !worldgenStructure.includes("TownTerritory.distanceTo(")) {
+const siteSearch = readFileSync(join(javaRoot, "MarketTownSiteSearch.java"), "utf8");
+if (!worldgenStructure.includes("new MarketTownSiteSearch")
+    || !siteSearch.includes("MIN_CLEARANCE = 4_000")
+    || !siteSearch.includes("TownTerritory.distanceTo(")
+    || !siteSearch.includes("MIN_CLEARANCE + SPAWN_MARGIN")) {
   fail("New town boundaries must stay at least 4000 horizontal blocks from world spawn");
 }
 if (commands.includes("backfillNow(") || commands.includes("placeAtPlayer(")) {

@@ -25,17 +25,18 @@ final class MarketTownSiteSearch {
     private static final int[] DISTRICT_Z = {-240, -160, -80, 0, 80, 160, 240};
 
     @FunctionalInterface
-    interface Plains { boolean at(int x, int z); }
+    interface BiomeMatch { boolean at(int x, int z); }
 
     private final IntBinaryOperator surface;
-    private final Plains plains;
+    private final BiomeMatch plains, ocean;
     private final int spawnX, spawnZ, sea, ceiling;
     private final HashMap<Long, Integer> heights = new HashMap<>();
     private final HashSet<Long> checked = new HashSet<>();
 
-    MarketTownSiteSearch(IntBinaryOperator surface, Plains plains, int spawnX, int spawnZ, int sea, int ceiling) {
+    MarketTownSiteSearch(IntBinaryOperator surface, BiomeMatch plains, BiomeMatch ocean, int spawnX, int spawnZ, int sea, int ceiling) {
         this.surface = surface;
         this.plains = plains;
+        this.ocean = ocean;
         this.spawnX = spawnX;
         this.spawnZ = spawnZ;
         this.sea = sea;
@@ -94,6 +95,9 @@ final class MarketTownSiteSearch {
                     if (grade == null) continue;
                     double score = grade.usablePercent() * 0.7 - grade.relief() * 0.8 - grade.earthwork()
                             + (plains.at(x, z) ? 4 : 0) - distance * 0.005;
+                    // Prefer a possible shore only among good dry sites; berth approval is a later, stricter survey.
+                    if (score + 16 <= bestScore) continue;
+                    score += coastPreference(x, z);
                     if (score <= bestScore) continue;
                     var site = new BlockPos(x, grade.y(), z);
                     int normal = MarketOutpostStructure.adaptiveExtent(grade.usablePercent(), grade.relief(), 0);
@@ -163,6 +167,23 @@ final class MarketTownSiteSearch {
             }
         }
         return true;
+    }
+
+    private int coastPreference(int x, int z) {
+        int result = 0;
+        for (int sign : new int[]{-1, 1}) for (boolean alongX : new boolean[]{true, false}) {
+            int wet = 0, seas = 0;
+            for (int side : new int[]{-48, 0, 48}) {
+                int wx = x + (alongX ? sign * 270 : side);
+                int wz = z + (alongX ? side : sign * 270);
+                if (height(wx, wz) == sea - 1) {
+                    wet++;
+                    if (ocean.at(wx, wz)) seas++;
+                }
+            }
+            if (wet >= 2) result = Math.max(result, seas >= 2 ? 16 : 7);
+        }
+        return result;
     }
 
     private boolean clearOfSpawn(int x, int z, int margin) {

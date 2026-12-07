@@ -24,6 +24,7 @@ public final class TownLandscapeSiteTest {
 
     public static void main(String[] args) throws Exception {
         dryEarthworkIsBounded();
+        waterMustBeBroadAndContinuous();
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
         var lookup = VanillaRegistries.createWorldLookup();
@@ -77,6 +78,14 @@ public final class TownLandscapeSiteTest {
         }
         require(TownLandform.civicWeight(TownLandform.CIVIC_X, 0) == 1.0
                 && TownLandform.civicWeight(TownLandform.CIVIC_X + 44, 0) == 0.0, "shoulder joins original terrain", 0);
+    }
+
+    private static void waterMustBeBroadAndContinuous() {
+        require(TownWaterReach.openLake((d, w) -> Math.abs(w) <= 40 ? 7 : 0, 46, 6), "large navigable lake", 0);
+        require(!TownWaterReach.openLake((d, w) -> Math.abs(w) < 12 ? 12 : 0, 46, 6), "narrow river is not a port", 0);
+        require(!TownWaterReach.openLake((d, w) -> d <= 90 ? 12 : 0, 46, 6), "deep puddle is not a port", 0);
+        require(!TownWaterReach.openLake((d, w) -> 2, 46, 6), "shallow sheet is not a port", 0);
+        require(!TownWaterReach.navigable((d, w) -> d == 57 ? 0 : 8, 26, 86, 1), "sandbar breaks gate lane", 0);
     }
 
     private static void require(boolean pass, String reason, long seed) {
