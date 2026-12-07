@@ -1,6 +1,5 @@
 package com.starsleap.townmarket.client;
 
-import com.starsleap.townmarket.TownMarketMod;
 import com.starsleap.townmarket.TownResident;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
@@ -31,21 +30,14 @@ public final class TownResidentRenderer extends HumanoidMobRenderer<
             float partialTick
     ) {
         super.extractRenderState(entity, state, partialTick);
-        state.variant = entity.variant();
-        state.female = TownResident.isFemaleVariant(state.variant);
-        state.child = TownResident.isChildVariant(state.variant);
-        state.elder = TownResident.isElderVariant(state.variant);
-        state.specialQuestGiver = entity.entityTags().contains(TownResident.SPECIAL_TAG);
-        NpcSkinProfile profile = NpcSkinProfiles.get(
-                state.variant,
-                state.specialQuestGiver
-        );
-        state.widthScale = profile.widthScale();
-        state.bodyTilt = profile.bodyTilt();
+        state.useSkin(NpcSkinProfiles.get(entity.skinVariant(), entity.npcType()));
+        state.tavernDrinker = entity.npcType().equals("tavern_drinker");
+        state.tavernAsleep = entity.npcType().equals("tavern_asleep");
+        state.drinkPhase = (state.ageInTicks + Math.floorMod(entity.getId() * 23, 120)) % 120F;
     }
 
     @Override
     public Identifier getTextureLocation(TownResidentRenderState state) {
-        return NpcSkinTextures.texture(state.variant, state.specialQuestGiver);
+        return NpcSkinTextures.texture(state.skin);
     }
 }

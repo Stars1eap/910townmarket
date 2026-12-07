@@ -1,6 +1,10 @@
 package com.starsleap.townmarket;
 
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.world.item.ToolMaterial;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.CreativeModeTab;
@@ -30,6 +34,9 @@ public final class ModItems {
     public static final DeferredItem<Item> TOWN_JOURNAL = ITEMS.registerItem(
             "town_journal", TownJournalItem::new, properties -> properties.stacksTo(1)
     );
+    public static final DeferredItem<Item> TOWN_TOKEN = ITEMS.registerItem(
+            "town_token", Item::new, properties -> properties.stacksTo(1).rarity(Rarity.UNCOMMON)
+    );
     public static final DeferredItem<Item> TERMINAL_CORE = ITEMS.registerItem(
             "terminal_core",
             Item::new,
@@ -48,12 +55,23 @@ public final class ModItems {
     public static final DeferredItem<Item> GUARD_BLADE = ITEMS.registerItem(
             "guard_blade",
             Item::new,
-            properties -> properties.stacksTo(1).rarity(Rarity.EPIC)
+            properties -> properties.sword(ToolMaterial.NETHERITE, 5.0F, -2.0F).rarity(Rarity.EPIC)
+                    .delayedComponent(DataComponents.ENCHANTMENTS, context -> {
+                        var enchantments = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+                        enchantments.set(context.getOrThrow(Enchantments.SHARPNESS), 5);
+                        return enchantments.toImmutable();
+                    })
     );
     public static final DeferredItem<Item> GUARD_BOW = ITEMS.registerItem(
             "guard_bow",
-            Item::new,
-            properties -> properties.stacksTo(1).rarity(Rarity.EPIC)
+            GuardBowItem::new,
+            properties -> properties.durability(384).rarity(Rarity.EPIC)
+                    .delayedComponent(DataComponents.ENCHANTMENTS, context -> {
+                        var enchantments = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+                        enchantments.set(context.getOrThrow(Enchantments.POWER), 5);
+                        enchantments.set(context.getOrThrow(Enchantments.INFINITY), 1);
+                        return enchantments.toImmutable();
+                    })
     );
     public static final DeferredItem<net.minecraft.world.item.BlockItem> MARKET_CRATE =
             ITEMS.registerSimpleBlockItem("market_crate", ModBlocks.MARKET_CRATE);
@@ -73,6 +91,7 @@ public final class ModItems {
                                 output.accept(MARKET_TERMINAL.get());
                                 output.accept(GUIDE_BOOK.get());
                                 output.accept(TOWN_JOURNAL.get());
+                                output.accept(TOWN_TOKEN.get());
                                 output.accept(TERMINAL_CORE.get());
                                 output.accept(EMERALD_BUNDLE.get());
                                 output.accept(IRON_BUNDLE.get());

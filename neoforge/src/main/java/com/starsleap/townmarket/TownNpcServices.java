@@ -16,7 +16,7 @@ final class TownNpcServices {
     static String title(String role) {
         return switch (role) {
             case "blacksmith" -> "铁匠";
-            case "innkeeper" -> "旅店老板";
+            case "innkeeper" -> "酒馆老板娘";
             case "quartermaster" -> "仓库总管";
             case "priest" -> "司祭";
             case "captain" -> "卫兵队长";
@@ -26,6 +26,8 @@ final class TownNpcServices {
             case "airship" -> "飞艇管理员";
             case "gatekeeper" -> "城门值守";
             case "clerk" -> "市政书记";
+            case "guildmaster" -> "公会会长";
+            case "fisher" -> "渔夫";
             default -> "特殊居民";
         };
     }
@@ -43,6 +45,8 @@ final class TownNpcServices {
             case "airship" -> "询问北门航线";
             case "gatekeeper" -> "问问怎样走到集市";
             case "clerk" -> "查阅城镇手册";
+            case "guildmaster" -> "了解公会和镇务板";
+            case "fisher" -> "打听码头的潮汐";
             default -> "聊聊这座城";
         };
     }
@@ -52,7 +56,7 @@ final class TownNpcServices {
         long day = player.level().getGameTime() / 24000L;
         Long used = TownMarketMod.teamStore().npcServiceDays.get(key);
         boolean repeatable = switch (role) {
-            case "quartermaster", "captain", "steward", "airship", "gatekeeper", "clerk" -> true;
+            case "quartermaster", "captain", "steward", "airship", "gatekeeper", "clerk", "guildmaster", "fisher" -> true;
             default -> false;
         };
         if (!repeatable && used != null && used == day) {
@@ -120,6 +124,8 @@ final class TownNpcServices {
                         + "。飞行器只停在外围，不会穿过主城。”";
             }
             case "clerk" -> "市政书记展开一本蓝金封皮的册子：“市场、团队、任务和城规都能从 910 手册查询。”";
+            case "guildmaster" -> "唐砚把新登记的差事贴上木板：“市民发的委托都归这块板。想做生意，往厅里走几步找阿九。”";
+            case "fisher" -> "沈潮正把缆绳绕过木桩：“落潮前去看鱼篓。上船时别跨绳，水下的礁石比看起来近。”";
             case "gatekeeper" -> "伊森指了指主街：“往南走，绕过交易厅就是摊位。左边是铁匠铺，右边的旅店有热饭。”";
             default -> "居民和你聊了几句今天的集市和天气。";
         };

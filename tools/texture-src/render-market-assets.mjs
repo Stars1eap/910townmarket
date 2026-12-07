@@ -35,19 +35,14 @@ const match = dom.match(/<pre id="asset-data" hidden="">([\s\S]*?)<\/pre>/);
 if (!match) {
   throw new Error("Texture canvas data was not found in the rendered HTML.");
 }
-const [vendorData, bannerData] = match[1].trim().split(/\r?\n/);
-for (const [value, label] of [[vendorData, "vendor"], [bannerData, "banner"]]) {
-  if (!value || !value.startsWith("data:image/png;base64,")) {
-    throw new Error(`Invalid ${label} PNG data URL.`);
-  }
+const bannerData = match[1].trim();
+if (!bannerData.startsWith("data:image/png;base64,")) {
+  throw new Error("Invalid banner PNG data URL.");
 }
 
-const vendorPath = join(outputRoot, "entity", "market_vendor.png");
 const bannerPath = join(outputRoot, "block", "market_banner.png");
-mkdirSync(dirname(vendorPath), { recursive: true });
 mkdirSync(dirname(bannerPath), { recursive: true });
-writeFileSync(vendorPath, Buffer.from(vendorData.split(",", 2)[1], "base64"));
+mkdirSync(dirname(bannerPath), { recursive: true });
 writeFileSync(bannerPath, Buffer.from(bannerData.split(",", 2)[1], "base64"));
 
-console.log(vendorPath);
 console.log(bannerPath);

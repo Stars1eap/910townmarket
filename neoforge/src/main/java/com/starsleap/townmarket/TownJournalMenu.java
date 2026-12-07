@@ -37,13 +37,13 @@ final class TownJournalMenu extends TownMarketMenu {
                     TownErrands.journalLine(player, "blacksmith"), TownErrands.journalLine(player, "quartermaster"));
             case 12 -> entry(4, Items.WRITABLE_BOOK, "委托 · 市场与北门", TownErrands.journalLine(player, "baker"),
                     TownErrands.journalLine(player, "gardener"), TownErrands.journalLine(player, "gatekeeper"));
-            case 13 -> entry(4, Items.COMPASS, "镇内去处", "交易厅 · 集市正北，阿玖在柜台后。",
+            case 13 -> entry(4, Items.COMPASS, "镇内去处", "交易厅 · 集市正北，阿九在柜台后。",
                     "旅店在交易厅西边，铁匠铺在东边。", "粮仓在东南，面包房和樱花庭院在市场南边。",
                     "伊森在北门内侧。沿门外土路可到附近农庄。");
             default -> {
                 String hint = TownStory.hint(player);
                 entry(4, Items.LANTERN, TownStory.TITLE,
-                        hint == null ? "去交易厅找阿玖，问他北门为什么迟迟没有开市。" : hint,
+                        hint == null ? "去交易厅找阿九，问他北门为什么迟迟没有开市。" : hint,
                         "职业委托可以在相应的店铺接取与交付。");
             }
         }

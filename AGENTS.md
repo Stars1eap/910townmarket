@@ -18,20 +18,23 @@
 
 ## Release workflow
 
-- During the current stabilization phase, keep the mod at `0.0.3` until the user
-  explicitly approves a new version.
+- During the current stabilization phase, keep the mod at `0.0.4` until the user
+  explicitly asks to begin `0.0.5` development.
 - Every stabilization build must increment `buildRevision` in
   `release-manifest.json`, append a build-history entry to
-  `.github/changelogs/v0.0.3.md`, and update `CHANGELOG.md` without changing the
+  `.github/changelogs/v0.0.4.md`, and update `CHANGELOG.md` without changing the
   mod version.
 - After the user approves the stabilized release, resume semantic version bumps
   for subsequent user-visible feature versions.
 - After every successful mod build, copy the latest JAR to
-  `C:\Users\Starsleap\Desktop\MC\.minecraft\versions\910 菜市场 v0.0.2 · 隔离测试\mods`
+  `C:\Users\Starsleap\Desktop\MC\.minecraft\versions\910菜市场mod-test\mods`
   and verify that its SHA-256 matches the build output.
 - Remove obsolete or duplicate configuration files from that test instance so
   the current version can generate its world-scoped defaults. Never remove save
   worlds unless the user explicitly asks.
 - After each stabilization build, deployment, and verification pass, commit the
   intended repository changes and push `main` to `origin`. Do not move the
-  published `v0.0.3` tag during stabilization unless the user explicitly asks.
+  published `v0.0.4` tag during stabilization unless the user explicitly asks.
+- For local worldgen playtests, set server and client view distance to 32 chunks
+  and verify that the dedicated test account `TownTester` has level 4 operator
+  access. Local test servers may disable the whitelist and online authentication.

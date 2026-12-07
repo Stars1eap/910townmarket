@@ -65,7 +65,9 @@ final class MarketOutpostWorldgen {
             if (existing != null) {
                 return existing;
             }
-            ChunkPos source = level.getChunkSource().getGeneratorState().getDimensionOrigin();
+            ChunkPos source = MarketTownPlacement.sourceChunk(level.getChunkSource().randomState(),
+                    level.getChunkSource().getGeneratorState().getDimensionOrigin());
+            if (source == null) return CompletableFuture.completedFuture(null);
             CompletableFuture<BlockPos> created = loadChunks(level, source, SOURCE_LOAD_RADIUS)
                     .thenCompose(ignored -> {
                         MarketOutpostPiece piece = readTownPiece(level, source);
@@ -101,8 +103,13 @@ final class MarketOutpostWorldgen {
                 return;
             }
             TownMarketMod.LOGGER.info("Resolved 910 worldgen town {} from source chunk {}",
-                    origin, level.getChunkSource().getGeneratorState().getDimensionOrigin());
+                    origin, MarketTownPlacement.sourceChunk(level.getChunkSource().randomState(),
+                            level.getChunkSource().getGeneratorState().getDimensionOrigin()));
             TownNpcLoader.register(level, origin);
+            if (MarketTownPlacement.usesLandscape(level.getChunkSource().randomState())) {
+                VillageMarketStall.rememberPlacement(level, origin);
+                return;
+            }
             if (VillageMarketStall.isRecorded(level, origin)) {
                 return;
             }

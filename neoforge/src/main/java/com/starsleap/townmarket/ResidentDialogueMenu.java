@@ -21,7 +21,7 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
     public static final String RESIDENT_TAG = "townmarket910_resident";
     private static final List<String> MARKET_LINES = List.of(
             "“以前赶一次集要走半天。现在摊位就在街心，日子像是一下子短了。”",
-            "“阿玖收账很精，可他从不在秤上骗人。这样的市场，住着心里踏实。”",
+            "“阿九收账很精，可他从不在秤上骗人。这样的市场，住着心里踏实。”",
             "“孩子们最爱看那些蓝黑色的旗子。他们说，看见旗子就知道晚饭有着落。”",
             "“市场热闹归热闹，夜里还是安静。有人守门，大家睡得比以前安稳。”"
     );
@@ -80,6 +80,10 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
         if (!canTalkTo(player, resident)) {
             return;
         }
+        String portrait = special ? role : "resident";
+        if (!special && resident instanceof TownResident townResident) {
+            portrait = "resident_" + townResident.skinVariant();
+        }
         SimpleContainer container = new SimpleContainer(54);
         player.openMenu(new SimpleMenuProvider(
                 (id, inventory, ignored) -> new ResidentDialogueMenu(
@@ -92,7 +96,7 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
                         role,
                         resident
                 ),
-                Component.literal("townmarket910:dialogue_resident|" + (special ? role : "resident"))
+                Component.literal("townmarket910:dialogue_resident|" + portrait)
         ));
     }
 
@@ -105,7 +109,7 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
         clear();
         container.setItem(4, named(
                 Items.EMERALD,
-                special ? TownNpcServices.title(role) + " · " + residentName : residentName,
+                residentName,
                 returning
                         ? "镇民认出了你，放下手里的活。"
                         : special
@@ -202,7 +206,15 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
                 tellStory();
             } else {
                 setNode("resident:life");
-                respond(LIFE_LINES);
+                if (resident instanceof TownResident townResident && TownResident.isChildVariant(townResident.variant())) {
+                    respond(List.of("“我想去风车上面看麦田。娘说站得够高，连城外的驿道都能看见。”",
+                            "“我会帮家里把麦穗扎好。做完了就去找伙伴，看谁先跑到樱花池。”"));
+                } else if (resident instanceof TownResident townResident && TownResident.isElderVariant(townResident.variant())) {
+                    respond(List.of("“看着孩子在坊间跑来跑去，我就想给家门口添一张长凳，坐久一点。”",
+                            "“我年轻时这里还只有磨坊和小路。如今每天要过两趟集，都认不齐摊主了。”"));
+                } else {
+                    respond(LIFE_LINES);
+                }
             }
         } else if (slotId == 14 && special && !replied) {
             performService();
@@ -219,7 +231,7 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
         clear();
         container.setItem(4, named(
                 Items.EMERALD,
-                TownNpcServices.title(role) + " · " + residentName,
+                residentName,
                 message,
                 "“910 城会记住每一次往来。”"
         ));
@@ -230,6 +242,8 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
     private net.minecraft.world.item.Item roleIcon() {
         return switch (role) {
             case "blacksmith" -> Items.IRON_INGOT;
+            case "guildmaster" -> ModItems.TOWN_TOKEN.get();
+            case "fisher" -> Items.FISHING_ROD;
             case "innkeeper" -> Items.CAKE;
             case "quartermaster" -> Items.CHEST;
             case "priest" -> Items.GOLD_INGOT;

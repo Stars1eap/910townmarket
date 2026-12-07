@@ -7,8 +7,8 @@
   },
   "elements": [
     {
-      "from": [3, 0, 7],
-      "to": [4, 32, 8],
+      "from": [3.375, 0, 7.25],
+      "to": [4.625, 26, 8.75],
       "faces": {
         "north": {"uv": [0, 0, 1, 16], "texture": "#pole"},
         "south": {"uv": [0, 0, 1, 16], "texture": "#pole"},
@@ -19,8 +19,8 @@
       }
     },
     {
-      "from": [4, 12, 7.4],
-      "to": [14, 32, 8.6],
+      "from": [0, 4, 6.9],
+      "to": [16, 28, 7.1],
       "faces": {
         "north": {"uv": [0, 0, 16, 16], "texture": "#flag"},
         "south": {"uv": [0, 0, 16, 16], "texture": "#flag"}
@@ -29,9 +29,9 @@
   ],
   "display": {
     "gui": {
-      "rotation": [0, 225, 0],
-      "translation": [0, 0, 0],
-      "scale": [0.55, 0.55, 0.55]
+      "rotation": [0, 164, 0],
+      "translation": [0, -4, 0],
+      "scale": [0.61, 0.61, 0.61]
     }
   }
 }

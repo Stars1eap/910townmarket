@@ -65,8 +65,8 @@ public final class VendorDialogueMenu extends TownMarketMenu {
         };
         container.setItem(4, named(
                 Items.POLISHED_DEEPSLATE,
-                "阿玖 · 910 菜市街掮客",
-                "帽檐压得很低，阿玖隔着柜台注视着你。",
+                "阿九 · 910 菜市场主事",
+                "帽檐压得很低，阿九隔着柜台注视着你。",
                 greeting,
                 relationship,
                 "“20、60、90，是三道门槛。关系越深，货越好，回收价也越高。”"
@@ -125,9 +125,9 @@ public final class VendorDialogueMenu extends TownMarketMenu {
             for (int slot = 0; slot < 54; slot++) {
                 container.setItem(slot, ItemStack.EMPTY);
             }
-            container.setItem(4, named(Items.LANTERN, "阿玖 · " + TownStory.TITLE,
+            container.setItem(4, named(Items.LANTERN, "阿九 · " + TownStory.TITLE,
                     lines.isEmpty() ? new String[]{hint} : lines.toArray(String[]::new)));
-            option(10, Items.ARROW, "继续和阿玖交谈", "返回柜台。");
+            option(10, Items.ARROW, "继续和阿九交谈", "返回柜台。");
             container.setItem(53, named(Items.BARRIER, "结束对话", "离开柜台。"));
             storyReply = true;
             container.setChanged();

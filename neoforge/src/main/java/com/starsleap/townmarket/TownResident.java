@@ -18,6 +18,9 @@ import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.ValueInput;
+
+import java.util.List;
 
 public final class TownResident extends PathfinderMob {
     public static final int VARIANT_COUNT = 16;
@@ -28,6 +31,21 @@ public final class TownResident extends PathfinderMob {
     private static final EntityDataAccessor<String> NPC_TYPE =
             SynchedEntityData.defineId(TownResident.class, EntityDataSerializers.STRING);
     private static final String HOME_KEY = "townmarket910_resident_home";
+    private static final String APPEARANCE_PREFIX = "townmarket910_appearance_";
+    private static final String FAMILY_PREFIX = "townmarket910_family_";
+    private static final String SERVICE_PREFIX = "townmarket910_population_special_";
+    private static final int[] FAMILY_VARIANTS = {0, 5, 7, 4};
+    private static final List<ServiceAppearance> SERVICE_APPEARANCES = List.of(
+            new ServiceAppearance(2, "blacksmith"), new ServiceAppearance(5, "innkeeper"),
+            new ServiceAppearance(4, "quartermaster"), new ServiceAppearance(3, "priest"),
+            new ServiceAppearance(1, "captain"), new ServiceAppearance(9, "steward"),
+            new ServiceAppearance(6, "baker"), new ServiceAppearance(10, "gardener"),
+            new ServiceAppearance(12, "airship"), new ServiceAppearance(8, "clerk"),
+            new ServiceAppearance(9, "guildmaster"), new ServiceAppearance(1, "fisher")
+    );
+    private static final int[] ADULT_SUIT_VARIANTS = {0, 1, 2, 8, 9, 10};
+    private static final int[] ADULT_DRESS_VARIANTS = {4, 5, 12, 13};
+    private static final int[] GIRL_VARIANTS = {7, 15};
 
     public TownResident(EntityType<? extends TownResident> type, Level level) {
         super(type, level);
@@ -38,6 +56,44 @@ public final class TownResident extends PathfinderMob {
         super.defineSynchedData(builder);
         builder.define(VARIANT, 0);
         builder.define(NPC_TYPE, "resident");
+    }
+
+    @Override
+    protected void readAdditionalSaveData(ValueInput input) {
+        super.readAdditionalSaveData(input);
+        // Town population tags are already persisted by Entity and loaded before this method.
+        for (String tag : entityTags()) {
+            if (tag.startsWith(SERVICE_PREFIX)) {
+                int index = populationIndex(tag, SERVICE_PREFIX.length());
+                if (index >= 0 && index < SERVICE_APPEARANCES.size()) {
+                    ServiceAppearance appearance = SERVICE_APPEARANCES.get(index);
+                    String role = appearance.role();
+                    if ("airship".equals(role) && getName().getString().startsWith("城门值守 ·")) {
+                        role = "gatekeeper";
+                    }
+                    setVariant(appearance.variant());
+                    setNpcType(role);
+                    return;
+                }
+            }
+        }
+        int appearance = -1;
+        int legacyFamilyMember = -1;
+        for (String tag : entityTags()) {
+            if (tag.startsWith(APPEARANCE_PREFIX)) {
+                appearance = populationIndex(tag, APPEARANCE_PREFIX.length());
+            } else if (tag.startsWith(FAMILY_PREFIX)) {
+                legacyFamilyMember = populationIndex(tag, tag.lastIndexOf('_') + 1);
+            }
+        }
+        if (appearance >= 0 && appearance < VARIANT_COUNT) {
+            setVariant(appearance);
+        } else if (legacyFamilyMember >= 0 && legacyFamilyMember < FAMILY_VARIANTS.length) {
+            setVariant(FAMILY_VARIANTS[legacyFamilyMember]);
+        }
+        if (entityTags().contains(SPECIAL_TAG)) {
+            setNpcType("special_quest_giver");
+        }
     }
 
     @Override
@@ -61,6 +117,11 @@ public final class TownResident extends PathfinderMob {
                 return NpcAiThrottle.shouldThink(TownResident.this) && super.canUse();
             }
         });
+    }
+
+    @Override
+    public boolean isPushable() {
+        return false;
     }
 
     @Override
@@ -104,6 +165,19 @@ public final class TownResident extends PathfinderMob {
         return entityData.get(VARIANT);
     }
 
+    public int skinVariant() {
+        if (!"resident".equals(npcType())) {
+            return variant();
+        }
+        int[] choices = switch (variant()) {
+            case 0 -> ADULT_SUIT_VARIANTS;
+            case 5 -> ADULT_DRESS_VARIANTS;
+            case 7 -> GIRL_VARIANTS;
+            default -> null;
+        };
+        return choices == null ? variant() : choices[Math.floorMod(getUUID().hashCode(), choices.length)];
+    }
+
     public String npcType() {
         return entityData.get(NPC_TYPE);
     }
@@ -139,6 +213,7 @@ public final class TownResident extends PathfinderMob {
         resident.setCustomName(Component.literal(name).withStyle(ChatFormatting.AQUA));
         resident.setCustomNameVisible(false);
         resident.addTag(RESIDENT_TAG);
+        resident.addTag(APPEARANCE_PREFIX + (resident.variant() + 1));
         resident.setNpcType("resident");
         resident.getPersistentData().putLong(HOME_KEY, pos.asLong());
         if (resident.getAttribute(Attributes.MAX_HEALTH) != null) {
@@ -172,6 +247,17 @@ public final class TownResident extends PathfinderMob {
     public static boolean isElderVariant(int variant) {
         int value = Math.floorMod(variant, VARIANT_COUNT);
         return value == 3 || value == 6 || value == 14;
+    }
+
+    private static int populationIndex(String tag, int start) {
+        try {
+            return Integer.parseInt(tag, start, tag.length(), 10) - 1;
+        } catch (NumberFormatException ignored) {
+            return -1;
+        }
+    }
+
+    private record ServiceAppearance(int variant, String role) {
     }
 
     public static TownResident spawnSpecial(

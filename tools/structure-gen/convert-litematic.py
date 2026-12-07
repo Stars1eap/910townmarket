@@ -1,8 +1,8 @@
 from __future__ import annotations
 
+import gzip
 import hashlib
 import json
-import math
 import sys
 from pathlib import Path
 
@@ -21,7 +21,8 @@ LATEST_TEMPLATES = {
     "生存小屋1": "farm_cottage_1",
     "生存小屋2": "farm_cottage_2",
     "公会大厅": "guild_hall",
-
+    "盘龙哨塔": "dragon_watchtower",
+    "花船": "flower_ship",
 }
 NAMES = {
     **LATEST_TEMPLATES,
@@ -56,6 +57,9 @@ REPLACEMENTS = {
     "diagonalfences:minecraft/cherry_fence": "minecraft:cherry_fence",
     "diagonalfences:minecraft/pale_oak_fence": "minecraft:pale_oak_fence",
 }
+BUILDING_MATERIAL_REPLACEMENTS = json.loads(
+    Path(__file__).with_name("building-material-replacements.json").read_text(encoding="utf-8")
+)
 
 
 def unpack(states: list[int], bits: int, index: int) -> int:
@@ -76,8 +80,14 @@ def palette_entry(entry):
             f"Only vanilla blocks are allowed, found {name}. "
             "Add an explicit replacement first."
         )
+    properties = entry.get("Properties", {})
+    replacement = BUILDING_MATERIAL_REPLACEMENTS.get(name)
+    if replacement:
+        name = replacement
+        properties = {
+            "facing": properties["facing"]
+        } if replacement == "minecraft:grindstone" and "facing" in properties else {}
     result = {"Name": name}
-    properties = entry.get("Properties")
     if properties:
         result["Properties"] = {
             str(key): str(value) for key, value in properties.items()
@@ -88,6 +98,8 @@ def palette_entry(entry):
 def convert(source: Path):
     root = nbtlib.load(source)
     metadata = root["Metadata"]
+    # Copy block states and positions only. Litematica tile entities and entities can
+    # carry inventories, loot tables, or display items from the source world.
     blocks = []
     # Existing town templates keep their released coordinates and door anchors.
     legacy_orientation = source.stem not in LATEST_TEMPLATES
@@ -153,6 +165,8 @@ def convert(source: Path):
     palette_ids = {}
     transformed = []
     for x, y, z, block in normalized:
+        if source.stem == "花船" and (y == 0 and x == 0 or y == 35 and x == 51):
+            continue  # Isolated selection markers outside the hull and roof.
         key = json.dumps(block, sort_keys=True, ensure_ascii=False)
         state = palette_ids.get(key)
         if state is None:
@@ -234,8 +248,13 @@ def match_watchtower_to_gate(source):
             if cap not in palette:
                 palette.append(cap)
             block["state"] = nbtlib.Int(palette.index(cap))
-    matched.gzipped = True
     return matched
+
+
+def save_structure(structure, target):
+    with target.open("wb") as raw:
+        with gzip.GzipFile(fileobj=raw, filename="", mode="wb", mtime=0) as compressed:
+            structure.write(compressed)
 
 
 def main():
@@ -253,10 +272,9 @@ def main():
             continue
         structure, details = convert(source)
         target = output_dir / f"{name}.nbt"
-        structure.gzipped = True
-        structure.save(target)
+        save_structure(structure, target)
         if name == "watchtower_cottage":
-            match_watchtower_to_gate(nbtlib.load(target)).save(output_dir / "matched_watchtower.nbt")
+            save_structure(match_watchtower_to_gate(structure), output_dir / "matched_watchtower.nbt")
         manifest.append(details)
         print(
             f"{source.stem} -> {target.name}: "

@@ -3,14 +3,28 @@ package com.starsleap.townmarket.client;
 import com.starsleap.townmarket.ModEntities;
 import com.starsleap.townmarket.ModBlockEntities;
 import com.starsleap.townmarket.TownMarketMod;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 
 @EventBusSubscriber(modid = TownMarketMod.MOD_ID, value = Dist.CLIENT)
 public final class MarketEntityRenderers {
     private MarketEntityRenderers() {
+    }
+
+    @SubscribeEvent
+    public static void clearSkinCacheOnReload(AddClientReloadListenersEvent event) {
+        event.addListener(
+                Identifier.fromNamespaceAndPath(TownMarketMod.MOD_ID, "npc_skins"),
+                (ResourceManagerReloadListener) resources -> {
+                    NpcSkinProfiles.clear();
+                    NpcSkinTextures.clear();
+                }
+        );
     }
 
     @SubscribeEvent

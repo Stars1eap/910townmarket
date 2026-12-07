@@ -8,6 +8,14 @@
     {
       "type": "minecraft:single",
       "resource": "townmarket910:entity/chest/market_stock_chest"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "townmarket910:entity/chest/market_stock_chest_left"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "townmarket910:entity/chest/market_stock_chest_right"
     }
   ]
 }

@@ -6,6 +6,9 @@
   "mixins": [
     "AeEnergyServiceMixin"
   ],
+  "client": [
+    "VillagerRendererMixin"
+  ],
   "injectors": {
     "defaultRequire": 1
   }

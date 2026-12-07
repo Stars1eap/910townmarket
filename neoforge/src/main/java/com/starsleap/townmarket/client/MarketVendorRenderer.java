@@ -5,14 +5,13 @@ import com.starsleap.townmarket.TownMarketMod;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
-import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.HumanoidArm;
 
 public final class MarketVendorRenderer extends HumanoidMobRenderer<
         MarketVendor,
-        HumanoidRenderState,
-        MarketNpcModel
+        TownResidentRenderState,
+        ResidentNpcModel
         > {
     private static final Identifier TEXTURE = Identifier.fromNamespaceAndPath(
             TownMarketMod.MOD_ID,
@@ -20,12 +19,19 @@ public final class MarketVendorRenderer extends HumanoidMobRenderer<
     );
 
     public MarketVendorRenderer(EntityRendererProvider.Context context) {
-        super(context, new MarketNpcModel(context.bakeLayer(MarketNpcModel.LAYER)), 0.5F);
+        super(context, new ResidentNpcModel(context.bakeLayer(ResidentNpcModel.LAYER)), 0.5F);
     }
 
     @Override
-    public HumanoidRenderState createRenderState() {
-        return new HumanoidRenderState();
+    public TownResidentRenderState createRenderState() {
+        return new TownResidentRenderState();
+    }
+
+    @Override
+    public void extractRenderState(MarketVendor vendor, TownResidentRenderState state, float partialTick) {
+        super.extractRenderState(vendor, state, partialTick);
+        state.useSkin(vendor.isTownPrincipal()
+                ? NpcSkinProfiles.get(9, "a_jiu") : NpcSkinProfiles.get(9, "resident"));
     }
 
     @Override
@@ -37,7 +43,7 @@ public final class MarketVendorRenderer extends HumanoidMobRenderer<
     }
 
     @Override
-    public Identifier getTextureLocation(HumanoidRenderState state) {
-        return TEXTURE;
+    public Identifier getTextureLocation(TownResidentRenderState state) {
+        return state.skin.regalia() != null ? TEXTURE : NpcSkinTextures.texture(state.skin);
     }
 }

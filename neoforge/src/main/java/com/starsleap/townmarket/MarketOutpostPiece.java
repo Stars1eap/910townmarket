@@ -22,6 +22,7 @@ public final class MarketOutpostPiece extends StructurePiece {
     private static final String TILED_KEY = "Tiled";
     private static final String EXTENT_KEY = "TownExtent";
     private static final String FARM_APPROACHES_KEY = "FarmApproaches";
+    private static final String GRADED_STREETS_KEY = "GradedStreets";
     private static final String HARBOR_KEY = "Harbor";
     private final BlockPos townOrigin;
     private final MarketTownHeightGrid heights;
@@ -60,15 +61,24 @@ public final class MarketOutpostPiece extends StructurePiece {
                 grid,
                 values,
                 tag.getIntArray(GROUND_VALUES_KEY).orElseGet(() -> new int[0]),
-                tiled && tag.getIntOr(EXTENT_KEY, 0) == MarketTownHeightGrid.DISTRICT_EXTENT
-                        ? MarketTownHeightGrid.DISTRICT_EXTENT
-                        : tiled ? MarketTownHeightGrid.EXTENT : MarketTownHeightGrid.LEGACY_EXTENT,
+                readExtent(tag, tiled),
                 tag.getIntArray(HARBOR_KEY).filter(data -> data.length == 4)
                         .map(data -> new MarketTownHeightGrid.Harbor(data[0], data[1], data[2],
                                 Direction.from3DDataValue(data[3])))
                         .filter(harbor -> harbor.seaward().getAxis().isHorizontal()).orElse(null),
-                tag.getBooleanOr(FARM_APPROACHES_KEY, false)
+                tag.getBooleanOr(FARM_APPROACHES_KEY, false),
+                tag.getBooleanOr(GRADED_STREETS_KEY, false)
         );
+    }
+
+    private static int readExtent(CompoundTag tag, boolean tiled) {
+        if (!tiled) return MarketTownHeightGrid.LEGACY_EXTENT;
+        int extent = tag.getIntOr(EXTENT_KEY, 0);
+        return switch (extent) {
+            case MarketTownHeightGrid.DISTRICT_EXTENT, MarketTownHeightGrid.OLD_LANDSCAPE_EXTENT,
+                 MarketTownHeightGrid.LANDSCAPE_EXTENT -> extent;
+            default -> MarketTownHeightGrid.EXTENT;
+        };
     }
 
     BlockPos townOrigin() {
@@ -104,6 +114,9 @@ public final class MarketOutpostPiece extends StructurePiece {
             tag.putInt(EXTENT_KEY, heights.extent());
             if (heights.farmApproaches()) {
                 tag.putBoolean(FARM_APPROACHES_KEY, true);
+            }
+            if (heights.gradedStreets()) {
+                tag.putBoolean(GRADED_STREETS_KEY, true);
             }
             if (heights.harbor() != null) {
                 var harbor = heights.harbor();

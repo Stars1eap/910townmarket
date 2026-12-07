@@ -1,12 +1,8 @@
 package com.starsleap.townmarket;
 
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.network.chat.Component;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.level.block.Block;
@@ -14,8 +10,6 @@ import net.minecraft.world.level.block.BannerBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
-
-import java.util.List;
 
 public final class VillageMarketStall {
     public static final String VENDOR_TAG = "townmarket910_vendor";
@@ -85,23 +79,7 @@ public final class VillageMarketStall {
         return TownMarketMod.teamStore().marketStalls.contains(locationKey(level, floor));
     }
 
-    static MarketVendor spawnConfiguredVendor(
-            ServerLevel level,
-            BlockPos pos,
-            float yRot
-    ) {
-        List<MarketVendor> existingVendors = level.getEntitiesOfClass(
-                MarketVendor.class,
-                new net.minecraft.world.phys.AABB(pos).inflate(96.0)
-        );
-        MarketVendor existing = existingVendors.stream().findFirst().orElse(null);
-        if (existing != null) {
-            for (int index = 1; index < existingVendors.size(); index++) {
-                existingVendors.get(index).discard();
-            }
-            configureVendor(existing);
-            return existing;
-        }
+    static MarketVendor spawnTownPrincipal(ServerLevel level, BlockPos pos, float yRot) {
         MarketVendor vendor = ModEntities.MARKET_VENDOR.get().spawn(
                 level,
                 pos,
@@ -109,6 +87,7 @@ public final class VillageMarketStall {
         );
         if (vendor != null) {
             configureVendor(vendor);
+            vendor.markTownPrincipal();
             vendor.setYRot(yRot);
             vendor.setYHeadRot(yRot);
             vendor.setYBodyRot(yRot);
@@ -196,9 +175,8 @@ public final class VillageMarketStall {
         vendor.setYBodyRot(180.0F);
     }
 
-    static void configureVendor(MarketVendor vendor) {
-        vendor.setCustomName(Component.literal("黑市掮客 · 阿玖")
-                .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+    private static void configureVendor(MarketVendor vendor) {
+        vendor.setCustomName(MarketVendor.stallName());
         vendor.setCustomNameVisible(true);
         vendor.setPersistenceRequired();
         vendor.setPermanentlyInvulnerable(true);

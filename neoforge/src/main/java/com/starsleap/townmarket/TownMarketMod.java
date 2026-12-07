@@ -36,6 +36,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.ModList;
@@ -118,6 +119,8 @@ public final class TownMarketMod {
         NeoForge.EVENT_BUS.addListener(TownMarketMod::onPlayerLogin);
         NeoForge.EVENT_BUS.addListener(TownMarketMod::onChangedDimension);
         NeoForge.EVENT_BUS.addListener(TownMarketMod::onServerTick);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, TownPopulation::onLoaded);
+        NeoForge.EVENT_BUS.addListener(TownPopulation::onMoved);
         NeoForge.EVENT_BUS.addListener(VillageMarketEvents::onEntityInteract);
         NeoForge.EVENT_BUS.addListener(TownMarketMod::onAdvancement);
         NeoForge.EVENT_BUS.addListener(TownMarketMod::onItemPickup);

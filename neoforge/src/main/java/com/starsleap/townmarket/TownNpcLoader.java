@@ -4,6 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ChunkPos;
 
@@ -50,13 +51,13 @@ final class TownNpcLoader {
         if (center == null) {
             return 0;
         }
-        double maxDistance = 160.0 * 160.0;
+        TownPopulation population = TownPopulation.get(level);
         List<TownMarketTownBuilder.PopulationTask> guards = new ArrayList<>();
         List<TownMarketTownBuilder.PopulationTask> residents = new ArrayList<>();
         for (TownMarketTownBuilder.PopulationTask task : center.tasks) {
             double dx = task.pos().getX() + 0.5 - focus.getX();
             double dz = task.pos().getZ() + 0.5 - focus.getZ();
-            if (dx * dx + dz * dz > maxDistance) {
+            if (dx * dx + dz * dz > ACTIVATION_DISTANCE_SQR) {
                 continue;
             }
             if (task.kind() == TownMarketTownBuilder.PopulationKind.GUARD) {
@@ -87,22 +88,7 @@ final class TownNpcLoader {
             } else {
                 break;
             }
-            if (!taskChunkLoaded(level, task.pos())) {
-                continue;
-            }
-            if (TownMarketTownBuilder.populationTaskExists(level, task)) {
-                continue;
-            }
-            BlockPos spawnPos = center.expanded ? TownMarketTownBuilder.findTownNpcSpawn(level, task)
-                    : TownMarketTownBuilder.findSpawnNear(level, task.pos(),
-                            task.kind() == TownMarketTownBuilder.PopulationKind.GUARD ? 2 : 6);
-            if (spawnPos == null) {
-                continue;
-            }
-            if (TownMarketTownBuilder.spawnPopulationTask(
-                    level,
-                    task.at(spawnPos)
-            )) {
+            if (spawnIfVacant(level, center, population, task)) {
                 spawned++;
             }
         }
@@ -151,41 +137,45 @@ final class TownNpcLoader {
             TownCenter center,
             int budget
     ) {
+        TownPopulation population = TownPopulation.get(level);
         int remaining = budget;
         int attempts = center.tasks.size();
         while (remaining > 0 && attempts-- > 0) {
             TownMarketTownBuilder.PopulationTask task =
                     center.tasks.get(center.cursor);
             center.cursor = (center.cursor + 1) % center.tasks.size();
-            double visibleDistance = ACTIVATION_DISTANCE_SQR;
             if (level.players().stream().noneMatch(player ->
                     player.distanceToSqr(
                             task.pos().getX() + 0.5,
                             task.pos().getY(),
                             task.pos().getZ() + 0.5
-                    ) <= visibleDistance)) {
+                    ) <= ACTIVATION_DISTANCE_SQR)) {
                 continue;
             }
-            if (!taskChunkLoaded(level, task.pos())) {
-                continue;
-            }
-            if (TownMarketTownBuilder.populationTaskExists(level, task)) {
-                continue;
-            }
-            BlockPos spawnPos = center.expanded ? TownMarketTownBuilder.findTownNpcSpawn(level, task)
-                    : TownMarketTownBuilder.findSpawnNear(level, task.pos(),
-                            task.kind() == TownMarketTownBuilder.PopulationKind.GUARD ? 2 : 6);
-            if (spawnPos == null) {
-                continue;
-            }
-            if (TownMarketTownBuilder.spawnPopulationTask(
-                    level,
-                    task.at(spawnPos)
-            )) {
+            if (spawnIfVacant(level, center, population, task)) {
                 remaining--;
             }
         }
         return budget - remaining;
+    }
+
+    private static boolean spawnIfVacant(ServerLevel level, TownCenter center, TownPopulation population,
+                                         TownMarketTownBuilder.PopulationTask task) {
+        if (!taskChunkLoaded(level, task.pos()) || population.occupied(level, task.tag())) {
+            return false;
+        }
+        BlockPos spawnPos = center.expanded ? TownMarketTownBuilder.findTownNpcSpawn(level, task)
+                : TownMarketTownBuilder.findSpawnNear(level, task.pos(),
+                        task.kind() == TownMarketTownBuilder.PopulationKind.GUARD ? 2 : 6);
+        if (spawnPos == null) {
+            return false;
+        }
+        Entity entity = TownMarketTownBuilder.spawnPopulationTask(level, task.at(spawnPos));
+        if (entity == null || level.getEntityInAnyDimension(entity.getUUID()) != entity) {
+            return false;
+        }
+        population.remember(task.tag(), entity);
+        return true;
     }
 
     private static void updateActivity(ServerLevel level, TownCenter center) {

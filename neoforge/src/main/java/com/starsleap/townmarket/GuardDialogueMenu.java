@@ -28,31 +28,36 @@ public final class GuardDialogueMenu extends TownMarketMenu {
     private final ServerPlayer player;
     private final SimpleContainer container;
     private final String intro;
+    private final boolean checkpoint;
     private boolean responded;
 
     private GuardDialogueMenu(
             int id,
             Inventory inventory,
             SimpleContainer container,
-            ServerPlayer player
+            ServerPlayer player,
+            boolean checkpoint
     ) {
         super(id, inventory, container);
         this.player = player;
         this.container = container;
-        this.intro = INTROS.get(player.level().getRandom().nextInt(INTROS.size()));
+        this.checkpoint = checkpoint;
+        this.intro = checkpoint ? "前面是 910 城镇。来赶集、交货，还是借路？"
+                : INTROS.get(player.level().getRandom().nextInt(INTROS.size()));
         rebuildIntro();
     }
 
-    public static void open(ServerPlayer player) {
+    public static void open(ServerPlayer player, boolean archer, boolean checkpoint) {
         SimpleContainer container = new SimpleContainer(54);
         player.openMenu(new SimpleMenuProvider(
                 (id, inventory, ignored) -> new GuardDialogueMenu(
                         id,
                         inventory,
                         container,
-                        player
+                        player,
+                        checkpoint
                 ),
-                Component.literal("townmarket910:dialogue_guard")
+                Component.literal(archer ? "townmarket910:dialogue_guard|archer" : "townmarket910:dialogue_guard")
         ));
     }
 
@@ -66,9 +71,9 @@ public final class GuardDialogueMenu extends TownMarketMenu {
                 "“" + intro + "”"
         ));
         option(10, Items.EMERALD, "说明来意",
-                "告诉守卫你是为了黑市交易而来。");
+                checkpoint ? "说明你要进城赶集或交货。" : "告诉守卫你是为了黑市交易而来。");
         option(11, Items.COMPASS, "只是路过",
-                "表示自己只是经过这个村庄。");
+                checkpoint ? "询问怎样经过关卡。" : "表示自己只是经过这个村庄。");
         option(12, Items.BARRIER, "保持沉默",
                 "不回答问题，等待对方继续。");
         option(13, Items.CAKE, "送上一份礼物",
@@ -81,8 +86,10 @@ public final class GuardDialogueMenu extends TownMarketMenu {
         responded = true;
         clear();
         String response = switch (option) {
-            case 10 -> "“阿玖的客人？那就守规矩。交易找掮客，别碰居民的箱子。”";
-            case 11 -> "“最好如此。旗帜和披风你看到了，就该知道这里谁说了算。”";
+            case 10 -> checkpoint ? "“沿灯笼大道走进城门，跟着市集路牌。交货去公会大厅。”"
+                    : "“阿九的客人？那就守规矩。交易找掮客，别碰居民的箱子。”";
+            case 11 -> checkpoint ? "“可以通行。麦田里有人干活，走石路就好。”"
+                    : "“最好如此。旗帜和披风你看到了，就该知道这里谁说了算。”";
             case 13 -> "“有心了。礼物我收下，但别指望用几块金子买通守卫。”";
             default -> "“沉默也算回答。记住，手上沾了麻烦，我会先找到你。”";
         };

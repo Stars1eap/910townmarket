@@ -1,8 +1,8 @@
 package com.starsleap.townmarket.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import com.starsleap.townmarket.TownMarketMenu;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -14,33 +14,58 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemLore;
 
-import java.util.List;
 import java.util.stream.IntStream;
 
 public final class TeamManageScreen extends AbstractContainerScreen<TownMarketMenu> {
     private static final int BASE_WIDTH = 580;
-    private static final int BASE_HEIGHT = 330;
-    private static final int PANEL_WIDTH = 274;
-    private static final int LIST_TOP = 116;
-    private static final int LIST_BOTTOM = 285;
-    private static final int ROW_TOP = 141;
-    private static final int ROW_HEIGHT = 21;
-    private static final int VISIBLE_ROWS = 6;
+    private static final int BASE_HEIGHT = 336;
+    private static final int HEADER_HEIGHT = 40;
     private static final int LEFT = 12;
     private static final int RIGHT = 294;
-    private static final int FIELD_X = 145;
-    private static final int FIELD_Y = 89;
-    private static final int FIELD_WIDTH = 329;
-    private static final int CONFIRM_X = 130;
-    private static final int CONFIRM_Y = 107;
+    private static final int CONTENT_WIDTH = BASE_WIDTH - LEFT * 2;
+    private static final int CLOSE_WIDTH = 52;
+    private static final int CLOSE_X = BASE_WIDTH - LEFT - CLOSE_WIDTH;
+    private static final int CLOSE_Y = 9;
+    private static final int CLOSE_HEIGHT = 22;
+    private static final int SUMMARY_Y = 49;
+    private static final int SUMMARY_HEIGHT = 42;
+    private static final int FIELD_X = 132;
+    private static final int FIELD_Y = 97;
+    private static final int FIELD_WIDTH = 340;
+    private static final int FIELD_HEIGHT = 30;
+    private static final int SAVE_X = FIELD_X + FIELD_WIDTH + 8;
+    private static final int SAVE_WIDTH = BASE_WIDTH - LEFT - SAVE_X;
+    private static final int PANEL_WIDTH = 274;
+    private static final int LIST_TOP = 132;
+    private static final int LIST_BOTTOM = 294;
+    private static final int PAGE_Y = LIST_TOP + 4;
+    private static final int PAGE_WIDTH = 18;
+    private static final int PAGE_HEIGHT = 15;
+    private static final int PREVIOUS_X = 228;
+    private static final int NEXT_X = 249;
+    private static final int ROW_INSET = 4;
+    private static final int ROW_WIDTH = PANEL_WIDTH - ROW_INSET * 2;
+    private static final int ROW_TOP = 156;
+    private static final int ROW_HEIGHT = 21;
+    private static final int ROW_CARD_HEIGHT = ROW_HEIGHT - 2;
+    private static final int VISIBLE_ROWS = 6;
+    private static final int FOOTER_Y = 302;
+    private static final int FOOTER_WIDTH = 133;
+    private static final int FOOTER_HEIGHT = 23;
+    private static final int FOOTER_GAP = 8;
     private static final int CONFIRM_WIDTH = 320;
-    private static final int CONFIRM_HEIGHT = 116;
-    private static final int TEXT = 0xFFF0E5CB;
-    private static final int MUTED = 0xFFAEBCAD;
-    private static final int GOLD = 0xFFD6B573;
+    private static final int CONFIRM_HEIGHT = 122;
+    private static final int CONFIRM_X = (BASE_WIDTH - CONFIRM_WIDTH) / 2;
+    private static final int CONFIRM_Y = (BASE_HEIGHT - CONFIRM_HEIGHT) / 2;
+    private static final int CONFIRM_BUTTON_Y = CONFIRM_Y + 92;
+    private static final int CONFIRM_BUTTON_HEIGHT = 22;
+    private static final int CANCEL_X = CONFIRM_X + 12;
+    private static final int CANCEL_WIDTH = 72;
+    private static final int JOIN_WIDTH = 88;
+    private static final int JOIN_X = CONFIRM_X + CONFIRM_WIDTH - 12 - JOIN_WIDTH;
     private static final String[] ACTIONS = {"成员列表", "使用指南", "团队授权", "返回市场"};
 
-    private long openedAt;
+    private final long openedAt = System.currentTimeMillis();
     private long confirmationOpenedAt;
     private EditBox teamName;
     private int playersOffset;
@@ -55,23 +80,44 @@ public final class TeamManageScreen extends AbstractContainerScreen<TownMarketMe
     @Override
     protected void init() {
         super.init();
-        if (openedAt == 0L) {
-            openedAt = System.currentTimeMillis();
+        boolean firstOpen = teamName == null;
+        if (firstOpen) {
+            teamName = new EditBox(font, Component.literal("新的团队名称"));
+            teamName.setHint(Component.literal("输入新名称").withColor(TownUi.MUTED_INK));
+            teamName.setMaxLength(16);
+            teamName.setBordered(false);
+            teamName.setTextColor(TownUi.INK);
+            teamName.setTextShadow(false);
         }
-        String draft = teamName == null ? "" : teamName.getValue();
         UiViewport viewport = viewport();
-        int x = (int) Math.ceil(viewport.originX() + (FIELD_X + 4) * viewport.scale());
-        int right = (int) Math.floor(viewport.originX() + (FIELD_X + FIELD_WIDTH - 4) * viewport.scale());
-        int y = Math.round(viewport.originY() + (FIELD_Y + 10) * viewport.scale() - minecraft.font.lineHeight / 2.0F);
-        teamName = addRenderableWidget(new EditBox(minecraft.font, x, y, Math.max(1, right - x),
-                Math.max(9, Math.round(18 * viewport.scale())), Component.literal("新的团队名称")));
-        teamName.setHint(Component.literal("输入新名称"));
-        teamName.setMaxLength(16);
-        teamName.setBordered(false);
-        teamName.setTextColor(TEXT);
-        teamName.setTextColorUneditable(MUTED);
-        teamName.setTextShadow(false);
-        teamName.setValue(draft);
+        float scale = viewport.scale();
+        int x = (int) Math.ceil(viewport.originX() + (FIELD_X + 5) * scale);
+        int right = (int) Math.floor(viewport.originX() + (FIELD_X + FIELD_WIDTH - 5) * scale);
+        int y = Math.round(viewport.originY() + (FIELD_Y + FIELD_HEIGHT / 2.0F) * scale - font.lineHeight / 2.0F);
+        int cursor = teamName.getCursorPosition();
+        teamName.setRectangle(Math.max(1, right - x), font.lineHeight, x, y);
+        teamName.setCursorPosition(0);
+        teamName.setCursorPosition(cursor);
+        setDragging(false);
+        updateRenameAvailability(canRename() && !confirmationOpen());
+        addRenderableWidget(teamName);
+        if (firstOpen) {
+            super.setInitialFocus();
+        }
+    }
+
+    @Override
+    protected void repositionElements() {
+        boolean restoreFocus = teamName != null && teamName.isFocused();
+        super.repositionElements();
+        if (restoreFocus && teamName.active) {
+            setFocused(teamName);
+        }
+    }
+
+    @Override
+    protected void setInitialFocus() {
+        // The rename field handles initial focus during init and restores it after resize.
     }
 
     @Override
@@ -81,205 +127,243 @@ public final class TeamManageScreen extends AbstractContainerScreen<TownMarketMe
     @Override
     public void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         UiViewport viewport = viewport();
-        double vx = viewport.toVirtualX(mouseX);
-        double vy = viewport.toVirtualY(mouseY);
-        Font font = minecraft.font;
-        float reveal = UiMotion.fadeIn(openedAt, 200L);
-        boolean confirmOpen = confirmationOpen();
-        boolean canRename = canRename();
-        teamName.setEditable(canRename);
-        teamName.active = canRename;
-        if ((!canRename || confirmOpen) && teamName.isFocused()) {
-            setFocused(null);
-        }
-
-        graphics.pose().pushMatrix();
-        graphics.pose().translate(viewport.originX(), viewport.originY());
-        graphics.pose().scale(viewport.scale(), viewport.scale());
-        graphics.fill(-3, 2, BASE_WIDTH + 3, BASE_HEIGHT + 5, UiMotion.alpha(0xFF07120F, reveal * 0.6F));
-        graphics.fill(0, 0, BASE_WIDTH, BASE_HEIGHT, UiMotion.alpha(0xFF192723, reveal));
-        graphics.fillGradient(0, 0, BASE_WIDTH, 37, 0xFF12342B, 0xFF142820);
-        UiMotion.headerGlint(graphics, 0, 36, BASE_WIDTH, openedAt);
-        graphics.fill(0, 37, Math.round(BASE_WIDTH * reveal), 38, GOLD);
-        text(graphics, font, "团队中心", 12, 14, TEXT);
-        drawButton(graphics, font, 516, 8, 52, 21, "关闭", !confirmOpen && inside(vx, vy, 516, 8, 52, 21), false, true);
-
-        ItemStack summary = menu.getSlot(0).getItem();
-        if (!summary.isEmpty()) {
-            drawSummary(graphics, font, summary, vx, vy, mouseX, mouseY);
-        }
-        String fieldLabel = canRename ? "修改团队名称" : "创始人可修改团队名称";
-        text(graphics, font, fieldLabel, 19, 95, MUTED);
-        if (canRename) {
-            graphics.fill(FIELD_X - 1, FIELD_Y - 1, FIELD_X + FIELD_WIDTH + 1, FIELD_Y + 21,
-                    teamName.isFocused() ? GOLD : 0xFF4A6357);
-            graphics.fill(FIELD_X, FIELD_Y, FIELD_X + FIELD_WIDTH, FIELD_Y + 20, 0xFF13211C);
-            drawButton(graphics, font, 482, FIELD_Y, 86, 20, "保存名称",
-                    !confirmOpen && inside(vx, vy, 482, FIELD_Y, 86, 20), true, !teamName.getValue().isBlank());
-        }
+        double x = viewport.toVirtualX(mouseX);
+        double y = viewport.toVirtualY(mouseY);
+        boolean interactive = !confirmationOpen();
+        boolean renameAllowed = canRename();
+        updateRenameAvailability(interactive && renameAllowed);
 
         int[] players = rowSlots(false);
         int[] teams = rowSlots(true);
         playersOffset = clampOffset(playersOffset, players.length);
         teamsOffset = clampOffset(teamsOffset, teams.length);
-        drawList(graphics, font, LEFT, "在线玩家", players, playersOffset,
-                "没有其他在线玩家", vx, vy, mouseX, mouseY);
-        drawList(graphics, font, RIGHT, "服务器团队", teams, teamsOffset,
-                "没有可显示团队", vx, vy, mouseX, mouseY);
+
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(viewport.originX(), viewport.originY());
+        graphics.pose().scale(viewport.scale(), viewport.scale());
+        TownUi.frame(graphics, 0, 0, BASE_WIDTH, BASE_HEIGHT, HEADER_HEIGHT, false, openedAt);
+        TownUi.seal(graphics, LEFT, 6, 27);
+        graphics.text(font, "团队中心", 47, 15, TownUi.TEXT, false);
+        TownUi.button(graphics, font, "关闭", CLOSE_X, CLOSE_Y, CLOSE_WIDTH, CLOSE_HEIGHT,
+                interactive && TownUi.inside(x, y, CLOSE_X, CLOSE_Y, CLOSE_WIDTH, CLOSE_HEIGHT), false, true);
+
+        drawSummary(graphics, menu.getSlot(0).getItem(), interactive
+                && TownUi.inside(x, y, LEFT, SUMMARY_Y, CONTENT_WIDTH, SUMMARY_HEIGHT), mouseX, mouseY);
+        drawRename(graphics, x, y, renameAllowed, interactive);
+        drawList(graphics, false, players, playersOffset, x, y, mouseX, mouseY);
+        drawList(graphics, true, teams, teamsOffset, x, y, mouseX, mouseY);
         for (int action = 0; action < ACTIONS.length; action++) {
-            int x = actionX(action);
-            drawButton(graphics, font, x, 295, 134, 23, ACTIONS[action],
-                    !confirmOpen && inside(vx, vy, x, 295, 134, 23), action == 3, true);
+            int buttonX = actionX(action);
+            TownUi.button(graphics, font, ACTIONS[action], buttonX, FOOTER_Y, FOOTER_WIDTH, FOOTER_HEIGHT,
+                    interactive && TownUi.inside(x, y, buttonX, FOOTER_Y, FOOTER_WIDTH, FOOTER_HEIGHT),
+                    action == ACTIONS.length - 1, true);
+        }
+        if (!interactive) {
+            drawJoinConfirmation(graphics, x, y);
         }
         graphics.pose().popMatrix();
-        if (confirmOpen) {
-            graphics.pose().pushMatrix();
-            graphics.pose().translate(viewport.originX(), viewport.originY());
-            graphics.pose().scale(viewport.scale(), viewport.scale());
-            drawJoinConfirmation(graphics, font, vx, vy);
-            graphics.pose().popMatrix();
-        } else if (canRename) {
+
+        if (interactive && renameAllowed) {
+            if (TownUi.inside(x, y, FIELD_X, FIELD_Y, FIELD_WIDTH, FIELD_HEIGHT)) {
+                graphics.requestCursor(CursorTypes.IBEAM);
+            }
             teamName.extractRenderState(graphics, mouseX, mouseY, partialTick);
         }
     }
 
-    private void drawSummary(GuiGraphicsExtractor graphics, Font font, ItemStack stack,
-                             double vx, double vy, int mouseX, int mouseY) {
-        graphics.fill(12, 46, 568, 80, 0xFF24362E);
-        graphics.fill(12, 46, 14, 80, GOLD);
-        graphics.item(stack, 20, 55);
-        text(graphics, font, fit(font, stack.getHoverName().getString(), 250), 43, 53, TEXT);
-        text(graphics, font, fit(font, loreValue(stack, "你的身份："), 250), 43, 66, MUTED);
-        text(graphics, font, fit(font, "共享余额  " + loreValue(stack, "共享余额："), 232), 326, 53, GOLD);
-        text(graphics, font, fit(font, "成员  " + loreValue(stack, "成员："), 232), 326, 66, MUTED);
-        if (!confirmationOpen() && inside(vx, vy, 12, 46, 556, 34)) {
+    private void drawSummary(GuiGraphicsExtractor graphics, ItemStack stack, boolean hover, int mouseX, int mouseY) {
+        TownUi.card(graphics, LEFT, SUMMARY_Y, CONTENT_WIDTH, SUMMARY_HEIGHT, TownUi.PAPER_SHADE,
+                hover ? TownUi.COPPER : TownUi.PAPER_LINE);
+        if (stack.isEmpty()) {
+            return;
+        }
+        TownUi.card(graphics, 20, SUMMARY_Y + 8, 26, 26, TownUi.INDIGO, TownUi.COPPER);
+        graphics.item(stack, 25, SUMMARY_Y + 13);
+        graphics.text(font, TownUi.trim(font, stack.getHoverName().getString(), 245), 55, SUMMARY_Y + 9,
+                TownUi.INK, false);
+        graphics.text(font, TownUi.trim(font, "你的身份  " + loreValue(stack, "你的身份："), 245), 55, SUMMARY_Y + 24,
+                TownUi.MUTED_INK, false);
+
+        graphics.fill(310, SUMMARY_Y + 8, 311, SUMMARY_Y + 34, TownUi.PAPER_LINE);
+        graphics.fill(457, SUMMARY_Y + 8, 458, SUMMARY_Y + 34, TownUi.PAPER_LINE);
+        graphics.text(font, "共享余额", 320, SUMMARY_Y + 9, TownUi.MUTED_INK, false);
+        graphics.text(font, TownUi.trim(font, loreValue(stack, "共享余额："), 130), 320, SUMMARY_Y + 24,
+                TownUi.BRONZE_INK, false);
+        graphics.text(font, "成员", 468, SUMMARY_Y + 9, TownUi.MUTED_INK, false);
+        graphics.text(font, TownUi.trim(font, loreValue(stack, "成员："), 90), 468, SUMMARY_Y + 24, TownUi.INK, false);
+        if (hover) {
             graphics.setTooltipForNextFrame(font, stack, mouseX, mouseY);
         }
     }
 
-    private void drawList(GuiGraphicsExtractor graphics, Font font, int x, String label, int[] slots,
-                          int offset, String emptyText, double vx, double vy, int mouseX, int mouseY) {
-        graphics.fill(x, LIST_TOP, x + PANEL_WIDTH, LIST_BOTTOM, 0xFF14211D);
-        graphics.fill(x, LIST_TOP, x + PANEL_WIDTH, LIST_TOP + 21, 0xFF293B31);
-        text(graphics, font, label, x + 8, LIST_TOP + 6, TEXT);
+    private void drawRename(GuiGraphicsExtractor graphics, double x, double y, boolean renameAllowed,
+                            boolean interactive) {
+        int labelY = FIELD_Y + (FIELD_HEIGHT - font.lineHeight) / 2;
+        if (!renameAllowed) {
+            TownUi.section(graphics, font, "创始人可修改团队名称", LEFT + 5, labelY, CONTENT_WIDTH - 10);
+            return;
+        }
+        TownUi.section(graphics, font, "修改团队名称", LEFT + 5, labelY, FIELD_X - LEFT - 12);
+        TownUi.card(graphics, FIELD_X, FIELD_Y, FIELD_WIDTH, FIELD_HEIGHT, TownUi.PAPER_LIGHT,
+                teamName.isFocused() ? TownUi.COPPER : TownUi.PAPER_LINE);
+        TownUi.button(graphics, font, "保存名称", SAVE_X, FIELD_Y, SAVE_WIDTH, FIELD_HEIGHT,
+                interactive && TownUi.inside(x, y, SAVE_X, FIELD_Y, SAVE_WIDTH, FIELD_HEIGHT),
+                true, !teamName.getValue().isBlank());
+    }
+
+    private void drawList(GuiGraphicsExtractor graphics, boolean teams, int[] slots, int offset,
+                          double mouseVirtualX, double mouseVirtualY, int mouseX, int mouseY) {
+        int x = teams ? RIGHT : LEFT;
+        boolean interactive = !confirmationOpen();
+        TownUi.card(graphics, x, LIST_TOP, PANEL_WIDTH, LIST_BOTTOM - LIST_TOP, TownUi.PAPER_SHADE, TownUi.PAPER_LINE);
+        TownUi.section(graphics, font, teams ? "服务器团队" : "在线玩家", x + 8, LIST_TOP + 8, 134);
         int end = Math.min(slots.length, offset + VISIBLE_ROWS);
         String count = slots.length == 0 ? "0" : (offset + 1) + "–" + end + " / " + slots.length;
-        text(graphics, font, count, x + PANEL_WIDTH - 44 - font.width(count), LIST_TOP + 6, MUTED);
+        graphics.text(font, count, x + PREVIOUS_X - 7 - font.width(count), LIST_TOP + 8, TownUi.MUTED_INK, false);
         if (slots.length > VISIBLE_ROWS) {
-            boolean interactive = !confirmationOpen();
-            drawButton(graphics, font, x + 233, 119, 16, 15, "▲",
-                    interactive && inside(vx, vy, x + 233, 119, 16, 15), false, offset > 0);
-            drawButton(graphics, font, x + 252, 119, 16, 15, "▼",
-                    interactive && inside(vx, vy, x + 252, 119, 16, 15), false, end < slots.length);
+            TownUi.button(graphics, font, "▲", x + PREVIOUS_X, PAGE_Y, PAGE_WIDTH, PAGE_HEIGHT,
+                    interactive && onPageButton(x, PREVIOUS_X, mouseVirtualX, mouseVirtualY), false, offset > 0);
+            TownUi.button(graphics, font, "▼", x + NEXT_X, PAGE_Y, PAGE_WIDTH, PAGE_HEIGHT,
+                    interactive && onPageButton(x, NEXT_X, mouseVirtualX, mouseVirtualY), false, end < slots.length);
         }
+
+        int rowX = x + ROW_INSET;
+        graphics.enableScissor(rowX, ROW_TOP, rowX + ROW_WIDTH, ROW_TOP + VISIBLE_ROWS * ROW_HEIGHT);
         if (slots.length == 0) {
-            text(graphics, font, emptyText, x + 8, ROW_TOP + 8, MUTED);
+            graphics.text(font, teams ? "没有可显示团队" : "没有其他在线玩家", x + 8, ROW_TOP + 8,
+                    TownUi.MUTED_INK, false);
         }
         for (int index = offset; index < end; index++) {
             ItemStack stack = menu.getSlot(slots[index]).getItem();
-            int y = ROW_TOP + (index - offset) * ROW_HEIGHT;
-            boolean hover = !confirmationOpen() && inside(vx, vy, x + 4, y, PANEL_WIDTH - 8, ROW_HEIGHT - 2);
-            graphics.fill(x + 4, y, x + PANEL_WIDTH - 4, y + ROW_HEIGHT - 2, hover ? 0xFF395448 : 0xFF24362E);
-            graphics.item(stack, x + 8, y + 1);
-            text(graphics, font, fit(font, stack.getHoverName().getString(), 141), x + 31, y + 5, TEXT);
-            String detail = x == LEFT ? loreValue(stack, "团队：") : loreValue(stack, "成员：");
-            text(graphics, font, fit(font, detail, 87), x + 180, y + 5, MUTED);
+            int rowY = ROW_TOP + (index - offset) * ROW_HEIGHT;
+            boolean hover = interactive && TownUi.inside(mouseVirtualX, mouseVirtualY, rowX, rowY,
+                    ROW_WIDTH, ROW_CARD_HEIGHT);
+            TownUi.card(graphics, rowX, rowY, ROW_WIDTH, ROW_CARD_HEIGHT,
+                    hover ? TownUi.SELECTED : TownUi.PAPER_LIGHT, hover ? TownUi.COPPER : TownUi.PAPER_LINE);
+            graphics.item(stack, rowX + 4, rowY + 1);
+            graphics.text(font, TownUi.trim(font, stack.getHoverName().getString(), 141), x + 31, rowY + 5,
+                    TownUi.INK, false);
+            String detail = loreValue(stack, teams ? "成员：" : "团队：");
+            graphics.text(font, TownUi.trim(font, detail, 87), x + 180, rowY + 5, TownUi.MUTED_INK, false);
             if (hover) {
+                boolean actionable = teams ? canJoin(loreValue(stack, "team_id="))
+                        : canInvite() && !loreValue(stack, "player=").isBlank();
+                if (actionable) {
+                    TownUi.actionCursor(graphics, true);
+                }
                 graphics.setTooltipForNextFrame(font, stack, mouseX, mouseY);
             }
         }
+        graphics.disableScissor();
         if (slots.length > VISIBLE_ROWS) {
-            int thumbWidth = (PANEL_WIDTH - 8) * VISIBLE_ROWS / slots.length;
-            int thumbX = x + 4 + (PANEL_WIDTH - 8 - thumbWidth) * offset / (slots.length - VISIBLE_ROWS);
-            graphics.fill(x + 4, LIST_BOTTOM - 11, x + PANEL_WIDTH - 4, LIST_BOTTOM - 9, 0xFF35463A);
-            graphics.fill(thumbX, LIST_BOTTOM - 11, thumbX + thumbWidth, LIST_BOTTOM - 9, GOLD);
+            int thumbWidth = ROW_WIDTH * VISIBLE_ROWS / slots.length;
+            int thumbX = rowX + (ROW_WIDTH - thumbWidth) * offset / (slots.length - VISIBLE_ROWS);
+            graphics.fill(rowX, LIST_BOTTOM - 8, rowX + ROW_WIDTH, LIST_BOTTOM - 6, TownUi.PAPER_LINE);
+            graphics.fill(thumbX, LIST_BOTTOM - 8, thumbX + thumbWidth, LIST_BOTTOM - 6, TownUi.COPPER);
         }
     }
 
-    private void drawJoinConfirmation(GuiGraphicsExtractor graphics, Font font, double vx, double vy) {
+    private void drawJoinConfirmation(GuiGraphicsExtractor graphics, double x, double y) {
         float reveal = UiMotion.fadeIn(confirmationOpenedAt, 150L);
-        graphics.fill(0, 0, BASE_WIDTH, BASE_HEIGHT, UiMotion.alpha(0xFF07110D, reveal * 0.73F));
-        graphics.fill(CONFIRM_X, CONFIRM_Y, CONFIRM_X + CONFIRM_WIDTH, CONFIRM_Y + CONFIRM_HEIGHT, 0xFF223229);
-        graphics.fill(CONFIRM_X, CONFIRM_Y, CONFIRM_X + Math.round(CONFIRM_WIDTH * reveal), CONFIRM_Y + 2, GOLD);
-        text(graphics, font, "加入团队", CONFIRM_X + 14, CONFIRM_Y + 14, GOLD);
-        int y = CONFIRM_Y + 32;
-        for (var line : font.split(Component.literal(pendingTeamName), CONFIRM_WIDTH - 28)) {
-            graphics.text(font, line, CONFIRM_X + 14, y, TEXT, false);
-            y += 11;
-        }
-        text(graphics, font, "你的默认身份将更新为团队成员。", CONFIRM_X + 14, Math.max(CONFIRM_Y + 58, y + 6), MUTED);
-        drawButton(graphics, font, CONFIRM_X + 14, CONFIRM_Y + 81, 72, 22, "取消",
-                inside(vx, vy, CONFIRM_X + 14, CONFIRM_Y + 81, 72, 22), false, true);
-        drawButton(graphics, font, CONFIRM_X + CONFIRM_WIDTH - 102, CONFIRM_Y + 81, 88, 22, "确认加入",
-                inside(vx, vy, CONFIRM_X + CONFIRM_WIDTH - 102, CONFIRM_Y + 81, 88, 22), true, true);
+        graphics.fill(0, 0, BASE_WIDTH, BASE_HEIGHT, UiMotion.alpha(TownUi.SHADOW, reveal * 0.73F));
+        TownUi.frame(graphics, CONFIRM_X, CONFIRM_Y, CONFIRM_WIDTH, CONFIRM_HEIGHT, 35, false,
+                confirmationOpenedAt);
+        TownUi.seal(graphics, CONFIRM_X + 11, CONFIRM_Y + 4, 25);
+        graphics.text(font, "加入团队", CONFIRM_X + 44, CONFIRM_Y + 13, TownUi.TEXT, false);
+        TownUi.card(graphics, CONFIRM_X + 12, CONFIRM_Y + 43, CONFIRM_WIDTH - 24, 41,
+                TownUi.PAPER_SHADE, TownUi.PAPER_LINE);
+        graphics.text(font, TownUi.trim(font, pendingTeamName, CONFIRM_WIDTH - 40), CONFIRM_X + 20, CONFIRM_Y + 51,
+                TownUi.INK, false);
+        graphics.text(font, "你的默认身份将更新为团队成员。", CONFIRM_X + 20, CONFIRM_Y + 67,
+                TownUi.MUTED_INK, false);
+        TownUi.button(graphics, font, "取消", CANCEL_X, CONFIRM_BUTTON_Y, CANCEL_WIDTH, CONFIRM_BUTTON_HEIGHT,
+                TownUi.inside(x, y, CANCEL_X, CONFIRM_BUTTON_Y, CANCEL_WIDTH, CONFIRM_BUTTON_HEIGHT), false, true);
+        TownUi.button(graphics, font, "确认加入", JOIN_X, CONFIRM_BUTTON_Y, JOIN_WIDTH, CONFIRM_BUTTON_HEIGHT,
+                TownUi.inside(x, y, JOIN_X, CONFIRM_BUTTON_Y, JOIN_WIDTH, CONFIRM_BUTTON_HEIGHT), true, true);
     }
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        UiViewport viewport = viewport();
+        double x = viewport.toVirtualX(event.x());
+        double y = viewport.toVirtualY(event.y());
+        if (confirmationOpen()) {
+            if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
+                if (TownUi.inside(x, y, CANCEL_X, CONFIRM_BUTTON_Y, CANCEL_WIDTH, CONFIRM_BUTTON_HEIGHT)) {
+                    pendingTeamId = "";
+                } else if (TownUi.inside(x, y, JOIN_X, CONFIRM_BUTTON_Y, JOIN_WIDTH, CONFIRM_BUTTON_HEIGHT)) {
+                    joinTeam();
+                }
+            }
+            return true;
+        }
         if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) {
             return false;
         }
-        UiViewport viewport = viewport();
-        double vx = viewport.toVirtualX(event.x());
-        double vy = viewport.toVirtualY(event.y());
-        if (confirmationOpen()) {
-            if (inside(vx, vy, CONFIRM_X + 14, CONFIRM_Y + 81, 72, 22)) {
-                pendingTeamId = "";
-            } else if (inside(vx, vy, CONFIRM_X + CONFIRM_WIDTH - 102, CONFIRM_Y + 81, 88, 22)) {
-                joinTeam();
-            }
-            return true;
-        }
-        if (canRename() && inside(vx, vy, FIELD_X, FIELD_Y, FIELD_WIDTH, 20)) {
+        boolean renameAllowed = canRename();
+        updateRenameAvailability(renameAllowed);
+        if (renameAllowed && TownUi.inside(x, y, FIELD_X, FIELD_Y, FIELD_WIDTH, FIELD_HEIGHT)) {
             setFocused(teamName);
-            setDragging(teamName.mouseClicked(event, doubleClick));
+            teamName.onClick(event, doubleClick);
+            setDragging(true);
             return true;
         }
         setFocused(null);
-        if (inside(vx, vy, 482, FIELD_Y, 86, 20) && canRename()) {
+        setDragging(false);
+        if (renameAllowed && TownUi.inside(x, y, SAVE_X, FIELD_Y, SAVE_WIDTH, FIELD_HEIGHT)) {
             renameTeam();
             return true;
         }
-        for (boolean teams : new boolean[]{false, true}) {
-            int x = teams ? RIGHT : LEFT;
-            if (!inside(vx, vy, x, LIST_TOP, PANEL_WIDTH, LIST_BOTTOM - LIST_TOP)) {
-                continue;
-            }
-            int[] slots = rowSlots(teams);
-            if (slots.length > VISIBLE_ROWS && inside(vx, vy, x + 233, 119, 16, 15)) {
-                moveList(teams, -VISIBLE_ROWS);
-            } else if (slots.length > VISIBLE_ROWS && inside(vx, vy, x + 252, 119, 16, 15)) {
-                moveList(teams, VISIBLE_ROWS);
-            } else if (inside(vx, vy, x + 4, ROW_TOP, PANEL_WIDTH - 8, VISIBLE_ROWS * ROW_HEIGHT)) {
-                int pixel = (int) (vy - ROW_TOP);
-                int index = clampOffset(teams ? teamsOffset : playersOffset, slots.length) + pixel / ROW_HEIGHT;
-                if (pixel % ROW_HEIGHT < ROW_HEIGHT - 2 && index < slots.length) {
-                    activateRow(teams, slots[index]);
-                }
-            }
+        if (overList(x, y, LEFT)) {
+            clickList(false, x, y);
+            return true;
+        }
+        if (overList(x, y, RIGHT)) {
+            clickList(true, x, y);
             return true;
         }
         for (int action = 0; action < ACTIONS.length; action++) {
-            if (inside(vx, vy, actionX(action), 295, 134, 23)) {
-                switch (action) {
-                    case 0 -> sendCommand("910 team members");
-                    case 1 -> sendCommand("910 guide");
-                    case 2 -> {
-                        if (minecraft.gameMode != null) {
-                            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, 52);
-                        }
-                    }
-                    case 3 -> sendCommand("910 townmarket return-market");
-                    default -> { }
-                }
+            if (TownUi.inside(x, y, actionX(action), FOOTER_Y, FOOTER_WIDTH, FOOTER_HEIGHT)) {
+                runFooterAction(action);
                 return true;
             }
         }
-        if (inside(vx, vy, 516, 8, 52, 21)) {
+        if (TownUi.inside(x, y, CLOSE_X, CLOSE_Y, CLOSE_WIDTH, CLOSE_HEIGHT)) {
             onClose();
             return true;
         }
         return false;
+    }
+
+    private void clickList(boolean teams, double mouseX, double mouseY) {
+        int x = teams ? RIGHT : LEFT;
+        int[] slots = rowSlots(teams);
+        if (slots.length > VISIBLE_ROWS && onPageButton(x, PREVIOUS_X, mouseX, mouseY)) {
+            moveList(teams, -VISIBLE_ROWS, slots.length);
+        } else if (slots.length > VISIBLE_ROWS && onPageButton(x, NEXT_X, mouseX, mouseY)) {
+            moveList(teams, VISIBLE_ROWS, slots.length);
+        } else if (TownUi.inside(mouseX, mouseY, x + ROW_INSET, ROW_TOP, ROW_WIDTH, VISIBLE_ROWS * ROW_HEIGHT)) {
+            int pixel = (int) (mouseY - ROW_TOP);
+            int offset = clampOffset(teams ? teamsOffset : playersOffset, slots.length);
+            int index = offset + pixel / ROW_HEIGHT;
+            if (pixel % ROW_HEIGHT < ROW_CARD_HEIGHT && index < slots.length) {
+                activateRow(teams, menu.getSlot(slots[index]).getItem());
+            }
+        }
+    }
+
+    private void runFooterAction(int action) {
+        switch (action) {
+            case 0 -> sendCommand("910 team members");
+            case 1 -> sendCommand("910 guide");
+            case 2 -> {
+                if (minecraft.gameMode != null) {
+                    minecraft.gameMode.handleInventoryButtonClick(menu.containerId, 52);
+                }
+            }
+            case 3 -> sendCommand("910 townmarket return-market");
+            default -> { }
+        }
     }
 
     @Override
@@ -288,14 +372,13 @@ public final class TeamManageScreen extends AbstractContainerScreen<TownMarketMe
             return true;
         }
         UiViewport viewport = viewport();
-        if (scrollY == 0 || !viewport.inside(mouseX, mouseY, 12, LIST_TOP, 556, LIST_BOTTOM - LIST_TOP)) {
+        double x = viewport.toVirtualX(mouseX);
+        double y = viewport.toVirtualY(mouseY);
+        if (scrollY == 0 || !(overList(x, y, LEFT) || overList(x, y, RIGHT))) {
             return false;
         }
-        double vx = viewport.toVirtualX(mouseX);
-        if (vx >= LEFT + PANEL_WIDTH && vx < RIGHT) {
-            return false;
-        }
-        moveList(vx >= RIGHT, scrollY < 0 ? 1 : -1);
+        boolean teams = overList(x, y, RIGHT);
+        moveList(teams, scrollY < 0 ? 1 : -1, rowSlots(teams).length);
         return true;
     }
 
@@ -309,9 +392,11 @@ public final class TeamManageScreen extends AbstractContainerScreen<TownMarketMe
             }
             return true;
         }
+        updateRenameAvailability(canRename());
         if (teamName.canConsumeInput()) {
             if (event.isEscape()) {
                 setFocused(null);
+                setDragging(false);
             } else if (event.isConfirmation()) {
                 renameTeam();
             } else {
@@ -329,21 +414,34 @@ public final class TeamManageScreen extends AbstractContainerScreen<TownMarketMe
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
-        return !confirmationOpen() && getFocused() == teamName && isDragging()
-                && teamName.mouseDragged(event, dragX, dragY);
+        return confirmationOpen() || (getFocused() == teamName && isDragging()
+                && teamName.mouseDragged(event, dragX, dragY));
     }
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
-        if (isDragging()) {
+        if (confirmationOpen()) {
+            return true;
+        }
+        if (isDragging() && event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             setDragging(false);
             return teamName.mouseReleased(event);
         }
         return false;
     }
 
-    private void activateRow(boolean teams, int slot) {
-        ItemStack stack = menu.getSlot(slot).getItem();
+    private void updateRenameAvailability(boolean enabled) {
+        if (!enabled && getFocused() == teamName) {
+            setFocused(null);
+            setDragging(false);
+        }
+        if (teamName.active != enabled) {
+            teamName.active = enabled;
+            teamName.setEditable(enabled);
+        }
+    }
+
+    private void activateRow(boolean teams, ItemStack stack) {
         if (!teams) {
             String player = loreValue(stack, "player=");
             if (canInvite() && !player.isBlank()) {
@@ -352,19 +450,20 @@ public final class TeamManageScreen extends AbstractContainerScreen<TownMarketMe
             return;
         }
         String id = loreValue(stack, "team_id=");
-        if (!id.isBlank() && !id.equals("default") && loreValue(menu.getSlot(0).getItem(), "team_id=").equals("default")) {
+        if (canJoin(id)) {
             pendingTeamId = id;
             pendingTeamName = stack.getHoverName().getString().replaceFirst("^▶\\s*", "");
             confirmationOpenedAt = System.currentTimeMillis();
         }
     }
 
-    private void moveList(boolean teams, int delta) {
-        int count = rowSlots(teams).length;
+    private void moveList(boolean teams, int delta, int count) {
+        int current = clampOffset(teams ? teamsOffset : playersOffset, count);
+        int next = clampOffset(current + delta, count);
         if (teams) {
-            teamsOffset = clampOffset(teamsOffset + delta, count);
+            teamsOffset = next;
         } else {
-            playersOffset = clampOffset(playersOffset + delta, count);
+            playersOffset = next;
         }
     }
 
@@ -377,8 +476,16 @@ public final class TeamManageScreen extends AbstractContainerScreen<TownMarketMe
         return Math.clamp(offset, 0, Math.max(0, entries - VISIBLE_ROWS));
     }
 
+    private static boolean onPageButton(int listX, int buttonOffset, double x, double y) {
+        return TownUi.inside(x, y, listX + buttonOffset, PAGE_Y, PAGE_WIDTH, PAGE_HEIGHT);
+    }
+
+    private static boolean overList(double x, double y, int listX) {
+        return TownUi.inside(x, y, listX, LIST_TOP, PANEL_WIDTH, LIST_BOTTOM - LIST_TOP);
+    }
+
     private static int actionX(int index) {
-        return 12 + index * 140;
+        return LEFT + index * (FOOTER_WIDTH + FOOTER_GAP);
     }
 
     private boolean confirmationOpen() {
@@ -405,6 +512,11 @@ public final class TeamManageScreen extends AbstractContainerScreen<TownMarketMe
         }
     }
 
+    private boolean canJoin(String id) {
+        return !id.isBlank() && !id.equals("default")
+                && loreValue(menu.getSlot(0).getItem(), "team_id=").equals("default");
+    }
+
     private boolean canRename() {
         return loreValue(menu.getSlot(0).getItem(), "你的身份：").equals("创始人");
     }
@@ -413,39 +525,20 @@ public final class TeamManageScreen extends AbstractContainerScreen<TownMarketMe
         return loreValue(menu.getSlot(0).getItem(), "可招募=").equals("true");
     }
 
-    private static void drawButton(GuiGraphicsExtractor graphics, Font font, int x, int y,
-                                   int width, int height, String label, boolean hover, boolean primary, boolean enabled) {
-        int background = enabled ? (primary ? (hover ? 0xFFEDCC87 : GOLD) : (hover ? 0xFF466254 : 0xFF31463A)) : 0xFF28352E;
-        int foreground = enabled ? (primary ? 0xFF1E2920 : TEXT) : 0xFF9CA498;
-        graphics.fill(x, y, x + width, y + height, background);
-        text(graphics, font, label, x + (width - font.width(label)) / 2, y + (height - font.lineHeight) / 2, foreground);
-    }
-
     private static String loreValue(ItemStack stack, String prefix) {
         ItemLore lore = stack.get(DataComponents.LORE);
-        List<Component> lines = lore == null ? List.of() : lore.lines();
-        for (Component line : lines) {
-            String value = line.getString();
-            if (value.startsWith(prefix)) {
-                return value.substring(prefix.length());
+        if (lore != null) {
+            for (Component line : lore.lines()) {
+                String value = line.getString();
+                if (value.startsWith(prefix)) {
+                    return value.substring(prefix.length());
+                }
             }
         }
         return "";
     }
 
-    private static String fit(Font font, String value, int width) {
-        return font.width(value) <= width ? value : font.plainSubstrByWidth(value, width - font.width("…")) + "…";
-    }
-
-    private static void text(GuiGraphicsExtractor graphics, Font font, String value, int x, int y, int color) {
-        graphics.text(font, value, x, y, color, false);
-    }
-
     private UiViewport viewport() {
         return UiViewport.fit(width, height, BASE_WIDTH, BASE_HEIGHT);
-    }
-
-    private static boolean inside(double x, double y, int rx, int ry, int rw, int rh) {
-        return x >= rx && x < rx + rw && y >= ry && y < ry + rh;
     }
 }

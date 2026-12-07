@@ -5,6 +5,7 @@ public record NpcSkinProfile(
         String hairStyle,
         String outfitType,
         String accessory,
+        String regalia,
         float widthScale,
         float bodyTilt
 ) {
@@ -14,6 +15,7 @@ public record NpcSkinProfile(
                 "short_dark",
                 "commoner",
                 "none",
+                null,
                 1.0F,
                 0.0F
         );

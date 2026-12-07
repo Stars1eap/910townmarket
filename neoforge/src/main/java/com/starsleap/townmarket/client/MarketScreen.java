@@ -1,17 +1,19 @@
 package com.starsleap.townmarket.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import com.starsleap.townmarket.TownMarketMenu;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.IMEPreeditOverlay;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.PreeditEvent;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
@@ -19,40 +21,75 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemLore;
+import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
+
+import static com.starsleap.townmarket.client.TownUi.*;
 
 public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> {
-    private static final int HEADER = 38;
+    private static final int HEADER = 43;
     private static final int BASE_WIDTH = 560;
-    private static final int BASE_HEIGHT = 282;
-    private static final int SIDEBAR_WIDTH = 111;
-    private static final int DETAILS_WIDTH = 152;
-    private static final int DETAILS_CARD_WIDTH = DETAILS_WIDTH - 12;
-    private static final int DETAILS_CARD_HEIGHT = 40;
-    private static final int CONTROL_HEIGHT = 24;
-    private static final int CONTROL_PITCH = 28;
-    private static final int INK = 0xFF243B34;
-    private static final int MUTED = 0xFF5B6154;
-    private static final int TEAL = 0xFF18584E;
-    private static final int AMBER = 0xFFE3BA70;
-    private static final String[] CATEGORY_IDS = {
-            "all", "building", "materials", "furniture", "fish",
-            "food", "mods"
-    };
-    private static final int[][] CARD_POS = {
-            {0, 0}, {1, 0}, {2, 0},
-            {0, 1}, {1, 1}, {2, 1},
-            {0, 2}, {1, 2}, {2, 2},
-            {0, 3}, {1, 3}, {2, 3},
-            {0, 4}, {1, 4}, {2, 4}
-    };
+    private static final int BASE_HEIGHT = 300;
+    private static final int GRID_X = 119;
+    private static final int GRID_Y = 68;
+    private static final int CARD_PITCH_X = 96;
+    private static final int CARD_PITCH_Y = 38;
+    private static final int CARD_WIDTH = CARD_PITCH_X - 3;
+    private static final int CARD_HEIGHT = CARD_PITCH_Y - 3;
+    private static final int CATEGORY_X = 12;
+    private static final int CATEGORY_WIDTH = 98;
+    private static final int CATEGORY_HEIGHT = 19;
+    private static final int DETAILS_X = 418;
+    private static final int DETAILS_WIDTH = 130;
+    private static final int SEARCH_X = GRID_X;
+    private static final int SEARCH_Y = 10;
+    private static final int SEARCH_WIDTH = 276;
+    private static final int SEARCH_HEIGHT = 23;
+    private static final int SEARCH_TEXT_X = SEARCH_X + 22;
+    private static final int SEARCH_TEXT_Y = SEARCH_Y + 7;
+    private static final int SEARCH_TEXT_WIDTH = SEARCH_WIDTH - 29;
+    private static final int SELL_X = 12;
+    private static final int SELL_PITCH = 43;
+    private static final int SELL_SIZE = 39;
+    private static final int SELL_DETAILS_X = 409;
+    private static final int FOOTER_Y = 266;
+    private static final int BUTTON_Y = FOOTER_Y + 6;
+    private static final int BUTTON_HEIGHT = 21;
+    private static final int CLOSE = 53;
+    private static final String BUY_LIMIT = "今日团队买入上限：";
+    private static final String SELL_LIMIT = "今日团队卖出上限：";
+    private static final List<String> BASE_ADJUSTMENTS = List.of("-8", "-1", "+1", "+8");
+    private static final List<String> BULK_ADJUSTMENTS = List.of("-8", "-1", "+1", "+8", "满组", "+64");
+    private static final String[] CATEGORY_IDS = {"all", "building", "materials", "furniture", "fish", "food", "mods"};
+    private static final MenuControl CLOSE_CONTROL = new MenuControl(CLOSE, 492, 11, 56, 21, "关闭", false, false);
+    private static final List<MenuControl> BUY_CONTROLS = List.of(
+            new MenuControl(52, DETAILS_X, 161, DETAILS_WIDTH, 23, "", true, false),
+            new MenuControl(34, DETAILS_X, 188, DETAILS_WIDTH, 23, "", true, false),
+            new MenuControl(33, DETAILS_X, 215, 42, 23, "团队", false, false),
+            new MenuControl(32, DETAILS_X + 44, 215, 42, 23, "订单", false, false),
+            new MenuControl(31, DETAILS_X + 88, 215, 42, 23, "领取", false, true),
+            new MenuControl(46, 12, BUTTON_Y, 54, BUTTON_HEIGHT, "搜索", true, false),
+            new MenuControl(50, 71, BUTTON_Y, 61, BUTTON_HEIGHT, "出售", true, true),
+            new MenuControl(51, 137, BUTTON_Y, 61, BUTTON_HEIGHT, "手册", true, false),
+            new MenuControl(30, 203, BUTTON_Y, 61, BUTTON_HEIGHT, "管理", true, false),
+            new MenuControl(45, 410, BUTTON_Y, 65, BUTTON_HEIGHT, "‹ 上页", false, false),
+            new MenuControl(47, 481, BUTTON_Y, 67, BUTTON_HEIGHT, "下页 ›", false, false),
+            CLOSE_CONTROL
+    );
+    private static final List<MenuControl> SELL_CONTROLS = List.of(
+            new MenuControl(47, 12, BUTTON_Y, 94, BUTTON_HEIGHT, "返回购买", true, false),
+            new MenuControl(46, 358, BUTTON_Y, 89, BUTTON_HEIGHT, "卖全部", true, false),
+            new MenuControl(45, 452, BUTTON_Y, 96, BUTTON_HEIGHT, "确认出售", true, true),
+            CLOSE_CONTROL
+    );
     private final boolean sellMode;
     private final boolean focusSearchOnInit;
+    private final TradeTicket tradeTicket = new TradeTicket(BASE_WIDTH, BASE_HEIGHT);
+    private UiViewport viewport;
     private EditBox searchBox;
+    private boolean draggingSearch;
     private boolean searchDirty;
     private long searchChangedAt;
     private String lastSubmittedQuery = "";
@@ -64,7 +101,7 @@ public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> 
     private ItemStack tradeStack = ItemStack.EMPTY;
     private int tradeQuantity = 1;
     private int tradeMaxQuantity = 256;
-    private long openedAt;
+    private final long openedAt = System.currentTimeMillis();
     private long tradeOpenedAt;
 
     public MarketScreen(TownMarketMenu menu, Inventory inventory, Component title) {
@@ -82,41 +119,46 @@ public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> 
     @Override
     protected void init() {
         super.init();
-        leftPos = 0;
-        topPos = 0;
-        openedAt = System.currentTimeMillis();
+        updateViewport();
         if (sellMode) {
             return;
         }
-        int fieldX = leftPos + sidebarWidth() + 20;
-        int fieldY = layoutY() + 10;
-        int fieldWidth = searchFieldWidth(fieldX);
-        searchBox = new EditBox(
-                minecraft.font,
-                fieldX,
-                fieldY,
-                fieldWidth,
-                16,
-                Component.literal("搜索")
-        );
-        searchBox.setHint(Component.literal("搜索 / 拼音"));
+        String query = titleQuery(title.getString());
+        searchBox = new SearchInput(minecraft.font);
+        searchBox.setHint(Component.literal("搜索商品 / 拼音").withColor(MUTED_INK));
         searchBox.setMaxLength(40);
         searchBox.setBordered(false);
-        searchBox.setTextColor(0xFF2E3F39);
+        searchBox.setTextColor(INK);
         searchBox.setTextShadow(false);
-        String existingQuery = titleQuery(title.getString());
-        if (!existingQuery.isBlank()) {
-            searchBox.setValue(existingQuery);
-            lastSubmittedQuery = existingQuery;
-            searchDirty = false;
-        }
+        searchBox.setValue(query);
+        lastSubmittedQuery = query.toLowerCase(Locale.ROOT);
         searchBox.setResponder(value -> {
             searchDirty = true;
             searchChangedAt = Util.getMillis();
         });
         addRenderableWidget(searchBox);
         if (focusSearchOnInit) {
-            searchBox.setFocused(true);
+            focusSearch();
+        }
+    }
+
+    @Override
+    protected void repositionElements() {
+        // The widget stays in virtual coordinates so native text input can keep its focus on resize.
+        updateViewport();
+        draggingSearch = false;
+    }
+
+    private void updateViewport() {
+        leftPos = 0;
+        topPos = 0;
+        viewport = UiViewport.fit(width, height, BASE_WIDTH, BASE_HEIGHT);
+    }
+
+    @Override
+    protected void setInitialFocus() {
+        if (!tradeConfirmOpen) {
+            super.setInitialFocus();
         }
     }
 
@@ -134,218 +176,240 @@ public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> 
 
     @Override
     public void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        UiViewport viewport = viewport();
+        double x = viewport.toVirtualX(mouseX);
+        double y = viewport.toVirtualY(mouseY);
         graphics.pose().pushMatrix();
         graphics.pose().translate(viewport.originX(), viewport.originY());
         graphics.pose().scale(viewport.scale(), viewport.scale());
-        if (sellMode) {
-            extractSellContents(graphics, mouseX, mouseY);
-            extractTradeConfirmation(graphics, mouseX, mouseY);
-            graphics.pose().popMatrix();
-            return;
-        }
-        int x = leftPos;
-        int y = layoutY();
-        int layoutHeight = layoutHeight();
-        int sidebar = sidebarWidth();
-        int right = rightWidth();
-        int rightX = x + imageWidth - right;
-        int contentX = x + sidebar + 6;
-        int contentY = y + HEADER + 8;
-        int cardWidth = cardWidth();
-        int cardHeight = cardHeight();
-
-        drawFrame(graphics, x, y, layoutHeight);
-        graphics.fill(x + 1, y + HEADER + 2, x + sidebar, y + layoutHeight - 30, 0xFFE9E2D1);
-        graphics.fill(x + sidebar - 1, y + HEADER + 2, x + sidebar, y + layoutHeight - 30, 0xFFD8D2BF);
-        graphics.fill(rightX - 2, y + HEADER + 2, x + imageWidth - 1,
-                y + layoutHeight - 30, 0xFFEBE4D4);
-
-        int fieldX = x + sidebar + 20;
-        int fieldY = y + 10;
-        int fieldWidth = searchFieldWidth(fieldX);
-        int searchBorder = searchBox.isFocused() ? AMBER : 0xFF92ACA0;
-        graphics.fill(fieldX - 5, fieldY - 4, fieldX + fieldWidth + 5, fieldY + 19, searchBorder);
-        graphics.fill(fieldX - 4, fieldY - 3, fieldX + fieldWidth + 4, fieldY + 18, 0xFFFFFEFA);
-        searchBox.extractRenderState(
-                graphics,
-                (int) viewport.toVirtualX(mouseX),
-                (int) viewport.toVirtualY(mouseY),
-                partialTick
-        );
-
+        frame(graphics, 0, 0, BASE_WIDTH, BASE_HEIGHT, HEADER, false, openedAt);
+        graphics.fill(1, FOOTER_Y, BASE_WIDTH - 1, BASE_HEIGHT - 5, PAPER_SHADE);
+        graphics.fill(2, FOOTER_Y, BASE_WIDTH - 2, FOOTER_Y + 1, PAPER_LINE);
+        seal(graphics, 12, 8, 26);
         Font font = minecraft.font;
-        text(graphics, font, "910 菜市场", x + 11, y + 15, 0xFFFFF4DF);
-        text(graphics, font, "商品分类", x + 11, y + HEADER + 6, MUTED);
+        graphics.text(font, sellMode ? "菜市场 · 回收台" : "910 菜市场", 44, 12, TEXT, false);
+        graphics.text(font, sellMode ? "选择背包物品，再确认出售数量" : "商品交易", 44, 26, MUTED, false);
+        if (sellMode) {
+            drawSellContents(graphics, font, x, y, mouseX, mouseY);
+        } else {
+            drawBuyContents(graphics, font, x, y, mouseX, mouseY, partialTick);
+        }
+        drawTradeConfirmation(graphics, font, x, y);
+        graphics.pose().popMatrix();
+    }
+
+    private void drawBuyContents(GuiGraphicsExtractor graphics, Font font, double x, double y,
+                                 int mouseX, int mouseY, float partialTick) {
+        card(graphics, 8, 48, 106, 211, PAPER_SHADE, PAPER_LINE);
+        card(graphics, 414, 48, 138, 211, PAPER_SHADE, PAPER_LINE);
+        section(graphics, font, "商品分类", CATEGORY_X, 53, CATEGORY_WIDTH);
+        section(graphics, font, "商品货架", GRID_X, 53, CARD_PITCH_X * 3 - 3);
+        section(graphics, font, "市场账目", DETAILS_X, 53, DETAILS_WIDTH);
+        drawSearch(graphics, x, y, partialTick);
 
         boolean hasProducts = false;
-        for (int i = 0; i < 15; i++) {
-            int cardX = contentX + CARD_POS[i][0] * cardWidth;
-            int cardY = contentY + CARD_POS[i][1] * cardHeight;
-            ItemStack stack = menu.getSlot(i).getItem();
+        for (int slot = 0; slot < 15; slot++) {
+            ItemStack stack = menu.getSlot(slot).getItem();
             if (stack.isEmpty()) {
                 continue;
             }
             hasProducts = true;
-            boolean locked = hasText(stack, "未解锁");
-            boolean hovered = canHover(mouseX, mouseY, cardX, cardY, cardWidth - 3, cardHeight - 3);
-            int background = locked ? 0xFFEAE8E0 : hovered ? 0xFFF5F9F0 : 0xFFFFFDF6;
-            int border = hovered ? 0xFF5D9181 : 0xFFD5CDB9;
-            graphics.fill(cardX, cardY, cardX + cardWidth - 3, cardY + cardHeight - 3, border);
-            graphics.fill(cardX + 1, cardY + 1, cardX + cardWidth - 4,
-                    cardY + cardHeight - 4, background);
-            graphics.fill(cardX + 5, cardY + 4, cardX + 23, cardY + 22,
-                    locked ? 0xFFDCDAD1 : 0xFFF0EEE2);
-            graphics.item(stack, cardX + 6, cardY + 5);
-            text(graphics, font, trim(font, stack.getHoverName().getString(), cardWidth - 33),
-                    cardX + 27, cardY + 9, locked ? MUTED : INK);
-            String buy = priceLabel(stack, "910 买入：", "买 ");
-            String sell = priceLabel(stack, "910 卖出：", "卖 ");
-            int priceY = cardY + cardHeight - 15;
-            int priceWidth = (cardWidth - 14) / 2;
-            if (locked) {
-                text(graphics, font, "尚未解锁", cardX + 6, priceY, MUTED);
-            } else if (buy.isEmpty()) {
-                String collectionCount = priceLabel(stack, "已收录 ", "已收录 ");
-                if (!collectionCount.isEmpty()) {
-                    text(graphics, font, trim(font, collectionCount, cardWidth - 14), cardX + 6, priceY, MUTED);
-                } else if (!sell.isEmpty()) {
-                    text(graphics, font, trim(font, sell, cardWidth - 14), cardX + 6, priceY, 0xFF855B2F);
-                }
-            } else {
-                text(graphics, font, trim(font, buy, priceWidth), cardX + 6, priceY, TEAL);
-                text(graphics, font, trim(font, sell, priceWidth), cardX + 8 + priceWidth, priceY, 0xFF855B2F);
-            }
-            if (hovered) {
+            int left = productX(slot);
+            int top = productY(slot);
+            boolean hover = canHover(x, y, left, top, CARD_WIDTH, CARD_HEIGHT);
+            drawProduct(graphics, font, stack, left, top, hover);
+            if (hover) {
                 graphics.setTooltipForNextFrame(font, stack, mouseX, mouseY);
             }
         }
         if (!hasProducts) {
-            int emptyY = contentY + Math.max(20, imageHeight / 3);
-            text(graphics, font, "当前筛选没有商品",
-                    contentX + Math.max(8, (imageWidth - sidebar - right - 100) / 4),
-                    emptyY, 0xFF8D8980);
+            int center = GRID_X + (CARD_PITCH_X * 3 - 3) / 2;
+            seal(graphics, center - 16, 124, 32);
+            String label = "当前筛选没有商品";
+            graphics.text(font, label, center - font.width(label) / 2, 164, MUTED_INK, false);
         }
 
-        for (int i = 35; i < 45; i++) {
-            ItemStack tab = menu.getSlot(i).getItem();
-            int tabHeight = tabHeight();
-            int tabY = categoryY(i);
+        drawCategories(graphics, font, x, y, mouseX, mouseY);
+        drawAccountCard(graphics, font, 48, 68, x, y, mouseX, mouseY);
+        drawAccountCard(graphics, font, 49, 113, x, y, mouseX, mouseY);
+        for (MenuControl control : BUY_CONTROLS) {
+            drawControl(graphics, font, control, x, y, mouseX, mouseY);
+        }
+        String page = priceLabel(menu.getSlot(45).getItem(), "当前 ", "");
+        if (!page.isEmpty()) {
+            String label = "第 " + page + " 页";
+            graphics.text(font, label, 398 - font.width(label), BUTTON_Y + 6, BRONZE_INK, false);
+        }
+    }
+
+    private void drawSearch(GuiGraphicsExtractor graphics, double x, double y, float partialTick) {
+        card(graphics, SEARCH_X, SEARCH_Y, SEARCH_WIDTH, SEARCH_HEIGHT, PAPER_LIGHT,
+                searchBox.isFocused() ? GOLD : 0xFF8387A4);
+        if (searchBox.isFocused()) {
+            int caret = SEARCH_X + 3;
+            graphics.fill(caret, SEARCH_Y + SEARCH_HEIGHT - 3, SEARCH_X + SEARCH_WIDTH - 3,
+                    SEARCH_Y + SEARCH_HEIGHT - 2, UiMotion.blend(COPPER, GOLD, UiMotion.pulse(1800)));
+        }
+        int iconX = SEARCH_X + 7;
+        int iconY = SEARCH_Y + 7;
+        graphics.fill(iconX + 1, iconY, iconX + 6, iconY + 1, BRONZE_INK);
+        graphics.fill(iconX, iconY + 1, iconX + 1, iconY + 6, BRONZE_INK);
+        graphics.fill(iconX + 6, iconY + 1, iconX + 7, iconY + 6, BRONZE_INK);
+        graphics.fill(iconX + 1, iconY + 6, iconX + 6, iconY + 7, BRONZE_INK);
+        graphics.fill(iconX + 6, iconY + 6, iconX + 8, iconY + 8, BRONZE_INK);
+        graphics.fill(iconX + 8, iconY + 8, iconX + 10, iconY + 10, BRONZE_INK);
+        boolean hover = canHover(x, y, SEARCH_X, SEARCH_Y, SEARCH_WIDTH, SEARCH_HEIGHT);
+        searchBox.extractRenderState(graphics, hover ? (int) x : -1, hover ? (int) y : -1, partialTick);
+        if (hover) {
+            graphics.requestCursor(CursorTypes.IBEAM);
+        }
+    }
+
+    private void drawProduct(GuiGraphicsExtractor graphics, Font font, ItemStack stack, int x, int y, boolean hover) {
+        boolean locked = hasText(stack, "未解锁");
+        String buy = priceLabel(stack, "910 买入：", "买 ");
+        String sell = priceLabel(stack, "910 卖出：", "卖 ");
+        String collection = priceLabel(stack, "已收录 ", "已收录 ");
+        boolean available = !locked && (!collection.isEmpty() || remainingLimit(stack, BUY_LIMIT, 0) > 0);
+        int body = hover ? (available ? SELECTED : PAPER_SHADE) : locked ? PAPER_SHADE : PAPER_LIGHT;
+        card(graphics, x, y, CARD_WIDTH, CARD_HEIGHT, body, hover && available ? COPPER : PAPER_LINE);
+        card(graphics, x + 4, y + 3, 19, 19, PAPER_SHADE, PAPER_LINE);
+        graphics.item(stack, x + 6, y + 5);
+        int nameWidth = CARD_WIDTH - 32;
+        String name = trim(font, stack.getHoverName().getString(), nameWidth);
+        graphics.text(font, name, x + 27, y + 9, locked ? MUTED_INK : INK, false);
+        graphics.fill(x + 5, y + 23, x + CARD_WIDTH - 5, y + 24, PAPER_LINE);
+        if (locked) {
+            graphics.text(font, "尚未解锁", x + 5, y + 26, MUTED_INK, false);
+        } else if (!collection.isEmpty()) {
+            graphics.text(font, trim(font, collection, CARD_WIDTH - 10), x + 5, y + 26, BUY_INK, false);
+        } else if (!buy.isEmpty() && !sell.isEmpty()) {
+            graphics.text(font, trim(font, buy, 40), x + 5, y + 26, BUY_INK, false);
+            graphics.text(font, trim(font, sell, 40), x + 48, y + 26, BRONZE_INK, false);
+        } else if (!buy.isEmpty() || !sell.isEmpty()) {
+            graphics.text(font, trim(font, buy + sell, CARD_WIDTH - 10), x + 5, y + 26,
+                    buy.isEmpty() ? BRONZE_INK : BUY_INK, false);
+        }
+        if (hover) {
+            actionCursor(graphics, available);
+        }
+    }
+
+    private void drawCategories(GuiGraphicsExtractor graphics, Font font, double x, double y, int mouseX, int mouseY) {
+        for (int index = 0; index < CATEGORY_IDS.length; index++) {
+            ItemStack tab = menu.getSlot(35 + index).getItem();
             if (tab.isEmpty()) {
                 continue;
             }
-            String rawName = tab.getHoverName().getString();
-            boolean selected = rawName.startsWith("▶");
-            boolean locked = rawName.startsWith("[锁]") || rawName.startsWith("▶ [锁]");
-            String name = rawName.replace("▶", "").replace("[锁]", "").trim();
-            boolean hovered = canHover(mouseX, mouseY, x + 5, tabY, sidebar - 11, tabHeight);
-            if (selected || hovered) {
-                graphics.fill(x + 5, tabY, x + sidebar - 6, tabY + tabHeight - 1,
-                        selected ? 0xFFD3E3D7 : 0xFFE1E5D6);
-            }
-            if (selected) {
-                graphics.fill(x + 5, tabY, x + 7, tabY + tabHeight - 1, TEAL);
-            }
-            graphics.item(tab.getItem().getDefaultInstance(), x + 9, tabY + 2);
-            text(graphics, font, trim(font, name, sidebar - 36), x + 30, tabY + 7,
-                    locked ? MUTED : selected ? TEAL : INK);
-            if (hovered) {
-                graphics.setTooltipForNextFrame(font, Component.literal(name), mouseX, mouseY);
-            }
-        }
-
-        int panelTop = y + HEADER + 8;
-        int detailX = rightX + 5;
-        drawPanelText(graphics, font, menu.getSlot(48).getItem(), detailX, panelTop, mouseX, mouseY);
-        drawPanelText(graphics, font, menu.getSlot(49).getItem(), detailX, panelTop + 42, mouseX, mouseY);
-        int filterY = panelTop + 84;
-        ItemStack filter = menu.getSlot(52).getItem();
-        if (!filter.isEmpty()) {
-            String label = filter.getHoverName().getString().contains("仅显示") ? "筛选：已解锁" : "筛选：全部";
-            drawCompactButton(graphics, font, filter, detailX, filterY, DETAILS_CARD_WIDTH, mouseX, mouseY, label);
-        }
-        ItemStack trade = menu.getSlot(34).getItem();
-        if (!trade.isEmpty()) {
-            String name = trade.getHoverName().getString();
-            int colon = name.indexOf('：');
-            String label = colon >= 0 ? name.substring(colon + 1) : name;
-            drawCompactButton(graphics, font, trade, detailX, filterY + CONTROL_PITCH,
-                    DETAILS_CARD_WIDTH, mouseX, mouseY, "交易：" + label);
-        }
-        int controlY = filterY + CONTROL_PITCH * 2;
-        int compactWidth = compactButtonWidth();
-        drawCompactButton(graphics, font, menu.getSlot(33).getItem(), detailX, controlY, compactWidth,
-                mouseX, mouseY, "团队");
-        drawCompactButton(graphics, font, menu.getSlot(32).getItem(), detailX + compactWidth + 2,
-                controlY, compactWidth, mouseX, mouseY, "订单");
-        drawCompactButton(graphics, font, menu.getSlot(31).getItem(), detailX + 2 * (compactWidth + 2),
-                controlY, compactWidth, mouseX, mouseY, "领取");
-        int buttonY = y + layoutHeight - 28;
-        int pageButtonWidth = Math.max(40, (right - 8) / 2);
-        drawActionButton(graphics, font, 46, x + 8, buttonY, 52, 20, mouseX, mouseY);
-        drawActionButton(graphics, font, 50, x + 66, buttonY, 52, 20, mouseX, mouseY);
-        drawActionButton(graphics, font, 51, x + 124, buttonY, 52, 20, mouseX, mouseY);
-        drawActionButton(graphics, font, 30, x + 182, buttonY, 64, 20, mouseX, mouseY);
-        String page = priceLabel(menu.getSlot(45).getItem(), "当前 ", "第 ");
-        if (!page.isEmpty()) {
-            text(graphics, font, page + " 页", rightX - 12 - font.width(page + " 页"), buttonY + 6, MUTED);
-        }
-        drawActionButton(graphics, font, 45, rightX + 2, buttonY,
-                pageButtonWidth - 4, 20, mouseX, mouseY);
-        drawActionButton(graphics, font, 47, rightX + pageButtonWidth + 2, buttonY,
-                pageButtonWidth - 4, 20, mouseX, mouseY);
-        drawActionButton(graphics, font, 53, x + imageWidth - 66, y + 6, 58, 20,
-                mouseX, mouseY);
-        extractTradeConfirmation(graphics, mouseX, mouseY);
-        graphics.pose().popMatrix();
-    }
-
-    private void extractSellContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        int x = leftPos;
-        int y = layoutY();
-        int layoutHeight = layoutHeight();
-        drawFrame(graphics, x, y, layoutHeight);
-        Font font = minecraft.font;
-        text(graphics, font, "910 菜市场 · 出售", x + 11, y + 8, 0xFFFFF4DF);
-        text(graphics, font, "选择背包中的物品后确认数量", x + 11, y + 22, 0xFFC5DED0);
-
-        int cellSize = sellCellSize();
-        int gridWidth = cellSize * 9;
-        int startX = x + (imageWidth - gridWidth) / 2;
-        int startY = y + HEADER + 7;
-        for (int index = 0; index < 36; index++) {
-            int column = index % 9;
-            int row = index / 9;
-            int slotX = startX + column * cellSize;
-            int slotY = startY + row * cellSize;
-            ItemStack stack = menu.getSlot(index).getItem();
-            boolean hovered = canHover(mouseX, mouseY, slotX, slotY, cellSize - 2, cellSize - 2);
-            boolean selected = index == selectedSellSlot;
-            graphics.fill(slotX, slotY, slotX + cellSize - 2, slotY + cellSize - 2,
-                    selected || hovered ? 0xFF508B78 : 0xFFD6CFBA);
-            graphics.fill(slotX + 1, slotY + 1, slotX + cellSize - 3, slotY + cellSize - 3,
-                    selected ? 0xFFDAEDDF : stack.isEmpty() ? 0xFFEDE7DA : 0xFFFFFCF5);
-            if (!stack.isEmpty()) {
-                graphics.item(stack, slotX + (cellSize - 16) / 2, slotY + (cellSize - 16) / 2);
-                String count = Integer.toString(stack.getCount());
-                text(graphics, font, count, slotX + cellSize - 6 - font.width(count),
-                        slotY + cellSize - 13, INK);
-                if (hovered) {
-                    graphics.setTooltipForNextFrame(font, stack, mouseX, mouseY);
+            int top = categoryY(index);
+            String raw = tab.getHoverName().getString();
+            boolean selected = raw.startsWith("▶");
+            boolean locked = raw.startsWith("[锁]") || raw.startsWith("▶ [锁]");
+            boolean hover = canHover(x, y, CATEGORY_X, top, CATEGORY_WIDTH, CATEGORY_HEIGHT - 1);
+            if (selected || hover) {
+                card(graphics, CATEGORY_X, top, CATEGORY_WIDTH, CATEGORY_HEIGHT - 1,
+                        selected ? INDIGO : PAPER_LIGHT, selected ? COPPER : PAPER_LINE);
+                if (selected) {
+                    graphics.fill(CATEGORY_X + 2, top + 3, CATEGORY_X + 4, top + CATEGORY_HEIGHT - 4, GOLD);
                 }
             }
+            graphics.item(tab.getItem().getDefaultInstance(), CATEGORY_X + 7, top + 1);
+            String name = raw.replace("▶", "").replace("[锁]", "").trim();
+            int ink = selected ? TEXT : locked ? MUTED_INK : INK;
+            graphics.text(font, trim(font, name, locked ? 58 : 66), CATEGORY_X + 28, top + 5, ink, false);
+            if (locked) {
+                graphics.text(font, "锁", CATEGORY_X + 85, top + 5, selected ? GOLD : BRONZE_INK, false);
+            }
+            if (hover) {
+                actionCursor(graphics, true);
+                graphics.setTooltipForNextFrame(font, tab, mouseX, mouseY);
+            }
         }
+    }
 
-        String selectedText = selectedSellSlot < 0 ? "尚未选择物品"
-                : menu.getSlot(selectedSellSlot).getItem().getHoverName().getString();
-        text(graphics, font, trim(font, selectedText, imageWidth - 24),
-                x + 10, y + layoutHeight - 45, MUTED);
-        int buttonY = y + layoutHeight - 28;
-        drawActionButton(graphics, font, 45, x + 8, buttonY, 76, 20, mouseX, mouseY);
-        drawActionButton(graphics, font, 46, x + 90, buttonY, 76, 20, mouseX, mouseY);
-        drawActionButton(graphics, font, 47, x + 172, buttonY, 76, 20, mouseX, mouseY);
-        drawActionButton(graphics, font, 53, x + imageWidth - 66, y + 6, 58, 20,
-                mouseX, mouseY);
+    private void drawAccountCard(GuiGraphicsExtractor graphics, Font font, int slot, int top,
+                                 double x, double y, int mouseX, int mouseY) {
+        ItemStack stack = menu.getSlot(slot).getItem();
+        if (stack.isEmpty()) {
+            return;
+        }
+        boolean hover = canHover(x, y, DETAILS_X, top, DETAILS_WIDTH, 41);
+        card(graphics, DETAILS_X, top, DETAILS_WIDTH, 41, hover ? SELECTED : PAPER_LIGHT, hover ? COPPER : PAPER_LINE);
+        graphics.item(stack, DETAILS_X + 4, top + 4);
+        graphics.text(font, trim(font, stack.getHoverName().getString(), DETAILS_WIDTH - 30), DETAILS_X + 24,
+                top + 5, BUY_INK, false);
+        List<Component> lines = lore(stack);
+        for (int index = 0; index < Math.min(2, lines.size()); index++) {
+            graphics.text(font, trim(font, lines.get(index).getString(), DETAILS_WIDTH - 30), DETAILS_X + 24,
+                    top + 17 + 11 * index, MUTED_INK, false);
+        }
+        if (hover) {
+            actionCursor(graphics, true);
+            graphics.setTooltipForNextFrame(font, stack, mouseX, mouseY);
+        }
+    }
+
+    private void drawSellContents(GuiGraphicsExtractor graphics, Font font, double x, double y, int mouseX, int mouseY) {
+        section(graphics, font, "背包物品", SELL_X, 53, 9 * SELL_PITCH - 4);
+        section(graphics, font, "当前物品", SELL_DETAILS_X, 53, BASE_WIDTH - SELL_DETAILS_X - 12);
+        for (int slot = 0; slot < 36; slot++) {
+            int left = sellX(slot);
+            int top = sellY(slot);
+            ItemStack stack = menu.getSlot(slot).getItem();
+            boolean hover = canHover(x, y, left, top, SELL_SIZE, SELL_SIZE);
+            itemTile(graphics, stack, font, left, top, SELL_SIZE, hover, slot == selectedSellSlot, canSell(stack));
+            if (hover && !stack.isEmpty()) {
+                graphics.setTooltipForNextFrame(font, stack, mouseX, mouseY);
+            }
+        }
+        ItemStack selected = selectedSellStack();
+        int detailsWidth = BASE_WIDTH - SELL_DETAILS_X - 12;
+        card(graphics, SELL_DETAILS_X, GRID_Y, detailsWidth, 121, DARK_PANEL, DARK_LINE);
+        graphics.fill(SELL_DETAILS_X + 3, GRID_Y + 1, SELL_DETAILS_X + detailsWidth - 3, GRID_Y + 2, COPPER);
+        if (selected.isEmpty()) {
+            seal(graphics, SELL_DETAILS_X + (detailsWidth - 36) / 2, GRID_Y + 14, 36);
+            String label = "尚未选择物品";
+            graphics.text(font, label, SELL_DETAILS_X + (detailsWidth - font.width(label)) / 2, GRID_Y + 65, MUTED, false);
+        } else {
+            graphics.item(selected, SELL_DETAILS_X + 11, GRID_Y + 13);
+            graphics.text(font, trim(font, selected.getHoverName().getString(), detailsWidth - 43),
+                    SELL_DETAILS_X + 33, GRID_Y + 17, TEXT, false);
+            String unit = priceLabel(selected, "910 卖出：", "单价 ");
+            graphics.text(font, trim(font, unit, detailsWidth - 24), SELL_DETAILS_X + 11, GRID_Y + 46, GOLD, false);
+            int available = Math.min(selected.getCount(), remainingLimit(selected, SELL_LIMIT, 0));
+            String limit = available > 0 ? "可卖 " + available + " 件" : "今日可卖额度已用尽";
+            graphics.text(font, limit, SELL_DETAILS_X + 11, GRID_Y + 65, MUTED, false);
+        }
+        for (MenuControl control : SELL_CONTROLS) {
+            drawControl(graphics, font, control, x, y, mouseX, mouseY);
+        }
+    }
+
+    private void drawControl(GuiGraphicsExtractor graphics, Font font, MenuControl control,
+                             double x, double y, int mouseX, int mouseY) {
+        ItemStack stack = menu.getSlot(control.slot()).getItem();
+        if (stack.isEmpty()) {
+            return;
+        }
+        String label = control.label();
+        if (control.slot() == 52 || control.slot() == 34) {
+            String name = stack.getHoverName().getString();
+            label = name.replace("筛选：仅显示", "筛选 · ").replace("筛选：显示", "筛选 · ")
+                    .replace("交易筛选：", "交易 · ");
+        }
+        boolean hover = !tradeConfirmOpen && control.contains(x, y);
+        boolean enabled = controlEnabled(control);
+        if (control.icon()) {
+            button(graphics, control.x(), control.y(), control.width(), control.height(), hover, control.primary(), enabled);
+            graphics.item(stack, control.x() + 4, control.y() + (control.height() - 16) / 2);
+            graphics.text(font, trim(font, label, control.width() - 24), control.x() + 22,
+                    control.y() + (control.height() - font.lineHeight) / 2,
+                    !enabled ? MUTED : control.primary() ? INK : TEXT, false);
+        } else {
+            button(graphics, font, label, control.x(), control.y(), control.width(), control.height(), hover, control.primary(), enabled);
+        }
+        if (hover) {
+            graphics.setTooltipForNextFrame(font, stack, mouseX, mouseY);
+        }
     }
 
     private void openTradeConfirmation(
@@ -381,157 +445,45 @@ public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> 
         tradeQuantity = 0;
     }
 
-    private void extractTradeConfirmation(
-            GuiGraphicsExtractor graphics,
-            int mouseX,
-            int mouseY
-    ) {
+    private void drawTradeConfirmation(GuiGraphicsExtractor graphics, Font font, double x, double y) {
         if (!tradeConfirmOpen || tradeStack.isEmpty()) {
             return;
         }
-        int layoutHeight = layoutHeight();
-        int layoutY = layoutY();
-        float reveal = UiMotion.fadeIn(tradeOpenedAt, 170L);
-        graphics.fill(leftPos, layoutY, leftPos + imageWidth, layoutY + layoutHeight,
-                UiMotion.alpha(0xFF111E19, 0.72F * reveal));
-        int panelWidth = Math.min(340, imageWidth - 20);
-        int panelHeight = tradePanelHeight();
-        int panelX = leftPos + (imageWidth - panelWidth) / 2;
-        int panelY = layoutY + (layoutHeight - panelHeight) / 2;
-        graphics.fill(panelX, panelY, panelX + panelWidth, panelY + panelHeight,
-                0xFFF8F1E4);
-        graphics.fill(panelX, panelY, panelX + panelWidth, panelY + 26, TEAL);
-        graphics.fill(panelX, panelY + 26, panelX + Math.round(panelWidth * reveal), panelY + 28, AMBER);
-        Font font = minecraft.font;
-        text(graphics, font, tradeAll
-                        ? "确认出售全部"
-                        : (tradeSell ? "确认出售" : "确认购买"),
-                panelX + 10, panelY + 8, 0xFFFFFFFF);
-        graphics.item(tradeStack, panelX + 12, panelY + 31);
-        String itemLabel = tradeAll ? "背包内全部可回收物品"
-                : tradeStack.getHoverName().getString();
-        text(graphics, font, trim(font, itemLabel, panelWidth - 60),
-                panelX + 34, panelY + 29, 0xFF2E2B27);
-        double unitPrice = tradeAll ? -1.0 : tradeUnitPrice();
-        String priceLine = tradeAll
-                ? "将逐项按服务器实时价格结算"
-                : (unitPrice >= 0.0
-                ? "单价 " + money(unitPrice) + " · 预计 " + money(unitPrice * tradeQuantity)
-                : "最终金额由服务器校验");
-        text(graphics, font, trim(font, priceLine, panelWidth - 24),
-                panelX + 12, panelY + 46, 0xFF746858);
-        if (panelHeight >= 150) {
-            text(graphics, font, trim(font, tradeDestination(), panelWidth - 24),
-                    panelX + 12, panelY + 60, 0xFF4F6B5B);
-        }
-        int quantityY = tradeQuantityY(panelY, panelHeight);
-        int actionY = tradeActionY(panelY, panelHeight);
-        if (tradeAll) {
-            int lineY = quantityY;
-            for (var line : font.split(Component.literal("按每种商品今日剩余额度结算，跳过终端和不可售物品。"), panelWidth - 24)) {
-                graphics.text(font, line, panelX + 12, lineY, MUTED, false);
-                lineY += 12;
-            }
-        } else {
-            text(graphics, font, "数量：" + tradeQuantity + " / " + tradeMaxQuantity,
-                    panelX + 12, quantityY - 16, 0xFF245D54);
-            String[] labels = tradeMaxQuantity >= 64
-                    ? new String[]{"-8", "-1", "+1", "+8", "满组", "+64"}
-                    : new String[]{"-8", "-1", "+1", "+8"};
-            int gap = 3;
-            int buttonWidth = Math.max(
-                    16,
-                    (panelWidth - 24 - gap * (labels.length - 1)) / labels.length
-            );
-            for (int index = 0; index < labels.length; index++) {
-                drawDialogButton(
-                        graphics,
-                        font,
-                        labels[index],
-                        panelX + 12 + index * (buttonWidth + gap),
-                        quantityY,
-                        buttonWidth,
-                        20,
-                        mouseX,
-                        mouseY
-                );
-            }
-        }
-        drawDialogButton(graphics, font, "取消",
-                panelX + 12, actionY, 80, 22, mouseX, mouseY);
-        drawDialogButton(graphics, font, tradeAll ? "确认全部出售"
-                        : (tradeSell ? "确认出售" : "确认购买"),
-                panelX + panelWidth - 112, actionY,
-                100, 22, mouseX, mouseY);
+        String heading = tradeAll ? "确认出售全部" : tradeSell ? "确认出售" : "确认购买";
+        String item = tradeAll ? "背包内全部可回收物品" : tradeStack.getHoverName().getString();
+        double unit = tradeUnitPrice();
+        String price = tradeAll ? "逐项按服务器实时价格结算"
+                : unit >= 0.0 ? "单价 " + money(unit) + " · 预计 " + money(unit * tradeQuantity)
+                : "最终金额由服务器校验";
+        String detail = tradeAll ? "按每种商品今日剩余额度结算，跳过终端和不可售物品。\n" + tradeDestination()
+                : tradeDestination();
+        tradeTicket.draw(graphics, font, tradeOpenedAt, tradeStack, item, heading, price, detail,
+                tradeQuantity, tradeMaxQuantity, tradeAll ? List.of() : tradeAdjustments(),
+                tradeAll ? "确认全部出售" : heading, x, y);
     }
 
-    private boolean tradeConfirmationClicked(MouseButtonEvent event) {
-        int panelWidth = Math.min(340, imageWidth - 20);
-        int panelHeight = tradePanelHeight();
-        int panelX = leftPos + (imageWidth - panelWidth) / 2;
-        int layoutHeight = layoutHeight();
-        int panelY = layoutY() + (layoutHeight - panelHeight) / 2;
-        int quantityY = tradeQuantityY(panelY, panelHeight);
-        int actionY = tradeActionY(panelY, panelHeight);
-        int quantityButton = !tradeAll
-                ? quantityButtonAt(event.x(), event.y(), panelX, panelWidth, quantityY)
-                : -1;
-        if (quantityButton == 0) {
-            adjustTradeQuantity(-8);
-        } else if (quantityButton == 1) {
-            adjustTradeQuantity(-1);
-        } else if (quantityButton == 2) {
-            adjustTradeQuantity(1);
-        } else if (quantityButton == 3) {
-            adjustTradeQuantity(8);
-        } else if (quantityButton == 4) {
-            tradeQuantity = tradeMaxQuantity;
-        } else if (quantityButton == 5) {
-            adjustTradeQuantity(64);
-        } else if (inside(event.x(), event.y(),
-                panelX + 12, actionY, 80, 22)) {
-            tradeConfirmOpen = false;
-        } else if (inside(event.x(), event.y(),
-                panelX + panelWidth - 112, actionY, 100, 22)) {
-            confirmTrade();
-        } else if (!inside(event.x(), event.y(), panelX, panelY, panelWidth, panelHeight)) {
-            tradeConfirmOpen = false;
+    private List<String> tradeAdjustments() {
+        return tradeMaxQuantity >= 64 ? BULK_ADJUSTMENTS : BASE_ADJUSTMENTS;
+    }
+
+    private boolean tradeConfirmationClicked(double x, double y) {
+        int adjustment = tradeAll ? -1 : tradeTicket.quantityAt(x, y, tradeAdjustments().size());
+        switch (adjustment) {
+            case 0 -> adjustTradeQuantity(-8);
+            case 1 -> adjustTradeQuantity(-1);
+            case 2 -> adjustTradeQuantity(1);
+            case 3 -> adjustTradeQuantity(8);
+            case 4 -> tradeQuantity = tradeMaxQuantity;
+            case 5 -> adjustTradeQuantity(64);
+            default -> {
+                if (tradeTicket.confirmAt(x, y)) {
+                    confirmTrade();
+                } else if (tradeTicket.cancelAt(x, y) || !tradeTicket.contains(x, y)) {
+                    tradeConfirmOpen = false;
+                }
+            }
         }
         return true;
-    }
-
-    private int quantityButtonAt(
-            double mouseX,
-            double mouseY,
-            int panelX,
-            int panelWidth,
-            int quantityY
-    ) {
-        int buttonCount = tradeMaxQuantity >= 64 ? 6 : 4;
-        int gap = 3;
-        int buttonWidth = Math.max(
-                16,
-                (panelWidth - 24 - gap * (buttonCount - 1)) / buttonCount
-        );
-        for (int index = 0; index < buttonCount; index++) {
-            int x = panelX + 12 + index * (buttonWidth + gap);
-            if (inside(mouseX, mouseY, x, quantityY, buttonWidth, 20)) {
-                return index;
-            }
-        }
-        return -1;
-    }
-
-    private int tradePanelHeight() {
-        return Math.max(126, Math.min(164, layoutHeight() - 6));
-    }
-
-    private static int tradeQuantityY(int panelY, int panelHeight) {
-        return panelY + panelHeight - 68;
-    }
-
-    private static int tradeActionY(int panelY, int panelHeight) {
-        return panelY + panelHeight - 28;
     }
 
     private void adjustTradeQuantity(int delta) {
@@ -591,96 +543,26 @@ public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> 
         return "交付：以服务器订单信息为准";
     }
 
-    private void drawDialogButton(
-            GuiGraphicsExtractor graphics,
-            Font font,
-            String label,
-            int x,
-            int y,
-            int width,
-            int height,
-            int mouseX,
-            int mouseY
-    ) {
-        boolean hover = inside(mouseX, mouseY, x, y, width, height);
-        graphics.fill(x, y, x + width, y + height,
-                hover ? 0xFF2A8C80 : 0xFF176B63);
-        text(graphics, font, label,
-                x + (width - font.width(label)) / 2,
-                y + (height - 8) / 2,
-                0xFFFFFFFF);
+    private ItemStack selectedSellStack() {
+        return selectedSellSlot < 0 ? ItemStack.EMPTY : menu.getSlot(selectedSellSlot).getItem();
     }
 
-    private boolean sellMouseClicked(MouseButtonEvent event) {
-        int cellSize = sellCellSize();
-        int gridWidth = cellSize * 9;
-        int startX = leftPos + (imageWidth - gridWidth) / 2;
-        int startY = layoutY() + HEADER + 7;
-        for (int index = 0; index < 36; index++) {
-            int column = index % 9;
-            int row = index / 9;
-            int slotX = startX + column * cellSize;
-            int slotY = startY + row * cellSize;
-            if (inside(event.x(), event.y(), slotX, slotY, cellSize - 2, cellSize - 2)) {
-                ItemStack stack = menu.getSlot(index).getItem();
-                if (!stack.isEmpty() && !hasText(stack, "910菜市场不收购")) {
-                    selectedSellSlot = index;
-                    Identifier id = BuiltInRegistries.ITEM.getKey(stack.getItem());
-                    if (id != null) {
-                        int maximum = Math.min(
-                                stack.getCount(),
-                                remainingLimit(stack, "今日团队卖出上限：", 0)
-                        );
-                        if (maximum <= 0) {
-                            return true;
-                        }
-                        minecraft.getConnection().sendCommand(
-                                "910 townmarket prepare-sell " + index
-                        );
-                        openTradeConfirmation(stack, id.toString(), true, maximum);
-                    }
-                } else {
-                    selectedSellSlot = -1;
-                }
-                return true;
-            }
+    private static boolean canSell(ItemStack stack) {
+        return !stack.isEmpty() && !hasText(stack, "910菜市场不收购") && remainingLimit(stack, SELL_LIMIT, 0) > 0;
+    }
+
+    private void selectSellSlot(int slot) {
+        ItemStack stack = menu.getSlot(slot).getItem();
+        selectedSellSlot = stack.isEmpty() || hasText(stack, "910菜市场不收购") ? -1 : slot;
+        if (!canSell(stack)) {
+            return;
         }
-        int buttonY = layoutY() + layoutHeight() - 28;
-        if (inside(event.x(), event.y(), leftPos + 8, buttonY, 76, 20)) {
-            if (selectedSellSlot >= 0) {
-                ItemStack stack = menu.getSlot(selectedSellSlot).getItem();
-                Identifier id = BuiltInRegistries.ITEM.getKey(stack.getItem());
-                if (!stack.isEmpty() && id != null
-                        && !hasText(stack, "910菜市场不收购")) {
-                    int maximum = Math.min(
-                            stack.getCount(),
-                            remainingLimit(stack, "今日团队卖出上限：", 0)
-                    );
-                    if (maximum <= 0) {
-                        return true;
-                    }
-                    minecraft.getConnection().sendCommand(
-                            "910 townmarket prepare-sell " + selectedSellSlot
-                    );
-                    openTradeConfirmation(stack, id.toString(), true, maximum);
-                }
-            }
-            return true;
+        Identifier id = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        if (id != null) {
+            int maximum = Math.min(stack.getCount(), remainingLimit(stack, SELL_LIMIT, 0));
+            minecraft.getConnection().sendCommand("910 townmarket prepare-sell " + slot);
+            openTradeConfirmation(stack, id.toString(), true, maximum);
         }
-        if (inside(event.x(), event.y(), leftPos + 90, buttonY, 76, 20)) {
-            openAllSellConfirmation();
-            return true;
-        }
-        if (inside(event.x(), event.y(), leftPos + 172, buttonY, 76, 20)) {
-            minecraft.getConnection().sendCommand("910 townmarket return-buy");
-            return true;
-        }
-        if (inside(event.x(), event.y(), leftPos + imageWidth - 66,
-                layoutY() + 6, 58, 20)) {
-            onClose();
-            return true;
-        }
-        return false;
     }
 
     @Override
@@ -688,131 +570,81 @@ public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> 
         if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) {
             return false;
         }
+        double x = viewport.toVirtualX(event.x());
+        double y = viewport.toVirtualY(event.y());
         if (tradeConfirmOpen) {
-            return tradeConfirmationClicked(event);
+            return tradeConfirmationClicked(x, y);
         }
-        if (sellMode) {
-            return sellMouseClicked(event);
+        if (!sellMode && inside(x, y, SEARCH_X, SEARCH_Y, SEARCH_WIDTH, SEARCH_HEIGHT)) {
+            focusSearch();
+            draggingSearch = true;
+            searchBox.onClick(viewport.toVirtual(event), doubleClick);
+            return true;
         }
-        if (searchBox != null) {
-            int searchFieldX = leftPos + sidebarWidth() + 20;
-            int searchFieldWidth = searchFieldWidth(searchFieldX);
-            boolean clickedSearchField = inside(
-                    event.x(),
-                    event.y(),
-                    searchFieldX - 4,
-                    layoutY() + 6,
-                    searchFieldWidth + 8,
-                    23
-            );
-            if (searchDirty && !clickedSearchField) {
+        if (!sellMode && searchBox.isFocused()) {
+            if (searchDirty) {
                 submitSearch();
-                searchBox.setFocused(false);
             }
-            searchBox.setFocused(false);
+            clearFocus();
         }
-        int contentX = leftPos + sidebarWidth() + 6;
-        int contentY = layoutY() + HEADER + 8;
-        int cardWidth = cardWidth();
-        int cardHeight = cardHeight();
-        for (int i = 0; i < 15; i++) {
-            int x = contentX + CARD_POS[i][0] * cardWidth;
-            int y = contentY + CARD_POS[i][1] * cardHeight;
-            if (inside(event.x(), event.y(), x, y, cardWidth - 3, cardHeight - 3)) {
-                clickProduct(i);
-                return true;
-            }
-        }
-        for (int i = 35; i < 45; i++) {
-            int tabHeight = tabHeight();
-            int y = categoryY(i);
-            if (inside(event.x(), event.y(), leftPos + 5, y, sidebarWidth() - 11, tabHeight)) {
-                int categoryIndex = i - 35;
-                if (categoryIndex < CATEGORY_IDS.length) {
-                    clearSearch();
-                    minecraft.getConnection().sendCommand(
-                            "910 townmarket set-category " + CATEGORY_IDS[categoryIndex]
-                    );
+        for (MenuControl control : sellMode ? SELL_CONTROLS : BUY_CONTROLS) {
+            if (control.contains(x, y) && !menu.getSlot(control.slot()).getItem().isEmpty()) {
+                if (controlEnabled(control)) {
+                    activateControl(control.slot());
                 }
                 return true;
             }
         }
-        int right = rightWidth();
-        int rightX = leftPos + imageWidth - right;
-        int fieldX = leftPos + sidebarWidth() + 20;
-        int fieldY = layoutY() + 10;
-        int fieldWidth = searchFieldWidth(fieldX);
-        if (inside(event.x(), event.y(), fieldX - 4, fieldY - 4, fieldWidth + 8, 23)) {
-            searchBox.setFocused(true);
-            return searchBox.mouseClicked(viewport().toVirtual(event), doubleClick);
+        if (sellMode) {
+            for (int slot = 0; slot < 36; slot++) {
+                if (inside(x, y, sellX(slot), sellY(slot), SELL_SIZE, SELL_SIZE)) {
+                    selectSellSlot(slot);
+                    return true;
+                }
+            }
+            return false;
         }
-        int panelTop = layoutY() + HEADER + 8;
-        int detailX = rightX + 5;
-        if (inside(event.x(), event.y(), detailX, panelTop, DETAILS_CARD_WIDTH, DETAILS_CARD_HEIGHT)) {
-            clickButton(48);
-            return true;
+        for (int slot = 0; slot < 15; slot++) {
+            if (inside(x, y, productX(slot), productY(slot), CARD_WIDTH, CARD_HEIGHT)) {
+                clickProduct(slot);
+                return true;
+            }
         }
-        if (inside(event.x(), event.y(), detailX, panelTop + 42, DETAILS_CARD_WIDTH, DETAILS_CARD_HEIGHT)) {
-            clickButton(49);
-            return true;
-        }
-        int filterY = panelTop + 84;
-        if (inside(event.x(), event.y(), detailX, filterY, DETAILS_CARD_WIDTH, CONTROL_HEIGHT)) {
-            minecraft.getConnection().sendCommand("910 townmarket toggle-filter");
-            return true;
-        }
-        if (inside(event.x(), event.y(), detailX, filterY + CONTROL_PITCH, DETAILS_CARD_WIDTH, CONTROL_HEIGHT)) {
-            minecraft.getConnection().sendCommand("910 townmarket cycle-trade-filter");
-            return true;
-        }
-        int compactWidth = compactButtonWidth();
-        int controlY = filterY + CONTROL_PITCH * 2;
-        if (inside(event.x(), event.y(), detailX, controlY, compactWidth, CONTROL_HEIGHT)) {
-            minecraft.getConnection().sendCommand("910 townmarket team-manage");
-            return true;
-        }
-        if (inside(event.x(), event.y(), detailX + compactWidth + 2, controlY, compactWidth, CONTROL_HEIGHT)) {
-            minecraft.getConnection().sendCommand("910 townmarket view-orders");
-            return true;
-        }
-        if (inside(event.x(), event.y(), detailX + 2 * (compactWidth + 2), controlY, compactWidth, CONTROL_HEIGHT)) {
-            minecraft.getConnection().sendCommand("910 townmarket collect-ui");
-            return true;
-        }
-        int buttonY = layoutY() + layoutHeight() - 28;
-        int pageButtonWidth = Math.max(40, (right - 8) / 2);
-        if (inside(event.x(), event.y(), leftPos + 8, buttonY, 52, 20)) {
-            focusSearch();
-            return true;
-        }
-        if (inside(event.x(), event.y(), leftPos + 66, buttonY, 52, 20)) {
-            clickButton(50);
-            return true;
-        }
-        if (inside(event.x(), event.y(), leftPos + 124, buttonY, 52, 20)) {
-            clickButton(51);
-            return true;
-        }
-        if (inside(event.x(), event.y(), leftPos + 182, buttonY, 64, 20)) {
-            clickButton(30);
-            return true;
-        }
-        if (inside(event.x(), event.y(), rightX + 2, buttonY,
-                pageButtonWidth - 4, 20)) {
-            clickButton(45);
-            return true;
-        }
-        if (inside(event.x(), event.y(), rightX + pageButtonWidth + 2, buttonY,
-                pageButtonWidth - 4, 20)) {
-            clickButton(47);
-            return true;
-        }
-        if (inside(event.x(), event.y(), leftPos + imageWidth - 66,
-                layoutY() + 6, 58, 20)) {
-            clickButton(53);
-            return true;
+        for (int index = 0; index < CATEGORY_IDS.length; index++) {
+            if (inside(x, y, CATEGORY_X, categoryY(index), CATEGORY_WIDTH, CATEGORY_HEIGHT - 1)
+                    && !menu.getSlot(35 + index).getItem().isEmpty()) {
+                clearSearch();
+                minecraft.getConnection().sendCommand("910 townmarket set-category " + CATEGORY_IDS[index]);
+                return true;
+            }
         }
         return false;
+    }
+
+    private boolean controlEnabled(MenuControl control) {
+        return !sellMode || control.slot() != 45 || canSell(selectedSellStack());
+    }
+
+    private void activateControl(int slot) {
+        if (sellMode) {
+            switch (slot) {
+                case 45 -> selectSellSlot(selectedSellSlot);
+                case 46 -> openAllSellConfirmation();
+                case 47 -> minecraft.getConnection().sendCommand("910 townmarket return-buy");
+                case CLOSE -> onClose();
+                default -> { }
+            }
+            return;
+        }
+        switch (slot) {
+            case 52 -> minecraft.getConnection().sendCommand("910 townmarket toggle-filter");
+            case 34 -> minecraft.getConnection().sendCommand("910 townmarket cycle-trade-filter");
+            case 33 -> minecraft.getConnection().sendCommand("910 townmarket team-manage");
+            case 32 -> minecraft.getConnection().sendCommand("910 townmarket view-orders");
+            case 31 -> minecraft.getConnection().sendCommand("910 townmarket collect-ui");
+            case 46 -> focusSearch();
+            default -> clickButton(slot);
+        }
     }
 
     @Override
@@ -822,8 +654,7 @@ public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> 
             return true;
         }
         if (!sellMode && !tradeConfirmOpen && vertical != 0
-                && inside(mouseX, mouseY, leftPos + sidebarWidth() + 6, layoutY() + HEADER + 8,
-                        cardWidth() * 3, cardHeight() * 5)) {
+                && viewport.inside(mouseX, mouseY, GRID_X, GRID_Y, 3 * CARD_PITCH_X - 3, 5 * CARD_PITCH_Y - 3)) {
             clickButton(vertical > 0 ? 45 : 47);
             return true;
         }
@@ -832,11 +663,18 @@ public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> 
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+        if (!tradeConfirmOpen && draggingSearch && searchBox.isFocused()) {
+            return searchBox.mouseDragged(viewport.toVirtual(event), dragX / viewport.scale(), dragY / viewport.scale());
+        }
         return !tradeConfirmOpen && sellMode && super.mouseDragged(event, dragX, dragY);
     }
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
+        if (draggingSearch) {
+            draggingSearch = false;
+            return searchBox.mouseReleased(viewport.toVirtual(event));
+        }
         return !tradeConfirmOpen && sellMode && super.mouseReleased(event);
     }
 
@@ -855,7 +693,7 @@ public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> 
         }
         if (searchBox != null && searchBox.canConsumeInput()) {
             if (event.isEscape()) {
-                searchBox.setFocused(false);
+                clearFocus();
                 return true;
             }
             if (event.isConfirmation()) {
@@ -887,7 +725,7 @@ public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> 
     }
 
     @Override
-    public boolean preeditUpdated(PreeditEvent event) {
+    public boolean preeditUpdated(@Nullable PreeditEvent event) {
         if (tradeConfirmOpen) {
             return true;
         }
@@ -938,7 +776,7 @@ public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> 
             tradeConfirmOpen = false;
             return;
         }
-        int maximum = remainingLimit(stack, "今日团队买入上限：", 0);
+        int maximum = remainingLimit(stack, BUY_LIMIT, 0);
         if (maximum <= 0) {
             tradeConfirmOpen = false;
             return;
@@ -970,61 +808,31 @@ public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> 
         }
     }
 
-    private int cardWidth() {
-        return Math.max(28, (imageWidth - sidebarWidth() - rightWidth() - 12) / 3);
+    private static int productX(int index) {
+        return GRID_X + index % 3 * CARD_PITCH_X;
     }
 
-    private int cardHeight() {
-        return Math.max(18, (imageHeight - HEADER - 38) / 5);
+    private static int productY(int index) {
+        return GRID_Y + index / 3 * CARD_PITCH_Y;
     }
 
-    private int sellCellSize() {
-        return Math.max(
-                18,
-                Math.min(44, Math.min(
-                        (imageWidth - 20) / 9,
-                        (imageHeight - HEADER - 42) / 4
-                ))
-        );
+    private static int categoryY(int index) {
+        return GRID_Y + index * CATEGORY_HEIGHT;
     }
 
-    private int layoutHeight() {
-        return imageHeight;
+    private static int sellX(int slot) {
+        return SELL_X + slot % 9 * SELL_PITCH;
     }
 
-    private int layoutY() {
-        return topPos;
-    }
-
-    private int sidebarWidth() {
-        return SIDEBAR_WIDTH;
-    }
-
-    private int rightWidth() {
-        return DETAILS_WIDTH;
-    }
-
-    private int compactButtonWidth() {
-        return (DETAILS_CARD_WIDTH - 4) / 3;
-    }
-
-    private int categoryY(int slot) {
-        return layoutY() + HEADER + 19 + (slot - 35) * tabHeight();
-    }
-
-    private int tabHeight() {
-        return 19;
-    }
-
-    private int searchFieldWidth(int x) {
-        return leftPos + imageWidth - rightWidth() - x - 12;
+    private static int sellY(int slot) {
+        return slot < 9 ? GRID_Y + 3 * SELL_PITCH + 6 : GRID_Y + (slot / 9 - 1) * SELL_PITCH;
     }
 
     private void focusSearch() {
         if (searchBox == null) {
             return;
         }
-        searchBox.setFocused(true);
+        setFocused(searchBox);
     }
 
     private void clearSearch() {
@@ -1032,7 +840,7 @@ public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> 
             return;
         }
         searchBox.setValue("");
-        searchBox.setFocused(false);
+        clearFocus();
         searchDirty = false;
         lastSubmittedQuery = "";
     }
@@ -1040,7 +848,7 @@ public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> 
     private void cancelPendingSearch() {
         searchDirty = false;
         if (searchBox != null) {
-            searchBox.setFocused(false);
+            clearFocus();
         }
     }
 
@@ -1050,138 +858,8 @@ public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> 
         return index < 0 ? "" : title.substring(index + marker.length()).trim();
     }
 
-    private void drawCompactButton(
-            GuiGraphicsExtractor graphics,
-            Font font,
-            ItemStack stack,
-            int x,
-            int y,
-            int width,
-            int mouseX,
-            int mouseY,
-            String label
-    ) {
-        if (stack.isEmpty()) {
-            return;
-        }
-        boolean hover = canHover(mouseX, mouseY, x, y, width, CONTROL_HEIGHT);
-        graphics.fill(x, y, x + width, y + CONTROL_HEIGHT, hover ? 0xFFD8E8DC : 0xFFFDF8EB);
-        graphics.item(stack.getItem().getDefaultInstance(), x + 3, y + 4);
-        text(graphics, font, trim(font, label, width - 24), x + 21, y + 8, INK);
-        if (hover) {
-            graphics.setTooltipForNextFrame(font, stack, mouseX, mouseY);
-        }
-    }
-
-    private void drawActionButton(
-            GuiGraphicsExtractor graphics,
-            Font font,
-            int index,
-            int x,
-            int y,
-            int width,
-            int height,
-            int mouseX,
-            int mouseY
-    ) {
-        ItemStack stack = menu.getSlot(index).getItem();
-        if (stack.isEmpty()) {
-            return;
-        }
-        boolean hover = canHover(mouseX, mouseY, x, y, width, height);
-        graphics.fill(x, y, x + width, y + height, hover ? 0xFF2B7667 : TEAL);
-        graphics.item(stack, x + 4, y + (height - 16) / 2);
-        String label = stack.getHoverName().getString();
-        if (sellMode && index == 45 && label.contains("再次")) {
-            label = "再次确认";
-        } else if (sellMode && index == 45) {
-            label = "确认出售";
-        } else if (index == 46 && sellMode) {
-            label = "卖全部";
-        } else if (index == 47 && sellMode) {
-            label = "返回";
-        } else if (!sellMode && index == 46) {
-            label = "搜索";
-        } else if (!sellMode && index == 50) {
-            label = "出售";
-        } else if (!sellMode && index == 51) {
-            label = "手册";
-        } else if (!sellMode && index == 30) {
-            label = "管理";
-        } else if (index == 53) {
-            label = "关闭";
-        } else if (!sellMode && index == 45) {
-            label = "上页";
-        } else if (!sellMode && index == 47) {
-            label = "下页";
-        }
-        text(
-                graphics,
-                font,
-                trim(font, label, width - 25),
-                x + 23,
-                y + (height - 8) / 2,
-                0xFFFFFFFF
-        );
-        if (hover) {
-            graphics.setTooltipForNextFrame(font, stack, mouseX, mouseY);
-        }
-    }
-
-    private void drawPanelText(
-            GuiGraphicsExtractor graphics,
-            Font font,
-            ItemStack stack,
-            int x,
-            int y,
-            int mouseX,
-            int mouseY
-    ) {
-        if (stack.isEmpty()) {
-            return;
-        }
-        int right = DETAILS_CARD_WIDTH;
-        boolean hover = canHover(mouseX, mouseY, x, y, right, DETAILS_CARD_HEIGHT);
-        graphics.fill(x, y, x + right, y + DETAILS_CARD_HEIGHT, hover ? 0xFFD8E8DC : 0xFFFFFBF0);
-        graphics.fill(x, y, x + 2, y + DETAILS_CARD_HEIGHT, 0xFFAB8E59);
-        graphics.item(stack, x + 4, y + 3);
-        text(graphics, font, trim(font, stack.getHoverName().getString(), right - 29),
-                x + 24, y + 5, TEAL);
-        List<Component> lore = lore(stack);
-        int loreX = x + 24;
-        int loreWidth = Math.max(20, right - 32);
-        for (int index = 0; index < Math.min(2, lore.size()); index++) {
-            text(graphics, font, trim(font, lore.get(index).getString(), loreWidth),
-                    loreX, y + 17 + index * 10, MUTED);
-        }
-        List<Component> tooltip = new ArrayList<>();
-        tooltip.add(stack.getHoverName());
-        tooltip.addAll(lore);
-        if (hover) {
-            graphics.setTooltipForNextFrame(
-                    font,
-                    tooltip,
-                    Optional.empty(),
-                    mouseX,
-                    mouseY
-            );
-        }
-    }
-
-    private void drawFrame(GuiGraphicsExtractor graphics, int x, int y, int panelHeight) {
-        float reveal = UiMotion.fadeIn(openedAt, 240L);
-        graphics.fill(x + 2, y + 2, x + imageWidth + 2, y + panelHeight + 2,
-                UiMotion.alpha(0xFF081714, 0.48F * reveal));
-        graphics.fill(x, y, x + imageWidth, y + panelHeight, 0xFFF3EFE2);
-        graphics.fillGradient(x, y, x + imageWidth, y + HEADER, 0xFF173D34, 0xFF215448);
-        UiMotion.headerGlint(graphics, x, y + HEADER - 2, imageWidth, openedAt);
-        graphics.fill(x, y + HEADER, x + imageWidth, y + HEADER + 1, 0xFF8B7754);
-        graphics.fill(x, y + HEADER, x + Math.round(imageWidth * reveal), y + HEADER + 1, AMBER);
-        graphics.fill(x, y + panelHeight - 30, x + imageWidth, y + panelHeight, 0xFFE5DDC9);
-    }
-
-    private boolean canHover(double x, double y, int rx, int ry, int rw, int rh) {
-        return !tradeConfirmOpen && inside(x, y, rx, ry, rw, rh);
+    private boolean canHover(double x, double y, int left, int top, int width, int height) {
+        return !tradeConfirmOpen && inside(x, y, left, top, width, height);
     }
 
     private static String priceLabel(ItemStack stack, String prefix, String label) {
@@ -1203,33 +881,87 @@ public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> 
         return lore(stack).stream().anyMatch(line -> line.getString().contains(needle));
     }
 
-    private static String trim(Font font, String text, int width) {
-        int available = Math.max(1, width);
-        return font.width(text) <= available ? text
-                : font.plainSubstrByWidth(text, Math.max(0, available - font.width("…"))) + "…";
-    }
-
     private static String money(double value) {
         return String.format(Locale.ROOT, "%.2f", value);
     }
 
-    private static void text(
-            GuiGraphicsExtractor graphics,
-            Font font,
-            String value,
-            int x,
-            int y,
-            int color
-    ) {
-        graphics.text(font, value, x, y, color, false);
+    private final class SearchInput extends EditBox {
+        private final Font font;
+        private int visibleFrom = -1;
+        private boolean extracting;
+        private int preeditInputHeight;
+        @Nullable
+        private PreeditEvent preeditEvent;
+        @Nullable
+        private IMEPreeditOverlay preedit;
+
+        private SearchInput(Font font) {
+            super(font, SEARCH_TEXT_X, SEARCH_TEXT_Y, SEARCH_TEXT_WIDTH, 12, Component.literal("搜索"));
+            this.font = font;
+            addFormatter((text, offset) -> {
+                if (visibleFrom < 0) {
+                    visibleFrom = offset;
+                }
+                return null;
+            });
+        }
+
+        @Override
+        public boolean preeditUpdated(@Nullable PreeditEvent event) {
+            preeditEvent = event;
+            preedit = null;
+            return true;
+        }
+
+        @Override
+        public void setFocused(boolean focused) {
+            super.setFocused(focused);
+            if (!isFocused()) {
+                preeditUpdated(null);
+            }
+        }
+
+        @Override
+        public boolean canConsumeInput() {
+            return !extracting && super.canConsumeInput();
+        }
+
+        @Override
+        public void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+            // Draw the field in virtual coordinates and anchor native text input in screen coordinates.
+            extracting = true;
+            try {
+                visibleFrom = -1;
+                super.extractWidgetRenderState(graphics, mouseX, mouseY, partialTick);
+            } finally {
+                extracting = false;
+            }
+            if (canConsumeInput()) {
+                String value = getValue();
+                int start = Math.clamp(visibleFrom, 0, getCursorPosition());
+                int caret = Math.min(SEARCH_TEXT_WIDTH, font.width(value.substring(start, getCursorPosition())));
+                int x = Math.round(viewport.originX() + (getX() + caret) * viewport.scale());
+                int y = Math.round(viewport.originY() + getY() * viewport.scale());
+                int inputHeight = Math.max(1, Math.round(10 * viewport.scale()));
+                if (preeditEvent == null) {
+                    minecraft.textInputManager().setTextInputArea(x, y, x + 1, y + inputHeight);
+                } else {
+                    if (preedit == null || preeditInputHeight != inputHeight) {
+                        preedit = new IMEPreeditOverlay(preeditEvent, font, inputHeight);
+                        preeditInputHeight = inputHeight;
+                    }
+                    preedit.updateInputPosition(x, y);
+                    graphics.setPreeditOverlay(preedit);
+                }
+            }
+        }
     }
 
-    private UiViewport viewport() {
-        return UiViewport.fit(width, height, BASE_WIDTH, BASE_HEIGHT);
-    }
-
-    private boolean inside(double x, double y, int rx, int ry, int rw, int rh) {
-        return viewport().inside(x, y, rx, ry, rw, rh);
+    private record MenuControl(int slot, int x, int y, int width, int height, String label,
+                               boolean icon, boolean primary) {
+        boolean contains(double mouseX, double mouseY) {
+            return inside(mouseX, mouseY, x, y, width, height);
+        }
     }
 }
 

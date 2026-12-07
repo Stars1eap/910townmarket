@@ -74,7 +74,7 @@ public final class MarketGuideMenu extends TownMarketMenu {
                             new Entry("info:vendor-find", "从世界原点附近寻找 910 城门与城墙；建筑、道路和城墙会贴合自然地形随区块生成", Items.LANTERN),
                             new Entry("info:vendor-worldgen", "城镇由世界生成创建；运行期间不会在脚下建房，也不会向旧存档补种建筑", Items.MAP),
                             new Entry("info:vendor-admin", "管理员可在“910菜市场城镇”中读取世界生成结构并传送到北门内主街，不会手工建城", ModItems.GUIDE_BOOK.get()),
-                            new Entry("info:vendor-npc", "右键中央市场的掮客“阿玖”，打开贡献、货架和低价回收界面", ModItems.MARKET_CRATE.get()),
+                            new Entry("info:vendor-npc", "右键中央市场的掮客“阿九”，打开贡献、货架和低价回收界面", ModItems.MARKET_CRATE.get()),
                             new Entry("info:vendor-shop", "上方货架出售第一阶段基础物资，使用团队余额按市场价购买", Items.EMERALD),
                             new Entry("info:vendor-price", "界面中的每件物品都按当前团队市场卖出价实时估价", Items.EMERALD),
                             new Entry("info:vendor-reward", "点击物品、调整数量并再次确认后交付物资；累计贡献达到 100 可取得市场终端奖励", Items.GOLD_INGOT)
@@ -209,6 +209,8 @@ public final class MarketGuideMenu extends TownMarketMenu {
     private boolean adminPage;
     private AdminView adminView;
     private String adminTarget;
+    private boolean probingWorldTown;
+    private String worldTownProbe = "探测当前存档主世界生成的 910 城镇，显示坐标和前往提示。";
 
     private MarketGuideMenu(
             int id,
@@ -359,7 +361,7 @@ public final class MarketGuideMenu extends TownMarketMenu {
                             "从服务器团队列表中选择团队，再用界面输入框设置或增加共享余额。",
                             Items.GOLD_BLOCK),
                     adminEntry("admin:outposts", "910菜市场城镇",
-                            "读取世界生成结构、传送到北门内主街或刷新已生成城镇。不会建城或改造旧存档。",
+                            "探测主世界中的城镇，强制传送到北门外道路，或刷新已生成城镇。",
                             ModBlocks.MARKET_BANNER.get().asItem()),
                     adminEntry("admin:maintenance", "价格与配置维护",
                             "重置行情、同步商品目录或重新载入阶段和经济配置。",
@@ -478,40 +480,28 @@ public final class MarketGuideMenu extends TownMarketMenu {
             case TEAM_AMOUNT -> List.of();
             case OUTPOSTS -> List.of(
                     adminEntry(
+                            "admin:outposts:probe-world-town",
+                            "探测最近城镇",
+                            worldTownProbe,
+                            Items.SPYGLASS
+                    ),
+                    adminEntry(
+                            "admin:outposts:force-teleport-world-town",
+                            "强制传送到最近城镇",
+                            "定位城镇并传送自己到主世界北门外道路的固定落脚点。",
+                            Items.ENDER_PEARL
+                    ),
+                    adminEntry(
                             "admin:outposts:list",
                             "列出全部城镇",
                             "列出当前存档已登记的 910 城镇，并按北门内主街落点计算距离。",
                             Items.MAP
                     ),
                     adminEntry(
-                            "admin:outposts:nearest",
-                            "查询最近城镇",
-                            "显示当前维度最近已登记城镇的北门内主街坐标和距离。",
-                            Items.COMPASS
-                    ),
-                    adminEntry(
-                            "admin:outposts:tp-nearest",
-                            "传送到最近城镇",
-                            "管理员专用；传送到距离最近的已登记城镇北门内主街。",
-                            Items.ENDER_PEARL
-                    ),
-                    adminEntry(
                             "admin:outposts:select",
                             "按编号传送",
                             "打开城镇列表，选择具体编号后传送到北门内主街。",
                             Items.COMPASS
-                    ),
-                    adminEntry(
-                            "admin:outposts:locate-structure",
-                            "世界生成城镇定位",
-                            "读取维度原点处的 910 城镇结构数据，显示真实城镇中心和北门内主街；不会临时建城。",
-                            Items.SPYGLASS
-                    ),
-                    adminEntry(
-                            "admin:outposts:tp-structure",
-                            "定位并传送",
-                            "读取世界生成结构并准备北门内主街；目标区块尚未生成时会先加载。",
-                            Items.ENDER_PEARL
                     ),
                     adminEntry(
                             "admin:outposts:refresh",
@@ -1099,32 +1089,9 @@ public final class MarketGuideMenu extends TownMarketMenu {
                     AdminView.OUTPOSTS,
                     ""
             );
-            case "admin:outposts:nearest" -> executeAdminCommand(
-                    actor,
-                    "910 admin stall nearest",
-                    AdminView.OUTPOSTS,
-                    ""
-            );
-            case "admin:outposts:tp-nearest" -> executeAdminCommand(
-                    actor,
-                    "910 admin stall tp-nearest",
-                    AdminView.OUTPOSTS,
-                    ""
-            );
-            case "admin:outposts:select" ->
-                    switchAdminView(AdminView.OUTPOST_LIST, "");
-            case "admin:outposts:locate-structure" -> executeAdminCommand(
-                    actor,
-                    "910 admin stall locate",
-                    AdminView.OUTPOSTS,
-                    ""
-            );
-            case "admin:outposts:tp-structure" -> executeAdminCommand(
-                    actor,
-                    "910 admin stall tp-structure",
-                    AdminView.OUTPOSTS,
-                    ""
-            );
+            case "admin:outposts:probe-world-town" -> probeWorldTown(actor);
+            case "admin:outposts:force-teleport-world-town" -> VillageMarketCommands.forceTeleportWorldTown(actor);
+            case "admin:outposts:select" -> switchAdminView(AdminView.OUTPOST_LIST, "");
             case "admin:outposts:refresh" -> executeAdminCommand(
                     actor,
                     "910 admin stall refresh",
@@ -1415,6 +1382,25 @@ public final class MarketGuideMenu extends TownMarketMenu {
     ) {
         player.closeContainer();
         TownMarketMod.runNextTick(player, () -> openAdmin(player, view, target));
+    }
+
+    private void probeWorldTown(ServerPlayer actor) {
+        if (probingWorldTown) {
+            return;
+        }
+        probingWorldTown = true;
+        worldTownProbe = "正在探测当前存档中的 910 城镇…";
+        rebuild();
+        VillageMarketCommands.probeWorldTown(actor, (town, failure) -> {
+            if (actor.containerMenu != this) {
+                return;
+            }
+            probingWorldTown = false;
+            worldTownProbe = town == null ? failure : town.navigationFrom(actor);
+            if (adminView == AdminView.OUTPOSTS) {
+                rebuild();
+            }
+        });
     }
 
     private void executeAdminCommand(

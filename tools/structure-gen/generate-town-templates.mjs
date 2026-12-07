@@ -1,11 +1,14 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const output = join(root, "neoforge", "src", "main", "resources", "data", "townmarket910", "structure");
+const output = process.argv[2] ? resolve(process.argv[2]) : join(root, "neoforge", "src", "main", "resources", "data", "townmarket910", "structure");
 const DATA_VERSION = 5023;
+const resourceReplacements = JSON.parse(readFileSync(
+  new URL("building-material-replacements.json", import.meta.url), "utf8"
+));
 
 class Structure {
   constructor(name, width, depth, offsetX = 0, offsetZ = 0) {
@@ -536,7 +539,15 @@ function listIntTag(name, values) {
 }
 
 function structureNbt(structure) {
-  const palette = [...new Set(structure.blocks.values())].sort();
+  const blocks = Array.from(structure.blocks, ([position, blockState]) => {
+    const { name, properties } = parseKey(blockState);
+    const replacement = resourceReplacements[name];
+    if (!replacement) return [position, blockState];
+    const replacementProperties = replacement === "minecraft:grindstone" && properties.facing
+      ? { facing: properties.facing } : {};
+    return [position, keyOf(state(replacement, replacementProperties))];
+  });
+  const palette = [...new Set(blocks.map(([, blockState]) => blockState))].sort();
   const paletteIndex = new Map(palette.map((value, index) => [value, index]));
   const paletteTags = palette.map(key => {
     const { name, properties } = parseKey(key);
@@ -548,7 +559,7 @@ function structureNbt(structure) {
     }
     return compoundPayload(entries);
   });
-  const blockTags = [...structure.blocks.entries()]
+  const blockTags = blocks
     .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }))
     .map(([key, blockState]) => {
       const [x, y, z] = key.split(",").map(Number);

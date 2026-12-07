@@ -15,6 +15,9 @@ const templates = join(
   "structure"
 );
 const failures = [];
+const resourceReplacements = JSON.parse(readFileSync(join(
+  root, "tools", "structure-gen", "building-material-replacements.json"
+), "utf8"));
 
 class Reader {
   constructor(buffer) {
@@ -134,14 +137,25 @@ try {
 } catch (error) {
   failures.push(`Invalid imported structure manifest: ${error.message}`);
 }
-if (importedManifest.length !== 34) {
-  failures.push(
-    `Expected 34 imported litematic structures, found ${importedManifest.length}`
-  );
+// The converter also derives a gate-matched watchtower from the source tower.
+const expectedImports = new Set(["matched_watchtower.nbt"]);
+for (const { converted } of importedManifest) {
+  if (typeof converted !== "string" || !/^[a-z0-9_]+\.nbt$/.test(converted)) {
+    failures.push(`Invalid converted template name: ${converted}`);
+  } else if (expectedImports.has(converted)) {
+    failures.push(`Duplicate imported template: ${converted}`);
+  } else {
+    expectedImports.add(converted);
+  }
 }
-if (files.length !== 59) {
-  failures.push(`Expected 59 structure templates, found ${files.length}`);
+const importedFiles = files.filter(file => dirname(file) === join(templates, "imported"));
+for (const file of importedFiles) {
+  const name = file.slice(dirname(file).length + 1);
+  if (!expectedImports.delete(name)) failures.push(`Unlisted imported template: ${name}`);
 }
+for (const name of expectedImports) failures.push(`Missing imported template: ${name}`);
+const authoredCount = files.length - importedFiles.length;
+if (authoredCount !== 24) failures.push(`Expected 24 authored templates, found ${authoredCount}`);
 
 for (const file of files) {
   try {
@@ -167,6 +181,13 @@ for (const file of files) {
       throw new Error("Palette entries must use the Minecraft 26.3 id/properties keys");
     }
     const paletteNames = root.palette.map(entry => entry.id);
+    const resources = paletteNames.filter(name => Object.hasOwn(resourceReplacements, name));
+    if (resources.length) {
+      throw new Error(`Template contains building resources: ${[...new Set(resources)].join(", ")}`);
+    }
+    if (!Array.isArray(root.entities) || root.entities.length) {
+      throw new Error("Template must not contain entities");
+    }
     if (relative.startsWith("imported/")) {
       const nonVanilla = paletteNames.filter(
         name => typeof name !== "string" || !name.startsWith("minecraft:")
@@ -204,6 +225,9 @@ for (const file of files) {
     }
     const seen = new Set();
     for (const entry of root.blocks) {
+      if (Object.hasOwn(entry, "nbt")) {
+        throw new Error(`Template contains block-entity data at ${entry.pos}`);
+      }
       if (!Array.isArray(entry.pos) || entry.pos.length !== 3) {
         throw new Error("Invalid block position");
       }

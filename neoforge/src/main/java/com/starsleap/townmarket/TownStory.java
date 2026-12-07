@@ -30,8 +30,8 @@ final class TownStory {
                 "去北门内侧告诉伊森，新的灯罩可以挂了。他就在门洞旁值守。"),
         GATE("gatekeeper", "告诉伊森灯罩修好了",
                 "那我去挂回旧钩子。你从门里面看，车辙拐过来时，正好能瞧见它。",
-                "回交易厅找阿玖吧。告诉他，明早第一辆车还走北门。"),
-        RETURN(VENDOR, "告诉阿玖北门恢复通行",
+                "回交易厅找阿九吧。告诉他，明早第一辆车还走北门。"),
+        RETURN(VENDOR, "告诉阿九北门恢复通行",
                 "好，明早第一车照常进镇。玛拉的面包和赫尔曼的炭都能按时到了。",
                 "这盏备用灯你留着。下回天黑赶路，看到北门的光，就知道快到集市了。"),
         DONE("", "", "", "");
@@ -59,7 +59,7 @@ final class TownStory {
             case INN -> "下一步：到交易厅西侧旅店找玛拉。";
             case FORGE -> "下一步：到交易厅东侧铁匠铺找赫尔曼。";
             case GATE -> "下一步：到北门内侧找值守的伊森。";
-            case RETURN -> "下一步：回中央交易厅找阿玖。";
+            case RETURN -> "下一步：回中央交易厅找阿九。";
             case DONE -> "北门的灯已经重新亮起。";
             case START -> null;
         };
@@ -76,7 +76,7 @@ final class TownStory {
         if (next == Stage.DONE) {
             ItemStack lamp = new ItemStack(Items.LANTERN);
             lamp.set(DataComponents.CUSTOM_NAME, Component.literal("北门备用灯").withStyle(ChatFormatting.GOLD));
-            lamp.set(DataComponents.LORE, new ItemLore(List.of(Component.literal("阿玖赠予。北门重新开市的纪念。"))));
+            lamp.set(DataComponents.LORE, new ItemLore(List.of(Component.literal("阿九赠予。北门重新开市的纪念。"))));
             player.getInventory().add(lamp);
             if (!lamp.isEmpty()) {
                 player.drop(lamp, false, Prediction.SERVER_ONLY);

@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/bow",
+  "textures": {
+    "layer0": "townmarket910:item/guard_bow_pulling_0"
+  }
+}

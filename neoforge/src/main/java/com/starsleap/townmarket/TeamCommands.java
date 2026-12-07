@@ -44,7 +44,7 @@ public final class TeamCommands {
         return Commands.literal("team")
                 .executes(context -> showTeam(context.getSource().getPlayerOrException()))
                 .then(Commands.literal("create")
-                        .then(Commands.argument("name", StringArgumentType.word())
+                        .then(Commands.argument("name", StringArgumentType.greedyString())
                                 .executes(context -> createTeam(
                                         context.getSource().getPlayerOrException(),
                                         StringArgumentType.getString(context, "name")
@@ -107,7 +107,7 @@ public final class TeamCommands {
                                         EntityArgument.getPlayer(context, "player")
                                 ))))
                 .then(Commands.literal("rename")
-                        .then(Commands.argument("name", StringArgumentType.word())
+                        .then(Commands.argument("name", StringArgumentType.greedyString())
                                 .executes(context -> rename(
                                         context.getSource().getPlayerOrException(),
                                         StringArgumentType.getString(context, "name")

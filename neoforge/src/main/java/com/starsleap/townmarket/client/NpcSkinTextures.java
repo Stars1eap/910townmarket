@@ -11,26 +11,36 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 final class NpcSkinTextures {
-    private static final Map<Integer, Identifier> CACHE = new ConcurrentHashMap<>();
+    static final int ATLAS_SIZE = 128;
+    private static final Map<Identifier, Identifier> CACHE = new ConcurrentHashMap<>();
 
     private NpcSkinTextures() {
     }
 
-    static Identifier texture(int variant, boolean special) {
-        int key = (special ? 100 : 0) + Math.floorMod(variant, 16);
-        return CACHE.computeIfAbsent(key, ignored -> compose(variant, special));
+    static Identifier texture(NpcSkinProfile profile) {
+        String layers = profile.skinType() + "/" + profile.outfitType()
+                + "/" + profile.hairStyle() + "/" + profile.accessory();
+        if (profile.regalia() != null) {
+            layers += "/" + profile.regalia();
+        }
+        Identifier id = Identifier.fromNamespaceAndPath(TownMarketMod.MOD_ID, "dynamic/npc/" + layers);
+        return CACHE.computeIfAbsent(id, key -> compose(key, profile));
     }
 
-    private static Identifier compose(int variant, boolean special) {
-        NpcSkinProfile profile = NpcSkinProfiles.get(variant, special);
-        NativeImage image = load("base", profile.skinType());
+    static void clear() {
+        CACHE.values().forEach(Minecraft.getInstance().getTextureManager()::release);
+        CACHE.clear();
+    }
+
+    private static Identifier compose(Identifier id, NpcSkinProfile profile) {
+        NativeImage image = new NativeImage(ATLAS_SIZE, ATLAS_SIZE, true);
+        apply(image, load("base", profile.skinType()));
         apply(image, load("outfit", profile.outfitType()));
         apply(image, load("hair", profile.hairStyle()));
         apply(image, load("accessory", profile.accessory()));
-        Identifier id = Identifier.fromNamespaceAndPath(
-                TownMarketMod.MOD_ID,
-                "dynamic/npc_" + (special ? "special_" : "") + variant
-        );
+        if (profile.regalia() != null) {
+            apply(image, load("regalia", profile.regalia()));
+        }
         Minecraft.getInstance().getTextureManager().register(
                 id,
                 new DynamicTexture(() -> "910 NPC " + id, image)

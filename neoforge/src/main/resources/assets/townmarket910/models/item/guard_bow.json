@@ -1,49 +1,6 @@
 {
-  "parent": "minecraft:item/handheld",
+  "parent": "minecraft:item/bow",
   "textures": {
-    "0": "townmarket910:item/guard_bow",
-    "particle": "townmarket910:item/guard_bow"
-  },
-  "elements": [
-    {
-      "from": [8.5, 10.2, 7.7],
-      "to": [10.4, 15.2, 8.3],
-      "faces": {
-        "north": {"uv": [4, 1.5, 7.5, 4.5], "texture": "#0"},
-        "south": {"uv": [4, 1.5, 7.5, 4.5], "texture": "#0"},
-        "west": {"uv": [4, 1.5, 7.5, 4.5], "texture": "#0"},
-        "east": {"uv": [4, 1.5, 7.5, 4.5], "texture": "#0"}
-      }
-    },
-    {
-      "from": [5.4, 7.2, 7.6],
-      "to": [8.8, 10.5, 8.4],
-      "faces": {
-        "north": {"uv": [4, 2, 8, 12], "texture": "#0"},
-        "south": {"uv": [4, 2, 8, 12], "texture": "#0"},
-        "west": {"uv": [4, 2, 8, 12], "texture": "#0"},
-        "east": {"uv": [4, 2, 8, 12], "texture": "#0"}
-      }
-    },
-    {
-      "from": [8.5, 1.4, 7.7],
-      "to": [10.4, 7.5, 8.3],
-      "faces": {
-        "north": {"uv": [4, 11.5, 7.5, 14.5], "texture": "#0"},
-        "south": {"uv": [4, 11.5, 7.5, 14.5], "texture": "#0"},
-        "west": {"uv": [4, 11.5, 7.5, 14.5], "texture": "#0"},
-        "east": {"uv": [4, 11.5, 7.5, 14.5], "texture": "#0"}
-      }
-    },
-    {
-      "from": [10.2, 1.6, 7.95],
-      "to": [10.35, 15.1, 8.05],
-      "faces": {
-        "north": {"uv": [8, 1.5, 8.15, 7.75], "texture": "#0"},
-        "south": {"uv": [8, 1.5, 8.15, 7.75], "texture": "#0"},
-        "west": {"uv": [8, 1.5, 8.15, 7.75], "texture": "#0"},
-        "east": {"uv": [8, 1.5, 8.15, 7.75], "texture": "#0"}
-      }
-    }
-  ]
+    "layer0": "townmarket910:item/guard_bow"
+  }
 }

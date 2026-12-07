@@ -65,6 +65,7 @@ for (const path of [
 
 const town = readFileSync(join(javaRoot, "TownMarketTownBuilder.java"), "utf8");
 const loader = readFileSync(join(javaRoot, "TownNpcLoader.java"), "utf8");
+const population = readFileSync(join(javaRoot, "TownPopulation.java"), "utf8");
 const main = readFileSync(join(javaRoot, "TownMarketMod.java"), "utf8");
 const commands = readFileSync(join(javaRoot, "VillageMarketCommands.java"), "utf8");
 const policy = readFileSync(join(javaRoot, "MarketPolicy.java"), "utf8");
@@ -130,13 +131,14 @@ for (const marker of [
   "city.flatSite = false",
   "private boolean flatSite",
   "wallRadiusAt(radians)",
-  "resident.entityTags().contains(task.tag())",
-  "guard.entityTags().contains(task.tag())",
+  "population.occupied(level, task.tag())",
+  "population.remember(task.tag(), entity)",
   "vendor.addTag(task.tag())",
   "resident.setPermanentlyInvulnerable(true)",
-  "exactlyOne("
+  '"npc_posts"',
+  "level.areEntitiesLoaded(assignment.chunk())"
 ]) {
-  if (![town, loader, readFileSync(join(javaRoot, "TownResident.java"), "utf8")]
+  if (![town, loader, population, readFileSync(join(javaRoot, "TownResident.java"), "utf8")]
       .join("\n")
       .includes(marker)) {
     fail(`Town integrity invariant missing: ${marker}`);

@@ -5,14 +5,17 @@ import net.minecraft.core.Vec3i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.IntTag;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.StandingSignBlock;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.level.block.entity.SignText;
 import net.minecraft.world.level.block.state.BlockState;
@@ -34,9 +37,11 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
 
     private final Map<Long, List<Placement>> chunks = new HashMap<>();
     private final Map<Long, Map<Long, Integer>> clearColumns = new HashMap<>();
+    private final Map<Long, Map<Long, FoundationColumn>> townFoundations = new HashMap<>();
     private final Map<String, BlockPos> npcPosts = new HashMap<>();
     private final Map<String, List<BlockPos>> npcRoutes = new HashMap<>();
     private final Map<Identifier, List<BlockPos>> foundations = new HashMap<>();
+    private final Map<Identifier, List<BlockPos>> occupiedColumns = new HashMap<>();
     private final Map<Identifier, StructureTemplate> fittedTemplates = new HashMap<>();
     private final Map<Identifier, Vec3i> sizes = new HashMap<>();
     private final int townX;
@@ -48,7 +53,13 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
             templates.get(id).ifPresent(template -> {
                 sizes.put(id, template.getSize());
                 if (heights.expanded() && id.getPath().startsWith("imported/")) {
-                    captureFoundation(id, template);
+                    captureFoundation(id, template, heights.landscaped());
+                }
+                if (heights.wide() && id.getPath().endsWith("chinese_street_lantern")) {
+                    captureDetail(template, TownMarketTownBuilder.LANTERN_ARM, new BlockPos(0, 0, 3), new Vec3i(3, 8, 4));
+                }
+                if (heights.wide() && id.getPath().endsWith("barrel_cabin")) {
+                    captureDetail(template, TownMarketTownBuilder.COTTAGE_FLOWER_BOX, new BlockPos(9, 1, 6), new Vec3i(2, 2, 3));
                 }
             });
         }
@@ -60,11 +71,58 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
         TownMarketTownBuilder.plan(origin, RandomSource.create(seed ^ origin.asLong()), this, area, heights, this);
     }
 
-    private void captureFoundation(Identifier id, StructureTemplate template) {
+    private void captureDetail(StructureTemplate source, Identifier id, BlockPos minimum, Vec3i size) {
+        CompoundTag tag = source.save(new CompoundTag());
+        ListTag sourceBlocks = tag.getListOrEmpty("blocks");
+        ListTag detail = new ListTag();
+        for (int index = 0; index < sourceBlocks.size(); index++) {
+            CompoundTag block = sourceBlocks.getCompoundOrEmpty(index).copy();
+            ListTag position = block.getListOrEmpty("pos");
+            int x = position.getIntOr(0, 0) - minimum.getX();
+            int y = position.getIntOr(1, 0) - minimum.getY();
+            int z = position.getIntOr(2, 0) - minimum.getZ();
+            if (x < 0 || x >= size.getX() || y < 0 || y >= size.getY() || z < 0 || z >= size.getZ()) continue;
+            position.set(0, IntTag.valueOf(x));
+            position.set(1, IntTag.valueOf(y));
+            position.set(2, IntTag.valueOf(z));
+            detail.add(block);
+        }
+        var dimensions = new ListTag();
+        dimensions.add(IntTag.valueOf(size.getX()));
+        dimensions.add(IntTag.valueOf(size.getY()));
+        dimensions.add(IntTag.valueOf(size.getZ()));
+        tag.put("size", dimensions);
+        tag.put("blocks", detail);
+        tag.put("entities", new ListTag());
+        var fitted = new StructureTemplate();
+        fitted.load(net.minecraft.core.registries.BuiltInRegistries.BLOCK, tag);
+        fittedTemplates.put(id, fitted);
+        sizes.put(id, size);
+    }
+
+    private void captureFoundation(Identifier id, StructureTemplate template, boolean landscaped) {
         CompoundTag tag = template.save(new CompoundTag());
         ListTag blocks = tag.getListOrEmpty("blocks");
         ListTag palette = tag.getListOrEmpty("palette");
         if (palette.isEmpty()) return;
+        boolean changedPalette = false;
+        for (int index = 0; index < palette.size(); index++) {
+            var state = palette.getCompoundOrEmpty(index);
+            String idString = state.getStringOr("id", "");
+            if (landscaped && id.getPath().endsWith("warehouse_forge") && idString.equals("minecraft:chest")) {
+                var properties = new CompoundTag();
+                properties.putString("facing", state.getCompoundOrEmpty("properties").getStringOr("facing", "north"));
+                state.putString("id", "minecraft:barrel");
+                state.put("properties", properties);
+                changedPalette = true;
+            }
+            if (idString.endsWith("_leaves")) {
+                var properties = state.getCompoundOrEmpty("properties");
+                properties.putString("persistent", "true");
+                state.put("properties", properties);
+                changedPalette = true;
+            }
+        }
         Vec3i size = template.getSize();
         int width = size.getX();
         int depth = size.getZ();
@@ -87,27 +145,62 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
                 || path.endsWith("crying_creeper_temple");
         ListTag kept = new ListTag();
         Map<Long, BlockPos> footing = new HashMap<>();
+        Map<Long, BlockPos> occupied = new HashMap<>();
         for (int index = 0; index < blocks.size(); index++) {
             var block = blocks.getCompoundOrEmpty(index);
             var pos = block.getListOrEmpty("pos");
             int x = pos.getIntOr(0, 0);
             int y = pos.getIntOr(1, 0);
             int z = pos.getIntOr(2, 0);
+            var materialState = palette.getCompoundOrEmpty(block.getIntOr("state", 0));
+            String materialId = materialState.getStringOr("id", "");
+            if (landscaped && (materialId.equals("minecraft:air") || materialId.equals("minecraft:cave_air")
+                    || materialId.equals("minecraft:void_air") || materialId.equals("minecraft:structure_void"))) continue;
+            if (path.endsWith("airship_short_wing") && y < 4) continue;
             if (y == 0 && x >= 0 && x < width && z >= 0 && z < depth && !landscape
                     && baseCount >= area * 0.8 && !occupiedAboveBase[z * width + x]
                     && !block.contains("nbt")) {
                 String material = palette.getCompoundOrEmpty(block.getIntOr("state", 0)).getStringOr("id", "");
                 if (isSceneryBase(path, material)) continue;
             }
+            if (landscaped && path.endsWith("warehouse_forge") && materialId.equals("minecraft:barrel") && block.contains("nbt")) {
+                block = block.copy();
+                block.remove("nbt");
+            }
             kept.add(block);
+            var column = new BlockPos(x, y, z);
+            long key = ChunkPos.pack(x, z);
+            occupied.merge(key, column, (first, second) -> first.getY() <= second.getY() ? first : second);
             int groundLayer = path.endsWith("hearth_cottage") ? 3 : 1;
             if (y <= groundLayer) {
-                var foot = new BlockPos(x, y, z);
-                footing.merge(ChunkPos.pack(x, z), foot, (first, second) -> first.getY() <= second.getY() ? first : second);
+                footing.merge(key, column, (first, second) -> first.getY() <= second.getY() ? first : second);
             }
         }
         foundations.put(id, List.copyOf(footing.values()));
-        if (kept.size() < blocks.size()) {
+        occupiedColumns.put(id, List.copyOf(occupied.values()));
+        if (landscaped && path.endsWith("medieval_bridge") && width == 7) {
+            ListTag widened = new ListTag();
+            for (int index = 0; index < kept.size(); index++) {
+                var block = kept.getCompoundOrEmpty(index);
+                var pos = block.getListOrEmpty("pos");
+                int x = pos.getIntOr(0, 0);
+                if (x < 3) widened.add(block);
+                if (x >= 3) {
+                    int copies = x == 3 ? 3 : 1;
+                    for (int copy = 0; copy < copies; copy++) {
+                        CompoundTag shifted = block.copy();
+                        var shiftedPos = shifted.getListOrEmpty("pos");
+                        shiftedPos.set(0, IntTag.valueOf(x + (x == 3 ? copy : 2)));
+                        widened.add(shifted);
+                    }
+                }
+            }
+            tag.getListOrEmpty("size").set(0, IntTag.valueOf(9));
+            sizes.put(id, new Vec3i(9, size.getY(), depth));
+            kept = widened;
+            changedPalette = true;
+        }
+        if (changedPalette || kept.size() < blocks.size()) {
             tag.put("blocks", kept);
             var fitted = new StructureTemplate();
             fitted.load(net.minecraft.core.registries.BuiltInRegistries.BLOCK, tag);
@@ -134,7 +227,7 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
         synchronized (PLANS) {
             worldPlans = PLANS.computeIfAbsent(templates, ignored -> new ConcurrentHashMap<>());
         }
-        Key key = new Key(seed, heights.origin(), heights.extent(), heights.farmApproaches());
+        Key key = new Key(seed, heights.origin(), heights.extent(), heights.farmApproaches(), heights.gradedStreets());
         return worldPlans.computeIfAbsent(key, ignored -> new TownGenerationPlan(templates, key.seed(), heights));
     }
 
@@ -143,7 +236,7 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
         if (placements == null) {
             return;
         }
-        var templates = TownMarketTownBuilder.templatePlacer(world, true, fittedTemplates);
+        var templates = TownMarketTownBuilder.templatePlacer(world, fittedTemplates);
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         // At top_layer_modification the live surface includes trees and other features.
         // Clear it before any of the town's own templates or garden trees are placed.
@@ -153,6 +246,13 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
             int top = Math.min(bounds.maxY(), world.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1);
             for (int y = Math.max(bottom, bounds.minY()); y <= top; y++) {
                 world.setBlock(cursor.set(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            }
+        });
+        townFoundations.getOrDefault(chunk.pack(), Map.of()).forEach((position, column) -> {
+            int x = ChunkPos.getX(position);
+            int z = ChunkPos.getZ(position);
+            for (int y = Math.max(column.bottom(), bounds.minY()); y <= Math.min(column.top(), bounds.maxY()); y++) {
+                world.setBlock(cursor.set(x, y, z), Blocks.STONE_BRICKS.defaultBlockState(), 2);
             }
         });
         for (Placement placement : placements) {
@@ -174,6 +274,22 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
         }
     }
 
+    void clearLateCanopy(net.minecraft.server.level.ServerLevel level, ChunkPos chunk) {
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        clearColumns.getOrDefault(chunk.pack(), Map.of()).forEach((column, bottom) -> {
+            int x = ChunkPos.getX(column);
+            int z = ChunkPos.getZ(column);
+            int top = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
+            for (int y = Math.max(bottom, level.getMinY()); y < top; y++) {
+                var state = level.getBlockState(cursor.set(x, y, z));
+                if (state.is(net.minecraft.tags.BlockTags.LEAVES)
+                        && !state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.PERSISTENT)) {
+                    level.setBlock(cursor, Blocks.AIR.defaultBlockState(), 2);
+                }
+            }
+        });
+    }
+
     @Override
     public void set(BlockPos pos, BlockState state) {
         fill(pos.getX(), pos.getY(), pos.getZ(), pos.getX(), pos.getY(), pos.getZ(), state);
@@ -188,6 +304,25 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
     public void clearAbove(int x, int y, int z) {
         clearColumns.computeIfAbsent(ChunkPos.pack(x >> 4, z >> 4), ignored -> new HashMap<>())
                 .merge(ChunkPos.pack(x, z), y, Math::min);
+    }
+
+    @Override
+    public void lightIfOpen(BlockPos pos) {
+        add(pos.getX(), pos.getZ(), pos.getX(), pos.getZ(), (world, bounds, templates, cursor) -> {
+            if (bounds.isInside(pos) && world.getBlockState(pos).isAir() && world.getBlockState(pos.above()).isAir()) {
+                world.setBlock(pos, Blocks.LIGHT.defaultBlockState(), 2);
+            }
+        });
+    }
+
+    @Override
+    public void townFoundation(int x, int z, int bottom, int top) {
+        townFoundations.computeIfAbsent(ChunkPos.pack(x >> 4, z >> 4), ignored -> new HashMap<>())
+                .merge(ChunkPos.pack(x, z), new FoundationColumn(bottom, top), (old, next) ->
+                        new FoundationColumn(Math.min(old.bottom(), next.bottom()), Math.max(old.top(), next.top())));
+    }
+
+    private record FoundationColumn(int bottom, int top) {
     }
 
     @Override
@@ -209,13 +344,18 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
     }
 
     @Override
-    public void sign(BlockPos pos, String[] lines) {
-        add(pos.getX(), pos.getZ(), pos.getX(), pos.getZ(), new Sign(pos, lines));
+    public void sign(BlockPos pos, BlockState state, String[] lines, boolean glowing) {
+        add(pos.getX(), pos.getZ(), pos.getX(), pos.getZ(), new Sign(pos, state, lines, glowing));
     }
 
     @Override
     public Vec3i size(Identifier id) {
         return sizes.get(id);
+    }
+
+    @Override
+    public List<BlockPos> occupiedColumns(Identifier id) {
+        return occupiedColumns.getOrDefault(id, List.of());
     }
 
     @Override
@@ -245,7 +385,7 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
         }
     }
 
-    private record Key(long seed, BlockPos origin, int extent, boolean farmApproaches) {
+    private record Key(long seed, BlockPos origin, int extent, boolean farmApproaches, boolean gradedStreets) {
     }
 
     private interface Placement {
@@ -275,17 +415,20 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
         }
     }
 
-    private record Sign(BlockPos pos, String[] lines) implements Placement {
+    private record Sign(BlockPos pos, BlockState state, String[] lines, boolean glowing) implements Placement {
         @Override
         public void place(WorldGenLevel world, BoundingBox bounds, TownMarketTownBuilder.TemplatePlacer templates,
                           BlockPos.MutableBlockPos cursor) {
             if (!bounds.isInside(pos)) {
                 return;
             }
-            world.setBlock(pos.below(), Blocks.STONE_BRICKS.defaultBlockState(), 2);
-            world.setBlock(pos, Blocks.SPRUCE_SIGN.defaultBlockState(), 2);
+            if (state.getBlock() instanceof StandingSignBlock) {
+                world.setBlock(pos.below(), Blocks.STONE_BRICKS.defaultBlockState(), 2);
+            }
+            world.setBlock(pos, state, 2);
             if (world.getBlockEntity(pos) instanceof SignBlockEntity sign) {
                 var text = SignText.EMPTY.asMutable();
+                if (glowing) text.setColor(DyeColor.YELLOW).setTextGlowing(true);
                 for (int line = 0; line < lines.length; line++) {
                     text.setLine(line, Component.literal(lines[line]));
                 }

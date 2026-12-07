@@ -20,11 +20,6 @@ public final class MarketBanners {
             Registries.BANNER_PATTERN,
             Identifier.fromNamespaceAndPath(TownMarketMod.MOD_ID, "market_910")
     );
-    private static final ResourceKey<BannerPattern> BORDER = ResourceKey.create(
-            Registries.BANNER_PATTERN,
-            Identifier.withDefaultNamespace("border")
-    );
-
     private MarketBanners() {
     }
 
@@ -52,8 +47,7 @@ public final class MarketBanners {
         HolderGetter<BannerPattern> patterns =
                 registries.lookupOrThrow(Registries.BANNER_PATTERN);
         BannerPatternLayers.Builder layers = new BannerPatternLayers.Builder()
-                .addIfRegistered(patterns, BORDER, DyeColor.YELLOW)
-                .addIfRegistered(patterns, MARKET_910, DyeColor.YELLOW);
+                .addIfRegistered(patterns, MARKET_910, DyeColor.WHITE);
         banner.setComponents(DataComponentMap.builder()
                 .set(DataComponents.BANNER_PATTERNS, layers.build())
                 .build());

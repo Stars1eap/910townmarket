@@ -310,7 +310,7 @@ public final class VendorService {
                 store.vendorRewardedPlayers.add(playerId);
                 TownMarketMod.grantMarketBook(player);
                 player.sendSystemMessage(Component.literal(
-                        "阿玖认可了你的长期往来，赠送并授权了 910菜市场终端。"
+                        "阿九认可了你的长期往来，赠送并授权了 910菜市场终端。"
                 ).withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD));
             }
         }

@@ -1,6 +1,7 @@
 package com.starsleap.townmarket;
 
 import net.minecraft.ChatFormatting;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -36,7 +37,7 @@ public final class MarketGuard extends PathfinderMob implements RangedAttackMob 
     private static final String PATROL_AXIS_KEY = "townmarket910_patrol_axis";
     private static final String PATROL_CURSOR_KEY = "townmarket910_patrol_cursor";
     private static final String PATROL_WAIT_KEY = "townmarket910_patrol_wait";
-    private static final double SWORD_DAMAGE = 8.0;
+    private static final double BASE_MELEE_DAMAGE = 1.0;
     private int returnStartTick = -1;
     private int nextReturnPathTick;
     private static final String ROUTE_KEY = "townmarket910_route";
@@ -57,8 +58,19 @@ public final class MarketGuard extends PathfinderMob implements RangedAttackMob 
             @Override
             public boolean canUse() {
                 return NpcAiThrottle.shouldThink(MarketGuard.this)
-                        && !isRangedRole()
+                        && !holdsGuardBow()
                         && super.canUse();
+            }
+
+            private int nextStrike;
+
+            @Override
+            protected void checkAndPerformAttack(LivingEntity target) {
+                if (MarketGuard.this.tickCount >= nextStrike && canPerformAttack(target)) {
+                    MarketGuard.this.swingForAttack(InteractionHand.MAIN_HAND);
+                    MarketGuard.this.doHurtTarget(getServerLevel(MarketGuard.this), target);
+                    nextStrike = MarketGuard.this.tickCount + 10;
+                }
             }
 
             @Override
@@ -74,15 +86,26 @@ public final class MarketGuard extends PathfinderMob implements RangedAttackMob 
         });
         goalSelector.addGoal(3, new Goal() {
             private int cooldown;
+            private int drawTicks;
+
+            {
+                setFlags(java.util.EnumSet.of(Flag.LOOK));
+            }
 
             @Override
             public boolean canUse() {
-                return isRangedRole() && getTarget() != null && getTarget().isAlive();
+                return holdsGuardBow() && getTarget() != null && getTarget().isAlive();
             }
 
             @Override
             public boolean requiresUpdateEveryTick() {
                 return true;
+            }
+
+            @Override
+            public void stop() {
+                if (isUsingItem()) stopUsingItem();
+                drawTicks = 0;
             }
 
             @Override
@@ -93,9 +116,19 @@ public final class MarketGuard extends PathfinderMob implements RangedAttackMob 
                 }
                 getLookControl().setLookAt(enemy, 30.0F, 30.0F);
                 cooldown = Math.max(0, cooldown - 1);
-                if (cooldown == 0 && distanceToSqr(enemy) <= 26 * 26 && getSensing().hasLineOfSight(enemy)) {
+                double range = rangedDistance();
+                if (distanceToSqr(enemy) > range * range || !getSensing().hasLineOfSight(enemy)) {
+                    stop();
+                    return;
+                }
+                if (cooldown > 0) return;
+                if (!isUsingItem()) {
+                    startUsingItem(InteractionHand.MAIN_HAND);
+                    drawTicks = 0;
+                } else if (++drawTicks >= 20) {
+                    stop();
                     performRangedAttack(enemy, 1.0F);
-                    cooldown = 35;
+                    cooldown = 25;
                 }
             }
         });
@@ -116,6 +149,11 @@ public final class MarketGuard extends PathfinderMob implements RangedAttackMob 
                 new NearestAttackableTargetGoal<>(this, LivingEntity.class, true,
                         (candidate, serverLevel) -> isThreat(serverLevel, candidate)) {
                     @Override
+                    protected double getFollowDistance() {
+                        return holdsGuardBow() ? rangedDistance() : super.getFollowDistance();
+                    }
+
+                    @Override
                     public boolean canUse() {
                         return NpcAiThrottle.shouldThink(MarketGuard.this) && super.canUse();
                     }
@@ -131,8 +169,12 @@ public final class MarketGuard extends PathfinderMob implements RangedAttackMob 
     @Override
     protected void customServerAiStep(ServerLevel level) {
         super.customServerAiStep(level);
+        var weapon = holdsGuardBow() ? ModItems.GUARD_BOW.get() : ModItems.GUARD_BLADE.get();
+        if (!getMainHandItem().is(weapon) || !getMainHandItem().isEnchanted()) {
+            setItemSlot(EquipmentSlot.MAINHAND, weapon.getDefaultInstance());
+        }
         LivingEntity target = getTarget();
-        if (isRangedRole()) {
+        if (isRangedRole() || onPlannedWallRoute() && target != null) {
             getNavigation().stop();
         }
         if (target != null && isThreat(level, target)) {
@@ -160,7 +202,6 @@ public final class MarketGuard extends PathfinderMob implements RangedAttackMob 
 
     private boolean isThreat(ServerLevel level, LivingEntity target) {
         if (!target.isAlive()) return false;
-        if (onPlannedWallRoute() && Math.abs(target.getY() - getY()) > 3.0) return false;
         return target instanceof Enemy || target instanceof ServerPlayer player && TownDefense.isHostile(level, player);
     }
 
@@ -168,7 +209,7 @@ public final class MarketGuard extends PathfinderMob implements RangedAttackMob 
     public boolean doHurtTarget(ServerLevel level, Entity target) {
         if (!(target instanceof LivingEntity living) || !isThreat(level, living)) return false;
         if (getAttribute(Attributes.ATTACK_DAMAGE) != null) {
-            getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(SWORD_DAMAGE);
+            getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(BASE_MELEE_DAMAGE);
         }
         return super.doHurtTarget(level, target);
     }
@@ -206,16 +247,20 @@ public final class MarketGuard extends PathfinderMob implements RangedAttackMob 
                 serverLevel,
                 this,
                 new ItemStack(Items.ARROW),
-                new ItemStack(ModItems.GUARD_BOW.get())
+                getMainHandItem()
         );
         double dx = target.getX() - getX();
         arrow.addTag("townmarket910_guard_arrow");
         arrow.pickup = net.minecraft.world.entity.projectile.arrow.AbstractArrow.Pickup.DISALLOWED;
         double dy = target.getY(0.5) - arrow.getY();
         double dz = target.getZ() - getZ();
-        arrow.shoot(dx, dy + Math.sqrt(dx * dx + dz * dz) * 0.06, dz, 3.0F, 1.0F);
+        double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        double flightTicks = distance / 3.0;
+        arrow.shoot(dx, dy + 0.026 * flightTicks * flightTicks, dz, 3.0F, 0.7F);
         arrow.setCritArrow(true);
-        serverLevel.addFreshEntity(arrow);
+        if (serverLevel.addFreshEntity(arrow)) {
+            playSound(net.minecraft.sounds.SoundEvents.ARROW_SHOOT, 0.7F, 1.0F);
+        }
     }
 
     static void configure(MarketGuard guard, String role) {
@@ -239,18 +284,15 @@ public final class MarketGuard extends PathfinderMob implements RangedAttackMob 
         }
         if (guard.getAttribute(Attributes.ATTACK_DAMAGE) != null) {
             guard.getAttribute(Attributes.ATTACK_DAMAGE)
-                    .setBaseValue(SWORD_DAMAGE);
+                    .setBaseValue(BASE_MELEE_DAMAGE);
         }
         if (guard.getAttribute(Attributes.MOVEMENT_SPEED) != null) {
             guard.getAttribute(Attributes.MOVEMENT_SPEED)
                     .setBaseValue(role.contains("巡逻") ? 0.28 : 0.22);
         }
-        if (guard.isRangedRole() && guard.getAttribute(Attributes.FOLLOW_RANGE) != null) {
-            guard.getAttribute(Attributes.FOLLOW_RANGE).setBaseValue(26);
-        }
         guard.setItemSlot(
                 EquipmentSlot.MAINHAND,
-                new ItemStack("哨塔".equals(role)
+                new ItemStack(guard.holdsGuardBow()
                         ? ModItems.GUARD_BOW.get()
                         : ModItems.GUARD_BLADE.get())
         );
@@ -274,11 +316,19 @@ public final class MarketGuard extends PathfinderMob implements RangedAttackMob 
         }
     }
 
-    private boolean isRangedRole() {
+    public boolean isRangedRole() {
         return "哨塔".equals(role());
     }
 
-    private String role() {
+    public boolean holdsGuardBow() {
+        return isRangedRole() || "城墙巡逻".equals(role());
+    }
+
+    private double rangedDistance() {
+        return isRangedRole() ? 56.0 : 36.0;
+    }
+
+    String role() {
         String stored = getPersistentData().getStringOr(ROLE_KEY, "");
         if (!stored.isBlank()) {
             return stored;

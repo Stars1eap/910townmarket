@@ -49,9 +49,12 @@ public final class VillageMarketEvents {
             event.setCancellationResult(InteractionResult.SUCCESS_SERVER);
             if (event.getEntity() instanceof ServerPlayer player
                     && !(player.containerMenu instanceof GuardDialogueMenu)) {
+                MarketGuard guard = target instanceof MarketGuard sentry ? sentry : null;
+                boolean archer = guard != null && guard.isRangedRole();
+                boolean checkpoint = guard != null && "边境关卡".equals(guard.role());
                 TownMarketMod.runNextTick(
                         player,
-                        () -> GuardDialogueMenu.open(player)
+                        () -> GuardDialogueMenu.open(player, archer, checkpoint)
                 );
             }
             return;

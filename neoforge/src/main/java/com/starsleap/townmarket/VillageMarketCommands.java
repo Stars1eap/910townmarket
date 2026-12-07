@@ -13,9 +13,11 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.Permissions;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -24,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 
 public final class VillageMarketCommands {
     private static final int TELEPORT_LOAD_RADIUS = 2;
@@ -142,6 +145,120 @@ public final class VillageMarketCommands {
                         + " · 距离 " + (int) distance + " 格"
         ).withStyle(ChatFormatting.GREEN));
         return 1;
+    }
+
+    static void probeWorldTown(ServerPlayer player, BiConsumer<WorldTown, String> result) {
+        ServerLevel level = player.level().getServer().overworld();
+        if (!isAdmin(player.createCommandSourceStack())) {
+            return;
+        }
+        MarketOutpostWorldgen.locate(level).whenComplete((origin, error) -> level.getServer().execute(() -> {
+            if (!isActivePlayer(player, level)) {
+                return;
+            }
+            if (!isAdmin(player.createCommandSourceStack())) {
+                result.accept(null, "管理员权限已失效，操作已取消。");
+            } else if (error != null) {
+                TownMarketMod.LOGGER.error("Failed to read the overworld 910 town", error);
+                result.accept(null, "读取主世界城镇失败，请稍后重试。");
+            } else if (origin == null) {
+                result.accept(null, "当前存档没有可定位的 910 城镇。建筑生成关闭或缺少合适地形时，城镇不会生成。");
+            } else {
+                result.accept(new WorldTown(level, origin, MarketOutpostDecorations.northApproach(level, origin)), null);
+            }
+        }));
+    }
+
+    static void forceTeleportWorldTown(ServerPlayer player) {
+        if (!isAdmin(player.createCommandSourceStack())) {
+            return;
+        }
+        player.closeContainer();
+        player.sendSystemMessage(Component.literal("正在准备 910 城镇北门外道路的固定落脚点…")
+                .withStyle(ChatFormatting.AQUA));
+        probeWorldTown(player, (town, failure) -> {
+            if (town == null) {
+                player.sendSystemMessage(Component.literal(failure).withStyle(ChatFormatting.YELLOW));
+                return;
+            }
+            ServerLevel level = town.level();
+            BlockPos road = town.approach();
+            MarketOutpostWorldgen.loadChunks(level, ChunkPos.containing(road), 1).whenComplete((ignored, error) ->
+                    level.getServer().execute(() -> finishWorldTownTeleport(player, town, error)));
+        });
+    }
+
+    private static void finishWorldTownTeleport(ServerPlayer player, WorldTown town, Throwable error) {
+        ServerLevel level = town.level();
+        if (!isActivePlayer(player, level)) {
+            return;
+        }
+        if (!isAdmin(player.createCommandSourceStack())) {
+            player.sendSystemMessage(Component.literal("管理员权限已失效，传送已取消。")
+                    .withStyle(ChatFormatting.RED));
+            return;
+        }
+        if (error != null) {
+            TownMarketMod.LOGGER.error("Failed to load the 910 town north approach at {}", town.approach(), error);
+            player.sendSystemMessage(Component.literal("北门外道路加载失败，请稍后重试。")
+                    .withStyle(ChatFormatting.RED));
+            return;
+        }
+        Vec3 target = findNorthRoadLanding(player, town);
+        if (target == null) {
+            player.sendSystemMessage(Component.literal("北门外道路的固定落脚点无法安全站立，传送已取消。")
+                    .withStyle(ChatFormatting.RED));
+            return;
+        }
+        boolean arrived = player.teleportTo(level, target.x, target.y, target.z, Set.of(),
+                Direction.SOUTH.toYRot(), 0.0F, true);
+        if (!arrived) {
+            player.sendSystemMessage(Component.literal("传送未完成，请稍后重试。")
+                    .withStyle(ChatFormatting.RED));
+            return;
+        }
+        player.sendSystemMessage(Component.literal(
+                "已抵达主世界的 910 城镇北门外道路（" + town.approach().getX() + ", "
+                        + town.approach().getZ() + "）。沿路向南走即可到达北门。"
+        ).withStyle(ChatFormatting.GREEN));
+    }
+
+    private static boolean isActivePlayer(ServerPlayer player, ServerLevel level) {
+        return player.isAlive() && level.getServer().getPlayerList().getPlayer(player.getUUID()) == player;
+    }
+
+    private static Vec3 findNorthRoadLanding(ServerPlayer player, WorldTown town) {
+        ServerLevel level = town.level();
+        BlockPos road = town.approach();
+        ChunkPos chunk = ChunkPos.containing(road);
+        if (level.getChunkSource().getChunkNow(chunk.x(), chunk.z()) == null) {
+            return null;
+        }
+        MarketTownHeightGrid terrain = MarketOutpostWorldgen.compactTerrain(level);
+        BlockPos feet = terrain != null && terrain.landscaped()
+                ? road
+                : road.atY(level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, road.getX(), road.getZ()));
+        BlockPos floor = feet.below();
+        if (level.isOutsideBuildHeight(floor) || level.isOutsideBuildHeight(feet.above())) {
+            return null;
+        }
+        for (BlockPos pos : List.of(floor, feet, feet.above())) {
+            BlockState state = level.getBlockState(pos);
+            if (!state.getFluidState().isEmpty() || EntityTypes.PLAYER.isBlockDangerous(state)) {
+                return null;
+            }
+        }
+        double surfaceHeight = level.getBlockState(floor).getCollisionShape(level, floor).max(Direction.Axis.Y);
+        if (surfaceHeight <= 0.0 || surfaceHeight > 1.0) {
+            return null;
+        }
+        // Dirt paths and stairs can have partial collision shapes at the fixed landing column.
+        Vec3 target = Vec3.atBottomCenterOf(floor).add(0.0, surfaceHeight, 0.0);
+        var standingBox = EntityTypes.PLAYER.getDimensions().makeBoundingBox(target);
+        return level.getWorldBorder().isWithinBounds(standingBox)
+                && level.noCollision(player, standingBox)
+                && !level.noBlockCollision(player, standingBox.move(0.0, -1.0E-3, 0.0))
+                ? target : null;
     }
 
     private static int locateStructure(ServerPlayer player, boolean teleport) {
@@ -562,6 +679,23 @@ public final class VillageMarketCommands {
             return "南";
         }
         return "东南";
+    }
+
+    record WorldTown(ServerLevel level, BlockPos origin, BlockPos approach) {
+        String navigationFrom(ServerPlayer player) {
+            String coordinates = "主世界 · 城镇中心（" + origin.getX() + ", " + origin.getY() + ", " + origin.getZ()
+                    + "）· 北门外道路（" + approach.getX() + ", " + approach.getZ() + "）";
+            if (player.level() != level) {
+                return coordinates + "。请返回主世界按坐标前往，或使用强制传送。";
+            }
+            double distance = Math.hypot(approach.getX() + 0.5 - player.getX(),
+                    approach.getZ() + 0.5 - player.getZ());
+            if (distance < 1.0) {
+                return coordinates + "。距道路落点的水平距离不足 1 格。";
+            }
+            return coordinates + "。向" + directionTo(player, approach) + "约 " + Math.round(distance)
+                    + " 格可到达道路落点（水平距离）。";
+        }
     }
 
     private record StallLocation(String dimension, BlockPos pos) {

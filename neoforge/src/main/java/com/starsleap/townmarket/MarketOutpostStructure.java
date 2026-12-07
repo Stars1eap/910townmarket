@@ -4,7 +4,12 @@ import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.QuartPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BiomeTags;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.LevelHeightAccessor;
+import net.minecraft.world.level.biome.BiomeResolver;
+import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.RandomState;
@@ -23,6 +28,9 @@ public final class MarketOutpostStructure extends Structure {
     private static final int SITE_STEP = 32;
     private static final int SITE_SEARCH = 384;
     private static final int SITE_RADIUS = 128;
+    private static final int PREFERRED_SITE_LIMIT = 5000;
+    private static final int MAX_SITE_LIMIT = 7000;
+    private static final int LANDSCAPE_SITE_STEP = 240;
     public static final MapCodec<MarketOutpostStructure> CODEC =
             simpleCodec(MarketOutpostStructure::new);
     private final Map<RandomState, Optional<Site>> plannedSites = new WeakHashMap<>();
@@ -36,11 +44,19 @@ public final class MarketOutpostStructure extends Structure {
         Optional<Site> site;
         synchronized (plannedSites) {
             site = plannedSites.computeIfAbsent(context.randomState(), state -> {
-                ChunkPos center = context.chunkGenerator().getOrigin(state);
+                ChunkPos center = MarketTownPlacement.sourceChunk(state, context.chunkGenerator().getOrigin(state));
+                if (center == null) return Optional.empty();
+                var terrain = new TerrainSource(context.chunkGenerator(), state, context.heightAccessor());
+                if (MarketTownPlacement.usesLandscape(state)) {
+                    BlockPos origin = MarketTownPlacement.landscapeSite(state);
+                    return Optional.of(new Site(center, sampleHeightGrid(terrain, origin,
+                            MarketTownPlacement.usesWideLandscape(state) ? MarketTownHeightGrid.LANDSCAPE_EXTENT
+                                    : MarketTownHeightGrid.OLD_LANDSCAPE_EXTENT, true)));
+                }
                 boolean expanded = MarketTownPlacement.usesExpandedDistricts(state);
                 BlockPos origin = findLocalSite(context, center, expanded);
                 int extent = expanded ? MarketTownHeightGrid.DISTRICT_EXTENT : MarketTownHeightGrid.EXTENT;
-                return Optional.ofNullable(origin).map(pos -> new Site(center, sampleHeightGrid(context, pos, extent)));
+                return Optional.ofNullable(origin).map(pos -> new Site(center, sampleHeightGrid(terrain, pos, extent, MarketTownPlacement.usesGradedStreets(state))));
             });
         }
         if (site.isEmpty()) {
@@ -65,9 +81,10 @@ public final class MarketOutpostStructure extends Structure {
     }
 
     private static MarketTownHeightGrid sampleHeightGrid(
-            GenerationContext context,
+            TerrainSource source,
             BlockPos origin,
-            int extent
+            int extent,
+            boolean gradedStreets
     ) {
         int span = extent * 2;
         int step = MarketTownHeightGrid.STEP;
@@ -80,29 +97,29 @@ public final class MarketOutpostStructure extends Structure {
             for (int x = 0; x < grid; x++) {
                 int worldX = minX + x * step;
                 int worldZ = minZ + z * step;
-                int y = sample(context, worldX, worldZ, Heightmap.Types.WORLD_SURFACE_WG);
+                int y = source.surface(worldX, worldZ);
                 int index = z * grid + x;
                 values[index] = y;
-                ground[index] = y < context.chunkGenerator().getSeaLevel()
-                        ? sample(context, worldX, worldZ, Heightmap.Types.OCEAN_FLOOR_WG) : y;
+                ground[index] = y < source.seaLevel()
+                        ? source.ground(worldX, worldZ) : y;
             }
         }
-        var terrain = new MarketTownHeightGrid(origin, step, grid, values, ground, extent, null, false);
+        var terrain = new MarketTownHeightGrid(origin, step, grid, values, ground, extent, null, false, false);
         return terrain.expanded() ? new MarketTownHeightGrid(origin, step, grid, values, ground, extent,
-                findHarbor(context, terrain), true) : terrain;
+                findHarbor(source, terrain), true, gradedStreets) : terrain;
     }
 
-    private static MarketTownHeightGrid.Harbor findHarbor(GenerationContext context, MarketTownHeightGrid terrain) {
+    private static MarketTownHeightGrid.Harbor findHarbor(TerrainSource source, MarketTownHeightGrid terrain) {
         BlockPos origin = terrain.origin();
-        int sea = context.chunkGenerator().getSeaLevel();
+        int sea = source.seaLevel();
         int waterY = sea - 1;
         record Candidate(MarketTownHeightGrid.Harbor harbor, double score) {
         }
         var candidates = new ArrayList<Candidate>();
-        var biomes = context.biomeSource().createResolver(
-                context.randomState().createClimateSampler(SamplerContext.EMPTY_UNCACHED));
-        for (int x = -192; x <= 192; x += 4) {
-            for (int z = -192; z <= 192; z += 4) {
+        var biomes = source.biomeResolver();
+        int shoreSearch = terrain.wide() ? 252 : 192;
+        for (int x = -shoreSearch; x <= shoreSearch; x += 4) {
+            for (int z = -shoreSearch; z <= shoreSearch; z += 4) {
                 double wall = TownMarketTownBuilder.terrainWallDistance(terrain, x, z);
                 if (Math.hypot(x, z) < 75 || Math.abs(x) < 46 && z > -78 && z < 95) {
                     continue;
@@ -129,20 +146,23 @@ public final class MarketOutpostStructure extends Structure {
                     }
                     double approachWall = TownMarketTownBuilder.terrainWallDistance(terrain,
                             approach.getX() - origin.getX(), approach.getZ() - origin.getZ());
-                    if (!clear || approachWall > 12 && Math.abs(x) > 92
+                    boolean nearExpandedShore = Math.max(Math.abs(x), Math.abs(z)) > 192;
+                    if (!clear || approachWall > 12 && (Math.abs(x) > 92 || nearExpandedShore)
                             || TownMarketTownBuilder.harborConflictsWithTower(terrain, x, z, direction)) {
                         continue;
                     }
                     BlockPos ocean = shore.relative(direction, 49);
-                    if (!biomes.getNoiseBiome(QuartPos.fromBlock(ocean.getX()), QuartPos.fromBlock(sea - 1),
-                            QuartPos.fromBlock(ocean.getZ())).is(BiomeTags.IS_OCEAN)) {
+                    if (!isOcean(biomes, ocean.getX(), waterY, ocean.getZ())
+                            || terrain.landscaped() && !openOcean(biomes, shore, direction, waterY)) {
                         continue;
                     }
                     double frontage = Math.min(Math.abs(x) + 18, Math.abs(Math.abs(x) - 46));
                     if (approachWall > 0) frontage = Math.abs(x) + 45;
                     if (wall >= -8) frontage += 5;
-                    candidates.add(new Candidate(new MarketTownHeightGrid.Harbor(x, z, waterY, direction),
-                            frontage + Math.abs(landY - sea - 1) * 3 + Math.hypot(x, z) * 0.15));
+                    var harbor = new MarketTownHeightGrid.Harbor(x, z, waterY, direction);
+                    int shipRoom = terrain.landscaped() && TownMarketTownBuilder.harborShipSide(terrain, harbor) == 0 ? 60 : 0;
+                    candidates.add(new Candidate(harbor,
+                            frontage + Math.abs(landY - sea - 1) * 3 + Math.hypot(x, z) * 0.15 + shipRoom));
                 }
             }
         }
@@ -151,16 +171,117 @@ public final class MarketOutpostStructure extends Structure {
             var harbor = candidate.harbor();
             BlockPos shore = origin.offset(harbor.x(), 0, harbor.z());
             boolean clear = true;
-            for (int length = 15; length <= 34 && clear; length += 3) {
+            for (int length = 15; length <= (terrain.landscaped() ? 49 : 34) && clear; length += 3) {
                 for (int width = -12; width <= 12 && clear; width += 3) {
                     var pos = shore.relative(harbor.seaward(), length).relative(harbor.seaward().getClockWise(), width);
-                    clear = sample(context, pos.getX(), pos.getZ(), Heightmap.Types.WORLD_SURFACE_WG) == waterY
-                            && sample(context, pos.getX(), pos.getZ(), Heightmap.Types.OCEAN_FLOOR_WG) <= waterY - 2;
+                    clear = source.surface(pos.getX(), pos.getZ()) == waterY
+                            && source.ground(pos.getX(), pos.getZ()) <= waterY - 2;
                 }
             }
             if (clear) return harbor;
         }
         return null;
+    }
+
+    static BlockPos selectLandscapeSite(ServerLevel level) {
+        var source = new TerrainSource(level.getChunkSource().getGenerator(), level.getChunkSource().randomState(), level);
+        var random = RandomSource.create(level.getSeed() ^ 0x91070A1L);
+        BiomeResolver biomes = source.biomeResolver();
+        int sea = source.seaLevel();
+        var candidates = new ArrayList<LandscapeCandidate>();
+        int phaseX = random.nextInt(LANDSCAPE_SITE_STEP);
+        int phaseZ = random.nextInt(LANDSCAPE_SITE_STEP);
+        for (int x = -MAX_SITE_LIMIT + phaseX; x <= MAX_SITE_LIMIT; x += LANDSCAPE_SITE_STEP) {
+            for (int z = -MAX_SITE_LIMIT + phaseZ; z <= MAX_SITE_LIMIT; z += LANDSCAPE_SITE_STEP) {
+                int distance = Math.max(Math.abs(x), Math.abs(z));
+                if (distance < 900 || isOcean(biomes, x, sea, z)) continue;
+                int oceanSides = 0;
+                for (Direction side : new Direction[]{Direction.EAST, Direction.WEST, Direction.NORTH, Direction.SOUTH}) {
+                    int dx = side.getStepX();
+                    int dz = side.getStepZ();
+                    if (isOcean(biomes, x + dx * 264, sea, z + dz * 264)
+                            && isOcean(biomes, x + dx * 416, sea, z + dz * 416)) {
+                        oceanSides += side.getAxis() == Direction.Axis.X ? 24 : 13;
+                    }
+                }
+                double score = oceanSides + random.nextDouble() * 12
+                        - Math.max(0, distance - PREFERRED_SITE_LIMIT) * 0.012;
+                candidates.add(new LandscapeCandidate(x, z, score, oceanSides > 0));
+            }
+        }
+        candidates.sort(Comparator.comparingDouble(LandscapeCandidate::score).reversed());
+        BlockPos fallback = null;
+        double best = Double.NEGATIVE_INFINITY;
+        int surveyedCoasts = 0;
+        int checked = 0;
+        for (LandscapeCandidate candidate : candidates) {
+            if (++checked > 240) break;
+            if (Math.max(Math.abs(candidate.x()), Math.abs(candidate.z())) > PREFERRED_SITE_LIMIT && fallback != null
+                    && !candidate.coastal()) continue;
+            int x = candidate.x();
+            int z = candidate.z();
+            int y = source.surface(x, z);
+            if (y < sea || y > source.height().getMaxY() - 100) continue;
+            int dry = 0;
+            int difference = 0;
+            for (int dz = -144; dz <= 144; dz += 72) {
+                for (int dx = -144; dx <= 144; dx += 72) {
+                    int local = source.surface(x + dx, z + dz);
+                    if (local >= sea) dry++;
+                    difference += Math.min(48, Math.abs(local - y));
+                }
+            }
+            if (dry < 20 || source.surface(x, z - 211) < sea || source.surface(x, z + 211) < sea) continue;
+            BlockPos site = new BlockPos(x, y, z);
+            double score = dry * 3 - difference * 0.035 - Math.max(0, y - sea - 35) * 0.3
+                    - Math.max(0, Math.max(Math.abs(x), Math.abs(z)) - PREFERRED_SITE_LIMIT) * 0.02;
+            if (score > best) {
+                best = score;
+                fallback = site;
+            }
+            if (candidate.coastal() && surveyedCoasts++ < 12) {
+                var terrain = sampleHeightGrid(source, site, MarketTownHeightGrid.OLD_LANDSCAPE_EXTENT, true);
+                if (terrain.harbor() != null) return site;
+            }
+            if (fallback != null && !candidate.coastal() && checked >= 60) break;
+        }
+        return fallback;
+    }
+
+    private static boolean isOcean(BiomeResolver biomes, int x, int y, int z) {
+        return biomes.getNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(y), QuartPos.fromBlock(z)).is(BiomeTags.IS_OCEAN);
+    }
+
+    private static boolean openOcean(BiomeResolver biomes, BlockPos shore, Direction seaward, int y) {
+        int hits = 0;
+        for (int length : new int[]{53, 72, 96}) {
+            for (int offset : new int[]{-16, 0, 16}) {
+                BlockPos point = shore.relative(seaward, length).relative(seaward.getClockWise(), offset);
+                if (isOcean(biomes, point.getX(), y, point.getZ())) hits++;
+            }
+        }
+        return hits >= 7;
+    }
+
+    private record LandscapeCandidate(int x, int z, double score, boolean coastal) {
+    }
+
+    private record TerrainSource(ChunkGenerator generator, RandomState randomState, LevelHeightAccessor height) {
+        int surface(int x, int z) {
+            return generator.getFirstOccupiedHeight(x, z, Heightmap.Types.WORLD_SURFACE_WG, height, randomState);
+        }
+
+        int ground(int x, int z) {
+            return generator.getFirstOccupiedHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, height, randomState);
+        }
+
+        int seaLevel() {
+            return generator.getSeaLevel();
+        }
+
+        BiomeResolver biomeResolver() {
+            return generator.getBiomeSource().createResolver(randomState.createClimateSampler(SamplerContext.EMPTY_UNCACHED));
+        }
     }
 
     private static BlockPos findLocalSite(GenerationContext context, ChunkPos center, boolean expanded) {

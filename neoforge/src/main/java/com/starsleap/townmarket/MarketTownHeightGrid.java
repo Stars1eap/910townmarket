@@ -17,18 +17,29 @@ record MarketTownHeightGrid(
         int[] ground,
         int extent,
         Harbor harbor,
-        boolean farmApproaches
+        boolean farmApproaches,
+        boolean gradedStreets
 ) {
     static final int STEP = 8;
     static final int EXTENT = 192;
     static final int DISTRICT_EXTENT = 248;
     static final int LEGACY_EXTENT = 272;
+    static final int OLD_LANDSCAPE_EXTENT = 328;
+    static final int LANDSCAPE_EXTENT = 504;
 
     record Harbor(int x, int z, int waterY, Direction seaward) {
     }
 
     boolean expanded() {
-        return extent == DISTRICT_EXTENT;
+        return extent == DISTRICT_EXTENT || landscaped();
+    }
+
+    boolean landscaped() {
+        return extent == OLD_LANDSCAPE_EXTENT || wide();
+    }
+
+    boolean wide() {
+        return extent == LANDSCAPE_EXTENT;
     }
 
     int surfaceY(int worldX, int worldZ) {

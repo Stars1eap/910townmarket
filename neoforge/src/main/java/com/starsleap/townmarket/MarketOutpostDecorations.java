@@ -26,9 +26,10 @@ final class MarketOutpostDecorations {
 
     static void queueMarketCanopyCleanup(ServerLevel level, ChunkPos chunk, MarketTownHeightGrid terrain) {
         BlockPos origin = terrain.origin();
-        if (!terrain.expanded() || chunk.getMaxBlockX() < origin.getX() - 32
+        if (!terrain.expanded()) return;
+        if (!terrain.landscaped() && (chunk.getMaxBlockX() < origin.getX() - 32
                 || chunk.getMinBlockX() > origin.getX() + 32 || chunk.getMaxBlockZ() < origin.getZ() + 32
-                || chunk.getMinBlockZ() > origin.getZ() + 77) return;
+                || chunk.getMinBlockZ() > origin.getZ() + 77)) return;
         MARKET_CLEANUPS.computeIfAbsent(level.getServer(), ignored -> new ConcurrentLinkedQueue<>())
                 .add(new MarketCanopyCleanup(level, chunk, terrain));
     }
@@ -44,6 +45,11 @@ final class MarketOutpostDecorations {
             var chunk = level.getChunkSource().getChunkNow(pos.x(), pos.z());
             if (chunk == null) {
                 pending.add(task);
+                continue;
+            }
+            if (task.terrain().landscaped()) {
+                TownGenerationPlan.get(level.getStructureTemplateManager(), level.getSeed(), task.terrain())
+                        .clearLateCanopy(level, pos);
                 continue;
             }
             BlockPos origin = task.terrain().origin();
@@ -75,12 +81,16 @@ final class MarketOutpostDecorations {
     }
 
     static BlockPos northApproach(ServerLevel level, BlockPos origin) {
+        MarketTownHeightGrid terrain = MarketOutpostWorldgen.compactTerrain(level);
+        if (terrain != null && terrain.landscaped()) return TownMarketTownBuilder.northRoadEnd(terrain);
         return origin.offset(0, 0, northGate(level) - (MarketOutpostWorldgen.isCompact(level) ? 21 : 42));
     }
 
     private static int northGate(ServerLevel level) {
         MarketTownHeightGrid terrain = MarketOutpostWorldgen.compactTerrain(level);
-        return terrain == null ? TownMarketTownBuilder.northGateZ() : TownMarketTownBuilder.townGateZ(terrain.expanded(), true);
+        if (terrain == null) return TownMarketTownBuilder.northGateZ();
+        return terrain.landscaped() ? TownMarketTownBuilder.landscapeGate(terrain, true)
+                : TownMarketTownBuilder.townGateZ(terrain.expanded(), true);
     }
 
     static BlockPos completionMarker(BlockPos origin, int minY) {

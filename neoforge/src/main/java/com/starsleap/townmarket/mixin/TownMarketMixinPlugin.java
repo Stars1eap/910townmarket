@@ -29,6 +29,9 @@ public final class TownMarketMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+        if (mixinClassName.endsWith(".VillagerRendererMixin")) {
+            return true;
+        }
         return enabled
                 && ModList.get() != null
                 && ModList.get().isLoaded("ae2");
