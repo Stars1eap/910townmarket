@@ -107,6 +107,10 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
             topicOption(12, TownCharacters.personal(resident, role));
         }
         option(13, Items.COMPASS, "告辞", "结束交谈。");
+        String chapter = special ? TownChapterDialogue.option(player, role) : null;
+        if (chapter != null) {
+            option(18, Items.WRITABLE_BOOK, chapter, TownChapterDialogue.description(player, role));
+        }
         if (special) {
             option(14, roleIcon(), TownNpcServices.optionLabel(role), TownNpcServices.description(role));
             if (TownMarketMod.procurementEnabled() && TownCounter.hasShop(role)) {
@@ -182,6 +186,9 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
             discuss(1, character.past());
         } else if (slotId == 17 && !replied && storyOption() != null) {
             discuss(2, TownCharacters.personal(resident, role));
+        } else if (slotId == 18 && !replied && special) {
+            showReply(Items.WRITABLE_BOOK, TownChapterDialogue.TITLE,
+                    TownChapterDialogue.talk(player, role, resident.getStringUUID()));
         } else if (slotId == 14 && !replied) {
             if (special) performService();
             else if (!TownNpcLoader.visitorPosts(player).isEmpty()) TownJournalMenu.open(player, 13);
@@ -292,6 +299,8 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
         stack.set(DataComponents.LORE, new ItemLore(lines));
         return stack;
     }
+
+    boolean talkingTo(Entity entity) { return resident == entity; }
 
     @Override
     public boolean stillValid(Player player) {

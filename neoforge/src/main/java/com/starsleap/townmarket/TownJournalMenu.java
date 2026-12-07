@@ -18,6 +18,7 @@ import java.util.List;
 
 final class TownJournalMenu extends TownMarketMenu {
     private final ServerPlayer player;
+    private int currentPage;
 
     private TownJournalMenu(int id, Inventory inventory, ServerPlayer player, int page) {
         super(id, inventory, new SimpleContainer(DISPLAY_SLOTS));
@@ -26,7 +27,7 @@ final class TownJournalMenu extends TownMarketMenu {
     }
 
     static void open(ServerPlayer player) {
-        open(player, 10);
+        open(player, 14);
     }
 
     static void open(ServerPlayer player, int page) {
@@ -35,6 +36,7 @@ final class TownJournalMenu extends TownMarketMenu {
     }
 
     private void showPage(int page) {
+        currentPage = page;
         display.clearContent();
         switch (page) {
             case 11 -> entry(4, Items.WRITABLE_BOOK, "委托 · 城内", TownErrands.journalLine(player, "innkeeper"),
@@ -44,11 +46,13 @@ final class TownJournalMenu extends TownMarketMenu {
             case 13 -> {
                 var posts = TownNpcLoader.visitorPosts(player);
                 String[] directions = java.util.stream.Stream.of("vendor", "innkeeper", "blacksmith", "quartermaster",
-                                "baker", "gardener", "gatekeeper", "fisher")
+                                "baker", "gardener", "captain", "bridgekeeper", "lamplighter", "gatekeeper", "fisher")
                         .filter(posts::containsKey).map(role -> TownStory.destination(player, role)).toArray(String[]::new);
                 entry(4, Items.COMPASS, "镇内去处", directions.length == 0
                         ? new String[]{"到访 910 菜市场后，这里会列出实际岗位。"} : directions);
             }
+            case 14 -> entry(4, Items.BOOK, "初识 910", TownChapter.introduction(player).toArray(String[]::new));
+            case 15 -> entry(4, Items.WRITABLE_BOOK, TownChapterDialogue.TITLE, TownChapter.journal(player).toArray(String[]::new));
             default -> {
                 String hint = TownStory.hint(player);
                 entry(4, ModItems.NORTH_GATE_LANTERN.get(), TownStory.TITLE,
@@ -59,6 +63,8 @@ final class TownJournalMenu extends TownMarketMenu {
         entry(11, Items.WRITABLE_BOOK, "委托 · 城内");
         entry(12, Items.BREAD, "委托 · 市场与北门");
         entry(13, Items.COMPASS, "镇内去处");
+        entry(14, Items.BOOK, "初识 910");
+        entry(15, Items.WRITABLE_BOOK, TownChapterDialogue.TITLE);
         display.setChanged();
         broadcastChanges();
     }
@@ -71,6 +77,8 @@ final class TownJournalMenu extends TownMarketMenu {
         display.setItem(slot, stack);
     }
 
+    void refreshChapter() { if (currentPage == 14 || currentPage == 15) showPage(currentPage); }
+
     @Override
     public boolean clickMenuButton(Player actor, int id) {
         if (actor != player || player.isRemoved()) {
@@ -80,7 +88,7 @@ final class TownJournalMenu extends TownMarketMenu {
             player.closeContainer();
             return true;
         }
-        if (id < 10 || id > 13) {
+        if (id < 10 || id > 15) {
             return false;
         }
         showPage(id);

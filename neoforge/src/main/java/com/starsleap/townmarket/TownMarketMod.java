@@ -1061,6 +1061,7 @@ public final class TownMarketMod {
 
     private static void onServerStarted(ServerStartedEvent event) {
         loadWorldData(event.getServer());
+        TownChapter.load(event.getServer());
         try {
             if (!procurementEnabled()) {
                 initializeLegacyCatalog(event.getServer());
@@ -1126,6 +1127,7 @@ public final class TownMarketMod {
     private static void onServerStopping(ServerStoppingEvent event) {
         MarketOutpostDecorations.discardCanopyCleanups(event.getServer());
         save();
+        TownChapter.close();
     }
 
     private static void onAdvancement(AdvancementEvent.AdvancementEarnEvent event) {
@@ -1183,6 +1185,7 @@ public final class TownMarketMod {
                 team.recordCrafted(id.toString(), crafted.getCount());
                 if (crafted.is(ModItems.MARKET_TERMINAL.get()) && !procurementEnabled()) {
                     authorizeMarketAccess(player);
+                    TownChapter.recordTerminal(player);
                     player.sendSystemMessage(Component.literal(
                             "910菜市场终端已制作。右键打开市场，Shift+右键查看指南。"
                     ).withStyle(ChatFormatting.GREEN));
@@ -1217,6 +1220,7 @@ public final class TownMarketMod {
         MinecraftServer server = event.getServer();
         MarketOutpostDecorations.cleanMarketCanopies(server);
         TownNpcLoader.tick(server);
+        TownChapter.tick(server);
         updateTownPresence(server);
         tickCounter++;
         if (procurementEnabled() && tickCounter % 20 == 0) {
@@ -3055,6 +3059,7 @@ public final class TownMarketMod {
         if (!terminal.isEmpty()) {
             player.drop(terminal, false, Prediction.SERVER_ONLY);
         }
+        TownChapter.recordTerminal(player);
         if (notify) {
             player.sendSystemMessage(Component.literal(
                     "已收到 910菜市场终端。右键打开市场，Shift+右键查看指南。"

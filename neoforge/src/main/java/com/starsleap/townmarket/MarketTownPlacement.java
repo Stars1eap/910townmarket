@@ -23,6 +23,7 @@ final class MarketTownPlacement implements StructurePlacement {
     private static final int TILE_CHUNKS = 8;
     private static final String ADAPTIVE_LAYOUT = "9";
     private static final String CONTOURED_LAYOUT = "10";
+    private static final String CHAPTER_TWO_LAYOUT = "11";
     private static final String REPAIR_LAYOUT = "8";
     private static final String TOWN_HALL_LAYOUT = "7";
     private static final String CIVIC_LAYOUT = "6";
@@ -65,7 +66,7 @@ final class MarketTownPlacement implements StructurePlacement {
     }
 
     static void writeAdaptiveLayout(Path world, MarketOutpostStructure.LandscapeSite survey) throws IOException {
-        String contents = CONTOURED_LAYOUT + "\n";
+        String contents = CHAPTER_TWO_LAYOUT + "\n";
         if (survey != null) {
             BlockPos pos = survey.origin();
             contents += pos.getX() + " " + pos.getY() + " " + pos.getZ() + "\n" + survey.extent() + "\n";
@@ -167,12 +168,17 @@ final class MarketTownPlacement implements StructurePlacement {
     }
 
     private static boolean isAdaptiveLayout(String version) {
-        return ADAPTIVE_LAYOUT.equals(version) || CONTOURED_LAYOUT.equals(version);
+        return ADAPTIVE_LAYOUT.equals(version) || CONTOURED_LAYOUT.equals(version) || CHAPTER_TWO_LAYOUT.equals(version);
     }
 
     static boolean usesContouredLayout(RandomState state) {
         var layout = TILED_WORLDS.get(state);
-        return layout != null && CONTOURED_LAYOUT.equals(layout.version());
+        return layout != null && (CONTOURED_LAYOUT.equals(layout.version()) || CHAPTER_TWO_LAYOUT.equals(layout.version()));
+    }
+
+    static boolean usesChapterTwoLayout(RandomState state) {
+        var layout = TILED_WORLDS.get(state);
+        return layout != null && CHAPTER_TWO_LAYOUT.equals(layout.version());
     }
 
     static int landscapeExtent(RandomState state) {

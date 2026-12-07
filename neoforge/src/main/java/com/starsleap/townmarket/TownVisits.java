@@ -25,7 +25,7 @@ final class TownVisits {
     private static final Map<UUID, Long> WARNED = new HashMap<>();
     private static final List<String> PEOPLE = List.of("vendor", "registrar", "guard", "gatekeeper", "captain",
             "innkeeper", "baker", "fisher", "gardener", "blacksmith", "quartermaster", "priest", "guildmaster",
-            "steward", "airship", "resident", "tavern_drinker");
+            "steward", "airship", "bridgekeeper", "lamplighter", "resident", "tavern_drinker");
 
     private TownVisits() {}
 

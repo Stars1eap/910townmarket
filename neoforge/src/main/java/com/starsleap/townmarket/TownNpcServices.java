@@ -29,6 +29,8 @@ final class TownNpcServices {
             case "clerk" -> "市政书记";
             case "guildmaster" -> "公会会长";
             case "fisher" -> "渔夫";
+            case "bridgekeeper" -> "木作师";
+            case "lamplighter" -> "灯匠";
             case "tavern_drinker" -> "酒馆旅客";
             default -> "特殊居民";
         };
@@ -49,6 +51,7 @@ final class TownNpcServices {
             case "clerk" -> "查阅城镇手册";
             case "guildmaster" -> "打开委托板";
             case "fisher" -> "加工鲜鱼";
+            case "bridgekeeper", "lamplighter" -> "看看工地布告";
             default -> "聊聊这座城";
         };
     }
@@ -69,6 +72,7 @@ final class TownNpcServices {
         return switch (role) {
             case "quartermaster", "guildmaster" -> 11;
             case "clerk" -> 13;
+            case "bridgekeeper", "lamplighter" -> 15;
             default -> -1;
         };
     }

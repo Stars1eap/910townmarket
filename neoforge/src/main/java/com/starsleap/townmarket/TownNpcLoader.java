@@ -42,12 +42,22 @@ final class TownNpcLoader {
     /** Cached population plan only; directions must not generate or load chunks. */
     static Map<String, BlockPos> visitorPosts(ServerPlayer player) {
         ServerLevel level = player.level();
-        BlockPos origin = MarketOutpostWorldgen.resolvedOrigin(level);
-        if (origin == null) return Map.of();
-        var center = CENTERS.get(level.dimension().identifier() + "|" + origin.asLong());
-        if (center == null || center.level != level || !TownTerritory.contains(origin.getX(), origin.getZ(), center.extent,
+        var center = currentCenter(level);
+        if (center == null || !TownTerritory.contains(center.origin.getX(), center.origin.getZ(), center.extent,
                 player.getBlockX(), player.getBlockZ())) return Map.of();
         return center.destinations;
+    }
+
+    static Map<String, BlockPos> currentPosts(ServerLevel level) {
+        var center = currentCenter(level);
+        return center == null ? Map.of() : center.destinations;
+    }
+
+    private static TownCenter currentCenter(ServerLevel level) {
+        BlockPos origin = MarketOutpostWorldgen.resolvedOrigin(level);
+        if (origin == null) return null;
+        var center = CENTERS.get(level.dimension().identifier() + "|" + origin.asLong());
+        return center != null && center.level == level ? center : null;
     }
 
     static int activateForVisitor(
@@ -246,6 +256,11 @@ final class TownNpcLoader {
                     posts.putIfAbsent("vendor", task.pos());
                 }
                 if (task.kind() == TownMarketTownBuilder.PopulationKind.SPECIAL) posts.putIfAbsent(task.role(), task.pos());
+            }
+            if (plan != null && terrain.chapterTwoLayout()) {
+                plan.npcPosts().forEach((key, post) -> {
+                    if (key.startsWith("works:") || key.startsWith("routine:")) posts.put(key, post);
+                });
             }
             this.destinations = Map.copyOf(posts);
         }

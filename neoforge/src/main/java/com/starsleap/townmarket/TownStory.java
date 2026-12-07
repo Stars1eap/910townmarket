@@ -52,6 +52,8 @@ final class TownStory {
             case "baker" -> "面包坊";
             case "gardener" -> "樱池花园";
             case "quartermaster" -> "仓库";
+            case "bridgekeeper" -> "西市木桥 · 木作师方栎";
+            case "lamplighter" -> "东市晚归道 · 灯匠闻星";
             case "fisher" -> "渔港 · 沈潮";
             default -> TownNpcServices.title(role);
         };

@@ -21,6 +21,8 @@ public final class VendorDialogueMenu extends TownMarketMenu {
     private final SimpleContainer container;
     private boolean storyReply;
 
+    boolean talkingToPrincipal() { return VendorService.isTownPrincipal(player); }
+
     private VendorDialogueMenu(
             int id,
             Inventory inventory,
@@ -99,6 +101,11 @@ public final class VendorDialogueMenu extends TownMarketMenu {
                 option(14, Items.BOOK, "问问北门旧灯的事", hint);
             }
         }
+        if (principal) {
+            String chapter = TownChapterDialogue.option(player, "vendor");
+            if (chapter != null) option(16, Items.WRITABLE_BOOK, chapter, TownChapterDialogue.TITLE);
+            option(17, Items.BOOK, "翻开城镇手册", "初识 910 · 街巷有回声 · 镇内去处");
+        }
         container.setItem(53, named(Items.BARRIER, "结束对话", "离开柜台。"));
         container.setChanged();
         broadcastChanges();
@@ -137,7 +144,12 @@ public final class VendorDialogueMenu extends TownMarketMenu {
             else VendorService.openMarketMode(player, VendorMenu.Mode.SALVAGE);
             return;
         }
-        if (slotId == 15 && VendorService.isTownPrincipal(player)) {
+        if (slotId == 16 && VendorService.isTownPrincipal(player)) {
+            List<String> chapter = TownChapterDialogue.talk(player, "vendor", "vendor");
+            if (!chapter.isEmpty()) showStory(Items.WRITABLE_BOOK, TownChapterDialogue.TITLE, chapter.toArray(String[]::new));
+        } else if (slotId == 17 && VendorService.isTownPrincipal(player)) {
+            TownJournalMenu.open(player);
+        } else if (slotId == 15 && VendorService.isTownPrincipal(player)) {
             TownVisits.discuss(player, "vendor", 0);
             showStory(Items.BOOK, "阿玖 · 镇务账册",
                     "“头一次开市，我拿错了秤砣。赔足了麦子，卖麦的人才肯再来。”",

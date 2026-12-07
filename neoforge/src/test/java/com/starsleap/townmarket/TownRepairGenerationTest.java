@@ -116,10 +116,15 @@ public final class TownRepairGenerationTest {
         MarketTownPlacement.writeAdaptiveLayout(a, flat);
         require(MarketTownPlacement.readLayout(b) == null, "layout", "a new world picked up another world's layout");
         MarketTownPlacement.writeAdaptiveLayout(b, coast);
-        require(MarketTownPlacement.readLayout(a).equals(new MarketTownPlacement.Layout("10", flat.origin(), flat.extent())),
+        require(MarketTownPlacement.readLayout(a).equals(new MarketTownPlacement.Layout("11", flat.origin(), flat.extent())),
                 "layout", "the reloaded flat world changed site or size");
-        require(MarketTownPlacement.readLayout(b).equals(new MarketTownPlacement.Layout("10", coast.origin(), coast.extent())),
+        require(MarketTownPlacement.readLayout(b).equals(new MarketTownPlacement.Layout("11", coast.origin(), coast.extent())),
                 "layout", "the coastal size did not survive independently");
+        Path r3 = root.resolve("layout-r3/data/townmarket910/compact-town-layout");
+        AtomicFiles.writeString(r3, "10\n5171 72 -225\n992\n", false);
+        require(MarketTownPlacement.readLayout(root.resolve("layout-r3"))
+                        .equals(new MarketTownPlacement.Layout("10", flat.origin(), flat.extent())),
+                "layout", "r3 layout was converted or rejected");
         Path marker = old.resolve("data/townmarket910/compact-town-layout");
         AtomicFiles.writeString(marker, "8\n5171 72 -225\n", false);
         require(MarketTownPlacement.readLayout(old).equals(new MarketTownPlacement.Layout("8", flat.origin(), 504)),
@@ -214,7 +219,7 @@ public final class TownRepairGenerationTest {
                     terrain, "a blocked gangway still qualified for a berth");
         }
         var fixture = new MarketTownHeightGrid(origin, step, grid, heights, ground, extent, harbor,
-                true, true, true, true, true, true, true, true, true, true);
+                true, true, true, true, true, true, true, true, true, true, true);
         var plan = TownGenerationPlan.get(templates, 1048912L + terrain.hashCode(), fixture);
         var posts = plan.npcPosts();
         var routes = plan.npcRoutes();
@@ -245,6 +250,7 @@ public final class TownRepairGenerationTest {
                     terrain, "district patrols did not scale with the street network");
         }
         var blocks = new TerrainSnapshot(plan, templates, fixture);
+        checkChapterSites(posts, blocks, terrain);
         if (terrain.equals("flat")) {
             var junction = origin.south(108);
             blocks.placeAround(junction, 22);
@@ -337,6 +343,44 @@ public final class TownRepairGenerationTest {
 
     // Sparse, deterministic terrain plus the real rotated templates and final road pass.
     // It does not simulate lighting, entity AI, block entities, or water ticks.
+    private static void checkChapterSites(Map<String, BlockPos> posts, TerrainSnapshot blocks, String terrain) {
+        for (var beat : TownChapterRules.Beat.values()) {
+            if (beat != TownChapterRules.Beat.DONE) require(posts.get(beat.speaker) != null, terrain, "missing story role " + beat.speaker);
+        }
+        for (var project : TownChapterRules.Project.values()) {
+            var plot = TownWorksPlot.find(posts, project);
+            require(plot != null, terrain, "no reserved plot for " + project);
+            blocks.placeAround(plot.entry(), 22);
+            for (var cell : plot.cells()) require(cell.matches(blocks.at(cell.pos()), TownChapterRules.Phase.OPEN),
+                    terrain, project + " generation mismatched at " + cell.pos() + " expected " + cell.open() + " but was " + blocks.at(cell.pos()));
+            for (var foot : List.of(plot.desk(), plot.workSpot(), plot.secondWorkSpot(), plot.restSpot())) {
+                require(blocks.open(foot) && !blocks.at(foot.below()).isAir(), terrain, "blocked work spot: " + foot);
+            }
+            for (int x = -1; x <= 1; x++) {
+                require(blocks.open(plot.at(x, 1, 0)), terrain, "blocked town works approach");
+                for (int z = 4; z <= 10; z++) if (project == TownChapterRules.Project.BRIDGE) {
+                    var deck = plot.at(x, 0, z);
+                    for (var cell : plot.cells()) if (cell.pos().equals(deck)) {
+                        require(!cell.done().isAir(), terrain, "bridge has a hole at " + deck);
+                    }
+                }
+            }
+            var cells = plot.cells();
+            require(!TownWorksPlot.matches(cells, at -> at.equals(cells.getFirst().pos())
+                            ? Blocks.DIAMOND_BLOCK.defaultBlockState() : blocks.at(at),
+                    TownChapterRules.Phase.OPEN, TownChapterRules.Phase.DONE), terrain, "player edit did not stop works");
+            require(TownWorksPlot.matches(cells, at -> cells.stream().filter(c -> c.pos().equals(at)).findFirst().orElseThrow().done(),
+                    TownChapterRules.Phase.BUILDING, TownChapterRules.Phase.DONE), terrain, "world save replay did not accept the completed cells");
+        }
+        for (var entry : posts.entrySet()) {
+            if (!entry.getKey().startsWith("routine:")) continue;
+            var pos = entry.getValue();
+            blocks.placeAround(pos, 2);
+            require(blocks.open(pos) && !blocks.at(pos.below()).isAir(), terrain, "routine " + entry.getKey() + " has no walkable pad at " + pos);
+        }
+        System.out.println("Chapter works and routine posts: " + terrain + ", " + posts.keySet().stream().filter(k -> k.startsWith("routine:")).count() + " secondary posts");
+    }
+
     private static final class TerrainSnapshot {
         private static final int MIN_Y = -64;
         private static final int HEIGHT = 384;

@@ -187,6 +187,7 @@ final class ProcurementService {
         }
         team.recordCrafted("townmarket910:market_terminal", 1);
         TownMarketMod.saveTeamData();
+        TownChapter.recordTerminal(player);
         TownMarketMod.awardAdvancement(player, "root");
         tell(player, "终端组装完成，已绑定团队「" + team.name
                 + "」。右键可远程访问市场，潜行右键可查看采购资格。", ChatFormatting.GREEN);

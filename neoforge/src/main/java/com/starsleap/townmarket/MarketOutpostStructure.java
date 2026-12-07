@@ -51,12 +51,12 @@ public final class MarketOutpostStructure extends Structure {
                             MarketTownPlacement.landscapeExtent(state), true,
                             MarketTownPlacement.usesCivicLayout(state), MarketTownPlacement.usesTownHallLayout(state),
                             MarketTownPlacement.usesRepairLayout(state), MarketTownPlacement.usesAdaptiveLayout(state),
-                            MarketTownPlacement.usesContouredLayout(state))));
+                            MarketTownPlacement.usesContouredLayout(state), MarketTownPlacement.usesChapterTwoLayout(state))));
                 }
                 boolean expanded = MarketTownPlacement.usesExpandedDistricts(state);
                 BlockPos origin = findLocalSite(context, center, expanded);
                 int extent = expanded ? MarketTownHeightGrid.DISTRICT_EXTENT : MarketTownHeightGrid.EXTENT;
-                return Optional.ofNullable(origin).map(pos -> new Site(center, sampleHeightGrid(terrain, pos, extent, MarketTownPlacement.usesGradedStreets(state), false, false, false, false, false)));
+                return Optional.ofNullable(origin).map(pos -> new Site(center, sampleHeightGrid(terrain, pos, extent, MarketTownPlacement.usesGradedStreets(state), false, false, false, false, false, false)));
             });
         }
         if (site.isEmpty()) {
@@ -89,7 +89,8 @@ public final class MarketOutpostStructure extends Structure {
             boolean townHallLayout,
             boolean repairLayout,
             boolean adaptiveLayout,
-            boolean contouredLayout
+            boolean contouredLayout,
+            boolean chapterTwoLayout
     ) {
         int span = extent * 2;
         int step = adaptiveLayout ? 2 * MarketTownHeightGrid.STEP : MarketTownHeightGrid.STEP;
@@ -109,10 +110,10 @@ public final class MarketOutpostStructure extends Structure {
                         ? source.ground(worldX, worldZ) : y;
             }
         }
-        var terrain = new MarketTownHeightGrid(origin, step, grid, values, ground, extent, null, false, false, false, false, false, false, false, repairLayout, adaptiveLayout, contouredLayout);
+        var terrain = new MarketTownHeightGrid(origin, step, grid, values, ground, extent, null, false, false, false, false, false, false, false, repairLayout, adaptiveLayout, contouredLayout, chapterTwoLayout);
         return terrain.expanded() ? new MarketTownHeightGrid(origin, step, grid, values, ground, extent,
                 findHarbor(source, terrain), true, gradedStreets, terrain.wide(), terrain.wide() && gradedStreets,
-                terrain.wide() && gradedStreets, civicLayout, townHallLayout, repairLayout, adaptiveLayout, contouredLayout) : terrain;
+                terrain.wide() && gradedStreets, civicLayout, townHallLayout, repairLayout, adaptiveLayout, contouredLayout, chapterTwoLayout) : terrain;
     }
 
     private static MarketTownHeightGrid.Harbor findHarbor(TerrainSource source, MarketTownHeightGrid terrain) {

@@ -24,7 +24,7 @@ final class NpcAiThrottle {
         var server = mob.level().getServer();
         long now = server == null ? mob.level().getGameTime() : server.getTickCount();
         long last = mob.getPersistentData().getLongOr(LAST_REPATH_KEY, Long.MIN_VALUE);
-        if (last == Long.MIN_VALUE || now - last >= 100L) {
+        if (last == Long.MIN_VALUE || now < last || now - last >= 100L) {
             mob.getPersistentData().putLong(LAST_REPATH_KEY, now);
             return true;
         }

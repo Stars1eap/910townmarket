@@ -3,6 +3,7 @@ package com.starsleap.townmarket.client;
 import com.starsleap.townmarket.TownResident;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
+import net.minecraft.client.renderer.entity.layers.ItemInHandLayer;
 import net.minecraft.resources.Identifier;
 
 public final class TownResidentRenderer extends HumanoidMobRenderer<
@@ -16,6 +17,7 @@ public final class TownResidentRenderer extends HumanoidMobRenderer<
                 new ResidentNpcModel(context.bakeLayer(ResidentNpcModel.LAYER)),
                 0.5F
         );
+        addLayer(new ItemInHandLayer<>(this));
     }
 
     @Override

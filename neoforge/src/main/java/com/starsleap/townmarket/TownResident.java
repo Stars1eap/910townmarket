@@ -19,6 +19,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 
 import java.util.List;
 
@@ -59,8 +60,21 @@ public final class TownResident extends PathfinderMob {
     }
 
     @Override
+    protected void addAdditionalSaveData(ValueOutput output) {
+        super.addAdditionalSaveData(output);
+        output.putInt("TownAppearance", variant());
+        output.putString("TownRole", npcType());
+    }
+
+    @Override
     protected void readAdditionalSaveData(ValueInput input) {
         super.readAdditionalSaveData(input);
+        String roleFromSave = input.getStringOr("TownRole", "");
+        if (!roleFromSave.isBlank()) {
+            setNpcType(roleFromSave);
+            setVariant(input.getIntOr("TownAppearance", 0));
+            return;
+        }
         // Town population tags are already persisted by Entity and loaded before this method.
         for (String tag : entityTags()) {
             if (tag.startsWith(SERVICE_PREFIX)) {
@@ -135,6 +149,7 @@ public final class TownResident extends PathfinderMob {
                 blockPosition().asLong()
         ));
         if (entityTags().contains(SPECIAL_TAG)) {
+            if (TownRoutines.tick(this, level, npcType(), home)) return;
             getNavigation().stop();
             Player nearby = level.getNearestPlayer(this, 10.0);
             if (nearby != null) {

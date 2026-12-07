@@ -407,6 +407,10 @@ final class TownMarketTownBuilder {
             buildHarbor(city);
             if (city.terrain.adaptiveLayout()) buildDistrictCollectors(city);
             buildDistrictCenter(city);
+            if (city.terrain.chapterTwoLayout()) {
+                buildChapterFallbackStations(city);
+                buildChapterWorks(city);
+            }
             if (city.landscaped()) placeSkyAirship(city);
             if (city.terrain.adaptiveLayout()) buildAdaptiveNeighborhoods(city, random);
             else if (city.terrain.wide()) buildOuterNeighborhoods(city, random);
@@ -1792,6 +1796,10 @@ final class TownMarketTownBuilder {
                     : lot.npcY() >= 0 ? anchor.offset(lot.npcX(), lot.npcY(), lot.npcZ())
                     : city.floor.offset(entryX, entryGround + 1, entryZ);
             city.setter.npcPost(lot.role(), post);
+            if (city.terrain.chapterTwoLayout()) {
+                city.chapterPosts.add(lot.role());
+                furnishChapterStation(city, lot.role(), anchor, size, rotation, entry, front);
+            }
             if (city.landscaped() && lot.role().startsWith("home:")) {
                 int family = Integer.parseInt(lot.role().substring("home:".length()));
                 Direction across = front.getClockWise();
@@ -1890,6 +1898,71 @@ final class TownMarketTownBuilder {
             case "medieval_bakery" -> new BlockPos(5, 1, 13);
             default -> null;
         };
+    }
+
+    /** Small set pieces beside, never on, the counter-to-work walking line. */
+    private static void furnishChapterStation(Builder city, String role, BlockPos anchor, Vec3i size,
+                                               Rotation rotation, Frontage entry, Direction front) {
+        BlockPos work;
+        BlockPos rest;
+        switch (role) {
+            case "vendor" -> {
+                fixture(city, anchor, size, rotation, 14, 3, 13, Blocks.BOOKSHELF, true);
+                fixture(city, anchor, size, rotation, 14, 3, 15, Blocks.LECTERN, false);
+                work = new BlockPos(14, 3, 14);
+                rest = new BlockPos(9, 3, 14);
+            }
+            case "innkeeper" -> {
+                // A warm-food shelf next to the runner's corner and a space to check the delivery book.
+                fixture(city, anchor, size, rotation, 10, 1, 7, Blocks.SMOKER, false);
+                fixture(city, anchor, size, rotation, 12, 1, 7, Blocks.BARREL, true);
+                fixture(city, anchor, size, rotation, 11, 1, 8, Blocks.LECTERN, false);
+                fixture(city, anchor, size, rotation, 18, 1, 9, Blocks.POTTED_FERN, false);
+                work = new BlockPos(11, 1, 7);
+                rest = new BlockPos(17, 1, 8);
+            }
+            case "blacksmith" -> {
+                fixture(city, anchor, size, rotation, 15, 2, 13, Blocks.BARREL, true);
+                fixture(city, anchor, size, rotation, 17, 2, 13, Blocks.ANVIL, false);
+                work = new BlockPos(16, 2, 13);
+                rest = new BlockPos(16, 2, 16);
+            }
+            case "baker" -> {
+                fixture(city, anchor, size, rotation, 4, 1, 12, Blocks.COMPOSTER, false);
+                fixture(city, anchor, size, rotation, 4, 1, 14, Blocks.BARREL, true);
+                work = new BlockPos(5, 1, 12);
+                rest = new BlockPos(5, 1, 14);
+            }
+            case "quartermaster" -> {
+                fixture(city, anchor, size, rotation, 27, 1, 16, Blocks.LECTERN, false);
+                fixture(city, anchor, size, rotation, 27, 1, 18, Blocks.BARREL, true);
+                work = new BlockPos(27, 1, 17);
+                rest = new BlockPos(24, 1, 19);
+            }
+            case "gardener", "captain" -> {
+                // Their default post is already on the frontage, so don't bring them into an unverified template.
+                Direction side = front.getClockWise();
+                for (int offset : new int[]{4, -4}) {
+                    int x = entry.x() + side.getStepX() * offset, z = entry.z() + side.getStepZ() * offset;
+                    if (!city.canDecorateGap(x, z) || city.waterDepth(x, z) != 0
+                            || Math.abs(city.groundAt(x, z) - entry.y()) > 2) continue;
+                    for (int i = 1; i <= 4; i++) {
+                        int px = entry.x() + side.getStepX() * i * Integer.signum(offset);
+                        int pz = entry.z() + side.getStepZ() * i * Integer.signum(offset);
+                        if (city.canDecorateGap(px, pz)) city.earthwork(px, pz, entry.y(), 3, Blocks.POLISHED_ANDESITE.defaultBlockState());
+                    }
+                    city.reserve(x, x, z, z);
+                    city.setAtLevel(x, entry.y() + 1, z, (role.equals("gardener") ? Blocks.COMPOSTER : Blocks.LECTERN).defaultBlockState());
+                    city.setter.npcPost("routine:" + role + ":work", city.floor.offset(x - side.getStepX() * Integer.signum(offset),
+                            entry.y() + 1, z - side.getStepZ() * Integer.signum(offset)));
+                    return;
+                }
+                return;
+            }
+            default -> { return; }
+        }
+        city.setter.npcPost("routine:" + role + ":work", anchor.offset(districtLocal(work, size, rotation)));
+        city.setter.npcPost("routine:" + role + ":rest", anchor.offset(districtLocal(rest, size, rotation)));
     }
 
     /** Blueprint-local fixtures audited against the authored floor and two blocks of clearance. */
@@ -2502,6 +2575,150 @@ final class TownMarketTownBuilder {
         city.set(10, 1, -15, Blocks.BARREL.defaultBlockState());
         city.set(7, 1, 21, ModBlocks.TOWN_NOTICE_BOARD.get().defaultBlockState());
         city.setter.sign(city.floor.offset(-3, hallFloor + 1, 21), new String[]{"910 交易厅", "阿玖在厅内", "南门集市在身后"});
+    }
+
+    /** Keep the story cast present even when an imported landmark does not fit the terrain. */
+    private static void buildChapterFallbackStations(Builder city) {
+        record Station(String role, String title, String note, int x, int z, Block table, Block trim) {}
+        var stations = List.of(
+                new Station("captain", "城防值勤室", "夜巡图 · 城防队长", 37, -49, Blocks.CARTOGRAPHY_TABLE, Blocks.DARK_OAK_PLANKS),
+                new Station("innkeeper", "西街小旅店", "送餐簿 · 玛拉", -65, -16, Blocks.SMOKER, Blocks.SPRUCE_PLANKS),
+                new Station("blacksmith", "东街铁匠铺", "备料与维修 · 赫尔曼", 66, -15, Blocks.SMITHING_TABLE, Blocks.POLISHED_DEEPSLATE),
+                new Station("baker", "西市面包坊", "早炉与送餐 · 艾拉", -54, 79, Blocks.SMOKER, Blocks.BRICKS),
+                new Station("gardener", "东市小花圃", "花圃与暖灯 · 芙洛拉", 50, 82, Blocks.COMPOSTER, Blocks.CHERRY_PLANKS));
+        for (Station station : stations) {
+            if (city.chapterPosts.contains(station.role())) continue;
+            chapterFrontage(city, station.x(), station.z(), 3, 7, 125, false, (entry, inward) -> {
+                var side = inward.getClockWise();
+                int y = entry.getY() - city.floor.getY();
+                BlockPos a = entry.relative(side, -3).subtract(city.floor);
+                BlockPos b = entry.relative(side, 3).relative(inward, 7).subtract(city.floor);
+                city.reserve(a.getX(), b.getX(), a.getZ(), b.getZ());
+                for (int x = -3; x <= 3; x++) for (int row = 0; row <= 7; row++) {
+                    BlockPos world = entry.relative(side, x).relative(inward, row);
+                    BlockPos local = world.subtract(city.floor);
+                    city.earthwork(local.getX(), local.getZ(), y, 5,
+                            (Math.abs(x) >= 2 || row >= 2 ? Blocks.STONE_BRICKS : Blocks.POLISHED_ANDESITE).defaultBlockState());
+                    if (row >= 2 && row <= 7) {
+                        if (Math.abs(x) == 3 || row == 7 || row == 2 && Math.abs(x) >= 2) {
+                            city.setter.set(world.above(), station.trim().defaultBlockState());
+                            city.setter.set(world.above(2), (row == 2 || (row & 1) == 1 ? station.trim() : Blocks.GLASS_PANE).defaultBlockState());
+                            city.setter.set(world.above(3), station.trim().defaultBlockState());
+                        }
+                        city.setter.set(world.above(4), Blocks.DEEPSLATE_TILE_SLAB.defaultBlockState());
+                    }
+                }
+                city.setter.sign(entry.relative(side, -2).relative(inward).above(),
+                        new String[]{"910 菜市场", station.title(), station.note()});
+                city.setter.set(entry.relative(side, 2).relative(inward, 5).above(), station.table().defaultBlockState());
+                city.setter.set(entry.relative(side, -2).relative(inward, 6).above(), Blocks.BARREL.defaultBlockState());
+                city.setter.set(entry.relative(side, -2).relative(inward, 6).above(2), Blocks.LANTERN.defaultBlockState());
+                city.setter.set(entry.relative(side, 2).relative(inward, 3).above(), Blocks.POTTED_FERN.defaultBlockState());
+                city.setter.set(entry.relative(side, -2).relative(inward, 3).above(), Blocks.DARK_OAK_STAIRS.defaultBlockState()
+                        .setValue(StairBlock.FACING, side));
+                city.setter.npcPost(station.role(), entry.relative(inward, 3).above());
+                city.setter.npcPost("routine:" + station.role() + ":work", entry.relative(side).relative(inward, 5).above());
+                city.setter.npcPost("routine:" + station.role() + ":rest", entry.relative(side.getOpposite()).relative(inward, 6).above());
+                city.chapterPosts.add(station.role());
+            });
+        }
+    }
+
+    /** Reserve two publicly accessible lots before the housing infill consumes vacant frontage. */
+    private static void buildChapterWorks(Builder city) {
+        for (var project : TownChapterRules.Project.values()) {
+            boolean west = project == TownChapterRules.Project.BRIDGE;
+            chapterFrontage(city, west ? -63 : 61, west ? 39 : 62, TownWorksPlot.HALF_WIDTH, TownWorksPlot.LENGTH,
+                    140, true, (entry, inward) -> buildChapterPlot(city, new TownWorksPlot(project, entry, inward)));
+        }
+    }
+
+    private static void chapterFrontage(Builder city, int preferredX, int preferredZ, int halfWidth, int length,
+                                         int reach, boolean stayOnSide, java.util.function.BiConsumer<BlockPos, Direction> build) {
+        for (int ring = 0; ring <= reach; ring++) {
+            for (int dx = -ring; dx <= ring; dx++) {
+                int x = preferredX + dx;
+                if (stayOnSide && x * Integer.signum(preferredX) < 22) continue;
+                int dz = ring - Math.abs(dx);
+                for (int sign : new int[]{1, -1}) {
+                    int z = preferredZ + sign * dz;
+                    for (Direction into : Direction.Plane.HORIZONTAL) {
+                        BlockPos entry = chapterPlotEntry(city, x, z, into, halfWidth, length);
+                        if (entry != null) {
+                            build.accept(entry, into);
+                            return;
+                        }
+                    }
+                    if (dz == 0) break;
+                }
+            }
+        }
+    }
+
+    private static BlockPos chapterPlotEntry(Builder city, int x, int z, Direction into, int halfWidth, int length) {
+        Direction road = into.getOpposite(), side = into.getClockWise();
+        int edgeX = x + road.getStepX(), edgeZ = z + road.getStepZ();
+        long edge = ChunkPos.pack(edgeX, edgeZ);
+        Integer floorY = city.pavedGrounds.get(edge);
+        if (floorY == null || !city.connectedPavement.contains(edge) || city.waterDepth(edgeX, edgeZ) != 0) return null;
+        for (int width : new int[]{-1, 1}) {
+            long neighbor = ChunkPos.pack(edgeX + side.getStepX() * width, edgeZ + side.getStepZ() * width);
+            if (!floorY.equals(city.pavedGrounds.get(neighbor)) || !city.connectedPavement.contains(neighbor)) return null;
+        }
+        BlockPos entry = city.floor.offset(x, floorY, z);
+        BlockPos a = entry.relative(side, -halfWidth).subtract(city.floor);
+        BlockPos b = entry.relative(side, halfWidth).relative(into, length).subtract(city.floor);
+        if (!city.canReserve(a.getX(), b.getX(), a.getZ(), b.getZ())) return null;
+        for (int px = Math.min(a.getX(), b.getX()); px <= Math.max(a.getX(), b.getX()); px++) {
+            for (int pz = Math.min(a.getZ(), b.getZ()); pz <= Math.max(a.getZ(), b.getZ()); pz++) {
+                if (!city.insideDistrict(px, pz, 18) || city.waterDepth(px, pz) > 0
+                        || Math.abs(city.groundAt(px, pz) - floorY) > 4
+                        || Math.abs(city.nativeGroundAt(px, pz) - floorY) > 10) return null;
+            }
+        }
+        return entry;
+    }
+
+    private static void buildChapterPlot(Builder city, TownWorksPlot plot) {
+        int half = TownWorksPlot.HALF_WIDTH;
+        var a = plot.at(-half, 0, 0).subtract(city.floor);
+        var b = plot.at(half, 0, TownWorksPlot.LENGTH).subtract(city.floor);
+        city.reserve(a.getX(), b.getX(), a.getZ(), b.getZ());
+        for (int x = -half; x <= half; x++) for (int z = 0; z <= TownWorksPlot.LENGTH; z++) {
+            BlockPos local = plot.at(x, 0, z).subtract(city.floor);
+            var paving = plot.paving(x, z);
+            city.earthwork(local.getX(), local.getZ(), local.getY(), 4,
+                    paving.isAir() ? Blocks.STONE_BRICKS.defaultBlockState() : paving);
+        }
+        for (var cell : plot.cells()) city.setter.set(cell.pos(), cell.open());
+        boolean bridge = plot.project() == TownChapterRules.Project.BRIDGE;
+        city.setter.sign(plot.at(-3, 1, 1), new String[]{"910 菜市场", bridge ? "西市木桥" : "东市晚归道",
+                bridge ? "未通桥请走两侧" : "居民步道 · 暖灯", "现场工务请问" + (bridge ? "方栎" : "闻星")});
+        city.setter.set(plot.at(3, 1, 2), (bridge ? Blocks.CRAFTING_TABLE : Blocks.SMITHING_TABLE).defaultBlockState());
+        city.setter.set(plot.at(4, 1, 2), Blocks.BARREL.defaultBlockState());
+        city.setter.set(plot.at(4, 2, 2), Blocks.LANTERN.defaultBlockState());
+        for (int side : new int[]{-1, 1}) {
+            city.setter.set(plot.at(side * 4, 1, 14), Blocks.SPRUCE_STAIRS.defaultBlockState()
+                    .setValue(StairBlock.FACING, plot.inward().getOpposite()));
+            city.setter.set(plot.at(side * 5, 1, 12), Blocks.STONE_BRICKS.defaultBlockState());
+            city.setter.set(plot.at(side * 5, 2, 12), Blocks.STONE_BRICK_WALL.defaultBlockState());
+            city.setter.set(plot.at(side * 5, 3, 12), Blocks.LANTERN.defaultBlockState());
+            city.setter.set(plot.at(side * 3, 1, 14), (bridge ? Blocks.POTTED_FERN : Blocks.POTTED_OXEYE_DAISY).defaultBlockState());
+        }
+        city.setter.set(plot.at(-4, 1, 3), Blocks.POTTED_FERN.defaultBlockState());
+        for (int x : new int[]{3, 5}) for (int height = 1; height <= 3; height++) {
+            city.setter.set(plot.at(x, height, 1), Blocks.STRIPPED_SPRUCE_LOG.defaultBlockState());
+        }
+        for (int x = 3; x <= 5; x++) for (int z = 1; z <= 3; z++) {
+            city.setter.set(plot.at(x, 4, z), Blocks.SPRUCE_SLAB.defaultBlockState());
+        }
+        city.setter.npcPost(plot.key(), plot.entry());
+        city.setter.npcPost(plot.project().speaker, plot.desk());
+        var exit = plot.at(0, 0, TownWorksPlot.LENGTH + 1).subtract(city.floor);
+        var rear = city.planFrontage(new Frontage(exit.getX(), exit.getZ(), exit.getY()), plot.inward(), 30,
+                Math.min(a.getX(), b.getX()), Math.max(a.getX(), b.getX()),
+                Math.min(a.getZ(), b.getZ()), Math.max(a.getZ(), b.getZ()), 1);
+        if (rear != null) city.commitFrontage(rear, 1);
     }
 
     private static void buildTownAmenities(Builder city) {
@@ -8258,6 +8475,10 @@ final class TownMarketTownBuilder {
             ));
         }
         if (landscaped) {
+            if (terrain.chapterTwoLayout()) {
+                addPostedResident(tasks, posts, "bridgekeeper", "木作师 · 方栎", 10, 31);
+                addPostedResident(tasks, posts, "lamplighter", "灯匠 · 闻星", 13, 32);
+            }
             addPostedResident(tasks, posts, "guildmaster", "公会会长 · 唐砚", 9, 11);
             addPostedResident(tasks, posts, "fisher", "渔夫 · 沈潮", 1, 12);
             String[] tavernNames = {"酒客 · 陆秋", "酒客 · 柳青", "醉倒的酒客 · 赵满"};
@@ -9021,6 +9242,7 @@ final class TownMarketTownBuilder {
         private final List<int[]> roadCells = new ArrayList<>();
         private final List<BoundingBox> buildings = new ArrayList<>();
         private final List<Frontage> frontages = new ArrayList<>();
+        private final Set<String> chapterPosts = new HashSet<>();
         private final List<Frontage> guardFrontages = new ArrayList<>();
         private final Set<Frontage> doorFrontages = new HashSet<>();
         private final List<int[]> gradedShoulders = new ArrayList<>();

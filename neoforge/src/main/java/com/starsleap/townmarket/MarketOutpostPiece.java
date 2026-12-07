@@ -31,6 +31,7 @@ public final class MarketOutpostPiece extends StructurePiece {
     private static final String CONTOURED_LAYOUT_KEY = "ContouredLayout";
     private static final String ADAPTIVE_LAYOUT_KEY = "AdaptiveLayout";
     private static final String REPAIR_LAYOUT_KEY = "RepairLayout";
+    private static final String CHAPTER_TWO_KEY = "ChapterTwoLayout";
     private static final String HARBOR_KEY = "Harbor";
     private final BlockPos townOrigin;
     private final MarketTownHeightGrid heights;
@@ -83,7 +84,8 @@ public final class MarketOutpostPiece extends StructurePiece {
                 tag.getBooleanOr(TOWN_HALL_LAYOUT_KEY, false),
                 tag.getBooleanOr(REPAIR_LAYOUT_KEY, false),
                 tag.getBooleanOr(ADAPTIVE_LAYOUT_KEY, false),
-                tag.getBooleanOr(CONTOURED_LAYOUT_KEY, false)
+                tag.getBooleanOr(CONTOURED_LAYOUT_KEY, false),
+                tag.getBooleanOr(CHAPTER_TWO_KEY, false)
         );
     }
 
@@ -143,6 +145,7 @@ public final class MarketOutpostPiece extends StructurePiece {
             if (heights.civicLayout()) tag.putBoolean(CIVIC_LAYOUT_KEY, true);
             if (heights.townHallLayout()) tag.putBoolean(TOWN_HALL_LAYOUT_KEY, true);
             if (heights.adaptiveLayout()) tag.putBoolean(ADAPTIVE_LAYOUT_KEY, true);
+            if (heights.chapterTwoLayout()) tag.putBoolean(CHAPTER_TWO_KEY, true);
             if (heights.contouredLayout()) tag.putBoolean(CONTOURED_LAYOUT_KEY, true);
             if (heights.repairLayout()) tag.putBoolean(REPAIR_LAYOUT_KEY, true);
             if (heights.harbor() != null) {

@@ -80,6 +80,7 @@ public final class MarketVendor extends PathfinderMob {
     protected void customServerAiStep(ServerLevel level) {
         super.customServerAiStep(level);
         BlockPos home = home();
+        if (isTownPrincipal() && TownRoutines.tick(this, level, "vendor", home)) return;
         double allowedDistance = isTownPrincipal() ? 1.0 : 36.0;
         if (distanceToSqr(home.getX() + 0.5, home.getY(), home.getZ() + 0.5) > allowedDistance
                 && NpcAiThrottle.canRepath(this)) {
