@@ -25,16 +25,26 @@ final class TownLifeRules {
 
         String parcel() { return parcel; }
 
+        String speaker(Set<String> posts) {
+            if (this != GATE || posts.contains(speaker)) return speaker;
+            return posts.contains("captain") ? "captain" : "vendor";
+        }
+
+        String option(Set<String> posts) {
+            if (this != GATE || posts.contains(speaker)) return option;
+            return "把修好的北门灯交给" + (speaker(posts).equals("captain") ? "城防队长" : "阿玖");
+        }
+
         boolean available(Set<String> posts) {
             if (this == DONE) return false;
             for (Stage stage : values()) {
-                if (stage != DONE && stage.ordinal() >= ordinal() && !posts.contains(stage.speaker)) return false;
+                if (stage != DONE && stage.ordinal() >= ordinal() && !posts.contains(stage.speaker(posts))) return false;
             }
             return true;
         }
 
         Stage advance(String role, Set<String> posts) {
-            return speaker.equals(role) && available(posts) ? values()[ordinal() + 1] : null;
+            return speaker(posts).equals(role) && available(posts) ? values()[ordinal() + 1] : null;
         }
 
         static Stage read(String value) {

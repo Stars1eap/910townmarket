@@ -24,7 +24,9 @@ record MarketTownHeightGrid(
         boolean furnishedFrontages,
         boolean civicLayout,
         boolean townHallLayout,
-        boolean repairLayout
+        boolean repairLayout,
+        boolean adaptiveLayout,
+        boolean contouredLayout
 ) {
     static final int STEP = 8;
     static final int EXTENT = 192;
@@ -32,6 +34,24 @@ record MarketTownHeightGrid(
     static final int LEGACY_EXTENT = 272;
     static final int OLD_LANDSCAPE_EXTENT = 328;
     static final int LANDSCAPE_EXTENT = 504;
+
+    // A footprint includes its center column, so the side is 2 * extent + 1.
+    static final int TARGET_ADAPTIVE_EXTENT = 1000;
+    static final int MIN_ADAPTIVE_EXTENT = 952;
+    static final int MAX_NORMAL_EXTENT = 1048;
+    static final int MAX_ADAPTIVE_EXTENT = 1248;
+
+    static boolean validAdaptiveExtent(int extent) {
+        return extent >= MIN_ADAPTIVE_EXTENT && extent <= MAX_ADAPTIVE_EXTENT && extent % STEP == 0;
+    }
+
+    double cityScale() {
+        return adaptiveLayout ? adaptiveCityScale(extent) : 1.0;
+    }
+
+    static double adaptiveCityScale(int extent) {
+        return 1.20 + (extent - MIN_ADAPTIVE_EXTENT) * 0.00125;
+    }
 
     record Harbor(int x, int z, int waterY, Direction seaward, int waterGate) {
         Harbor(int x, int z, int waterY, Direction seaward) {
@@ -58,7 +78,7 @@ record MarketTownHeightGrid(
     }
 
     boolean wide() {
-        return extent == LANDSCAPE_EXTENT;
+        return extent == LANDSCAPE_EXTENT || adaptiveLayout;
     }
 
     int surfaceY(int worldX, int worldZ) {

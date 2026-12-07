@@ -13,6 +13,7 @@ import net.minecraft.world.level.storage.LevelResource;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Collections;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -20,6 +21,8 @@ import java.util.WeakHashMap;
 final class MarketTownPlacement implements StructurePlacement {
     static final MapCodec<MarketTownPlacement> CODEC = MapCodec.unit(MarketTownPlacement::new);
     private static final int TILE_CHUNKS = 8;
+    private static final String ADAPTIVE_LAYOUT = "9";
+    private static final String CONTOURED_LAYOUT = "10";
     private static final String REPAIR_LAYOUT = "8";
     private static final String TOWN_HALL_LAYOUT = "7";
     private static final String CIVIC_LAYOUT = "6";
@@ -32,43 +35,72 @@ final class MarketTownPlacement implements StructurePlacement {
         if (!Level.OVERWORLD.equals(level.dimension())) {
             return;
         }
-        var marker = level.getServer().getWorldPath(LevelResource.ROOT)
-                .resolve("data").resolve("townmarket910").resolve("compact-town-layout");
+        Path world = level.getServer().getWorldPath(LevelResource.ROOT);
         RandomState state = level.getChunkSource().randomState();
         try {
-            if (!Files.isRegularFile(marker) && !level.getServer().getWorldData().overworldData().isInitialized()) {
-                BlockPos site = MarketOutpostStructure.selectLandscapeSite(level);
-                String contents = REPAIR_LAYOUT + "\n";
-                if (site != null) {
-                    contents += site.getX() + " " + site.getY() + " " + site.getZ() + "\n";
-                    TownMarketMod.LOGGER.info("Selected the 910 landscape town site at {}", site);
-                }
-                AtomicFiles.writeString(marker, contents, false);
-            }
-            if (Files.isRegularFile(marker)) {
-                var lines = Files.readAllLines(marker);
-                if (!lines.isEmpty()) {
-                    String version = lines.getFirst().strip();
-                    BlockPos site = null;
-                    if (isLandscape(version) && lines.size() > 1) {
-                        String[] coordinates = lines.get(1).strip().split(" +");
-                        if (coordinates.length != 3) throw new IOException("Invalid town coordinates");
-                        site = new BlockPos(Integer.parseInt(coordinates[0]), Integer.parseInt(coordinates[1]),
-                                Integer.parseInt(coordinates[2]));
-                    }
-                    TILED_WORLDS.put(state, new Layout(version, site));
+            if (shouldSurvey(Files.isRegularFile(layoutMarker(world)), level.getServer().getWorldData().overworldData().isInitialized(),
+                    level.getServer().getWorldGenSettings().options().generateStructures())) {
+                var survey = MarketOutpostStructure.selectLandscapeSite(level);
+                writeAdaptiveLayout(world, survey);
+                if (survey != null) {
+                    TownMarketMod.LOGGER.info("Selected the 910 landscape town site at {} ({} blocks per side)",
+                            survey.origin(), 2 * survey.extent() + 1);
+                } else {
+                    TownMarketMod.LOGGER.info("No suitable dry land was found for a 910 town within the bounded survey");
                 }
             }
+            Layout layout = readLayout(world);
+            if (layout != null) TILED_WORLDS.put(state, layout);
         } catch (IOException | NumberFormatException error) {
             throw new IllegalStateException("Could not load the 910 town layout for this world", error);
         }
     }
 
+    static boolean shouldSurvey(boolean hasLayout, boolean initialized, boolean structuresEnabled) {
+        return structuresEnabled && !hasLayout && !initialized;
+    }
+
+    private static Path layoutMarker(Path world) {
+        return world.resolve("data").resolve("townmarket910").resolve("compact-town-layout");
+    }
+
+    static void writeAdaptiveLayout(Path world, MarketOutpostStructure.LandscapeSite survey) throws IOException {
+        String contents = CONTOURED_LAYOUT + "\n";
+        if (survey != null) {
+            BlockPos pos = survey.origin();
+            contents += pos.getX() + " " + pos.getY() + " " + pos.getZ() + "\n" + survey.extent() + "\n";
+        }
+        AtomicFiles.writeString(layoutMarker(world), contents, false);
+    }
+
+    static Layout readLayout(Path world) throws IOException {
+        Path marker = layoutMarker(world);
+        if (!Files.isRegularFile(marker)) return null;
+        var lines = Files.readAllLines(marker);
+        if (lines.isEmpty()) return null;
+        String version = lines.getFirst().strip();
+        BlockPos site = null;
+        if (isLandscape(version) && lines.size() > 1) {
+            String[] coordinates = lines.get(1).strip().split(" +");
+            if (coordinates.length != 3) throw new IOException("Invalid town coordinates");
+            site = new BlockPos(Integer.parseInt(coordinates[0]), Integer.parseInt(coordinates[1]), Integer.parseInt(coordinates[2]));
+        }
+        int extent = isWideLandscape(version) ? MarketTownHeightGrid.LANDSCAPE_EXTENT : MarketTownHeightGrid.OLD_LANDSCAPE_EXTENT;
+        if (isAdaptiveLayout(version) && site != null) {
+            if (lines.size() < 3) throw new IOException("Missing adaptive town extent");
+            extent = Integer.parseInt(lines.get(2).strip());
+            if (!MarketTownHeightGrid.validAdaptiveExtent(extent)) throw new IOException("Invalid adaptive town extent");
+        }
+        return new Layout(version, site, extent);
+    }
+
     @Override
     public boolean isStructureChunk(ChunkGeneratorStructureState state, int sourceX, int sourceZ) {
         ChunkPos center = sourceChunk(state.randomState(), state.getDimensionOrigin());
-        return TILED_WORLDS.containsKey(state.randomState()) && center != null
-                && isTileStart(center, new ChunkPos(sourceX, sourceZ), usesWideLandscape(state.randomState()) ? 4 : 3);
+        var layout = TILED_WORLDS.get(state.randomState());
+        int tiles = usesAdaptiveLayout(state.randomState()) ? tileRadius(layout.extent())
+                : usesWideLandscape(state.randomState()) ? 4 : 3;
+        return layout != null && center != null && isTileStart(center, new ChunkPos(sourceX, sourceZ), tiles);
     }
 
     static ChunkPos sourceChunk(RandomState state, ChunkPos vanillaOrigin) {
@@ -103,16 +135,16 @@ final class MarketTownPlacement implements StructurePlacement {
 
     static boolean usesTownHallLayout(RandomState state) {
         Layout layout = TILED_WORLDS.get(state);
-        return layout != null && (TOWN_HALL_LAYOUT.equals(layout.version()) || REPAIR_LAYOUT.equals(layout.version()));
+        return layout != null && (TOWN_HALL_LAYOUT.equals(layout.version()) || (REPAIR_LAYOUT.equals(layout.version()) || isAdaptiveLayout(layout.version())));
     }
 
     static boolean usesRepairLayout(RandomState state) {
         Layout layout = TILED_WORLDS.get(state);
-        return layout != null && REPAIR_LAYOUT.equals(layout.version());
+        return layout != null && (REPAIR_LAYOUT.equals(layout.version()) || isAdaptiveLayout(layout.version()));
     }
 
     private static boolean isCivicLayout(String version) {
-        return CIVIC_LAYOUT.equals(version) || TOWN_HALL_LAYOUT.equals(version) || REPAIR_LAYOUT.equals(version);
+        return CIVIC_LAYOUT.equals(version) || TOWN_HALL_LAYOUT.equals(version) || REPAIR_LAYOUT.equals(version) || isAdaptiveLayout(version);
     }
 
     private static boolean isWideLandscape(String version) {
@@ -129,14 +161,37 @@ final class MarketTownPlacement implements StructurePlacement {
         return layout != null && ("3".equals(layout.version()) || isLandscape(layout.version()));
     }
 
-    private record Layout(String version, BlockPos site) {
+    static boolean usesAdaptiveLayout(RandomState state) {
+        var layout = TILED_WORLDS.get(state);
+        return layout != null && isAdaptiveLayout(layout.version());
+    }
+
+    private static boolean isAdaptiveLayout(String version) {
+        return ADAPTIVE_LAYOUT.equals(version) || CONTOURED_LAYOUT.equals(version);
+    }
+
+    static boolean usesContouredLayout(RandomState state) {
+        var layout = TILED_WORLDS.get(state);
+        return layout != null && CONTOURED_LAYOUT.equals(layout.version());
+    }
+
+    static int landscapeExtent(RandomState state) {
+        return TILED_WORLDS.get(state).extent();
+    }
+
+    static int tileRadius(int extent) {
+        // Include the corner farthest from the anchor chunk's north-west point.
+        return Math.floorDiv(extent + 16 + TILE_CHUNKS * 8, TILE_CHUNKS * 16);
+    }
+
+    record Layout(String version, BlockPos site, int extent) {
     }
 
     static boolean isTileStart(ChunkPos center, ChunkPos source) {
         return isTileStart(center, source, 4);
     }
 
-    private static boolean isTileStart(ChunkPos center, ChunkPos source, int tiles) {
+    static boolean isTileStart(ChunkPos center, ChunkPos source, int tiles) {
         return isTileAxis(source.x() - center.x(), tiles) && isTileAxis(source.z() - center.z(), tiles);
     }
 

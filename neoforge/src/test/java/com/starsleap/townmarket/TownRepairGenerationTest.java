@@ -55,18 +55,94 @@ public final class TownRepairGenerationTest {
         Bootstrap.bootStrap();
         registerBlocks();
         checkEmblemTiles();
+        checkAdaptiveExtent();
         Path directory = Files.createTempDirectory("910-repair-generation-");
         var location = new PackLocationInfo("town-repair-test", Component.literal("910 test"), PackSource.DEFAULT, Optional.empty());
         try (var storage = LevelStorageSource.createDefault(directory).createAccess("isolated");
              var resources = new MultiPackResourceManager(PackType.SERVER_DATA,
                      List.of(new PathPackResources(location, Path.of("src/main/resources"))))) {
+            checkLayoutPersistence(directory);
+            checkAdaptiveTiling();
             var templates = new StructureTemplateManager(resources, storage, DataFixers.getDataFixer(), BuiltInRegistries.BLOCK);
-            for (String terrain : List.of("flat", "rolling", "bay")) {
+            for (String terrain : List.of("flat", "rolling", "bay", "two_rivers")) {
                 checkTown(templates, terrain);
             }
         } finally {
             try (var paths = Files.walk(directory)) {
                 for (Path path : paths.sorted(java.util.Comparator.reverseOrder()).toList()) Files.deleteIfExists(path);
+            }
+        }
+    }
+
+    private static void checkAdaptiveExtent() {
+        String label = "adaptive town size";
+        int flat = MarketOutpostStructure.adaptiveExtent(100, 0, 0);
+        int rolling = MarketOutpostStructure.adaptiveExtent(84, 28, 0);
+        require(2 * flat + 1 >= 1960 && 2 * flat + 1 <= 2040, label, "flat town is not centered on 2000 blocks");
+        require(rolling > flat, label, "more difficult land did not change the planned size");
+        for (int usable = 0; usable <= 100; usable++) {
+            for (int relief = 0; relief <= 80; relief++) {
+                int extent = MarketOutpostStructure.adaptiveExtent(usable, relief, 0);
+                int side = 2 * extent + 1;
+                require(MarketTownHeightGrid.validAdaptiveExtent(extent) && side >= 1900 && side <= 2100,
+                        label, "ordinary terrain escaped the target band: " + side);
+            }
+        }
+        int justPast = MarketOutpostStructure.adaptiveExtent(88, 28, 1057);
+        int farther = MarketOutpostStructure.adaptiveExtent(88, 28, 1177);
+        require(justPast >= 1057 && justPast < 1057 + 8 && farther >= 1177 && farther < 1177 + 8,
+                label, "coastal extension must take only the extra distance required by the landing");
+        require(2 * MarketOutpostStructure.adaptiveExtent(88, 28, 2000) + 1 <= 2500,
+                label, "coastal extent exceeded the absolute cap");
+        var site = new BlockPos(0, 72, 0);
+        require(MarketOutpostStructure.surveyAdaptiveExtent((x, z) -> z >= 920 ? 62 : 72, site, 63, 100, 0) == flat,
+                label, "the town expanded out to sea without a dry landing");
+        require(MarketOutpostStructure.surveyAdaptiveExtent((x, z) -> x >= 940 ? 62 : 72, site, 63, 100, 0) == flat,
+                label, "a side without an approach affected the size");
+        require(MarketOutpostStructure.surveyAdaptiveExtent((x, z) -> z >= 980 && z <= 1010 ? 62 : 72,
+                site, 63, 100, 0) == flat, label, "a local pool enlarged the entire town");
+        int coastal = MarketOutpostStructure.surveyAdaptiveExtent((x, z) -> z >= 906 && z < 1160 ? 62 : 71,
+                site, 63, 100, 0);
+        require(coastal >= 1175 && coastal <= 1192, label, "verified shore did not extend the road envelope: " + coastal);
+
+    }
+
+    private static void checkLayoutPersistence(Path root) throws Exception {
+        var a = root.resolve("layout-a");
+        var b = root.resolve("layout-b");
+        var old = root.resolve("layout-r2");
+        var flat = new MarketOutpostStructure.LandscapeSite(new BlockPos(5171, 72, -225), 992);
+        var coast = new MarketOutpostStructure.LandscapeSite(new BlockPos(-5217, 71, 4734), 1248);
+        MarketTownPlacement.writeAdaptiveLayout(a, flat);
+        require(MarketTownPlacement.readLayout(b) == null, "layout", "a new world picked up another world's layout");
+        MarketTownPlacement.writeAdaptiveLayout(b, coast);
+        require(MarketTownPlacement.readLayout(a).equals(new MarketTownPlacement.Layout("10", flat.origin(), flat.extent())),
+                "layout", "the reloaded flat world changed site or size");
+        require(MarketTownPlacement.readLayout(b).equals(new MarketTownPlacement.Layout("10", coast.origin(), coast.extent())),
+                "layout", "the coastal size did not survive independently");
+        Path marker = old.resolve("data/townmarket910/compact-town-layout");
+        AtomicFiles.writeString(marker, "8\n5171 72 -225\n", false);
+        require(MarketTownPlacement.readLayout(old).equals(new MarketTownPlacement.Layout("8", flat.origin(), 504)),
+                "layout", "r2 lost its original site or footprint");
+    }
+
+    private static void checkAdaptiveTiling() {
+        for (int extent : new int[]{952, 992, 1000, 1048, 1176, 1248}) {
+            for (var site : List.of(new BlockPos(-193, 72, 31), new BlockPos(10000, 72, -9999))) {
+                var anchor = ChunkPos.containing(site);
+                int tiles = MarketTownPlacement.tileRadius(extent);
+                for (int x = (site.getX() - extent) >> 4; x <= (site.getX() + extent) >> 4; x++) {
+                    for (int z = (site.getZ() - extent) >> 4; z <= (site.getZ() + extent) >> 4; z++) {
+                        int ownerX = anchor.x() + 8 * Math.floorDiv(x - anchor.x() + 4, 8);
+                        int ownerZ = anchor.z() + 8 * Math.floorDiv(z - anchor.z() + 4, 8);
+                        var owner = new ChunkPos(ownerX, ownerZ);
+                        var bounds = MarketTownPlacement.tileBounds(owner, -64, 320);
+                        require(MarketTownPlacement.isTileStart(anchor, owner, tiles)
+                                        && bounds.isInside(new BlockPos(x * 16, 72, z * 16))
+                                        && bounds.isInside(new BlockPos(x * 16 + 15, 72, z * 16 + 15)),
+                                "layout", "uncovered edge chunk at " + x + ", " + z + " for extent " + extent);
+                    }
+                }
             }
         }
     }
@@ -112,23 +188,38 @@ public final class TownRepairGenerationTest {
 
     private static void checkTown(StructureTemplateManager templates, String terrain) {
         var origin = new BlockPos(10000, 72, 10000);
-        int extent = 504, step = 8, grid = 127;
+        int extent = MarketOutpostStructure.adaptiveExtent(terrain.equals("flat") ? 100 : 82,
+                terrain.equals("flat") ? 0 : 27, terrain.equals("bay") ? 1248 : 0);
+        int step = 2 * MarketTownHeightGrid.STEP, grid = extent * 2 / step + 1;
         int[] heights = new int[grid * grid];
         int[] ground = new int[heights.length];
         for (int i = 0; i < heights.length; i++) {
-            double x = (i % grid - 63) * 8, z = (i / grid - 63) * 8;
-            boolean water = terrain.equals("bay") && x >= 176 && (Math.abs(z) <= 40 || x >= 248);
-            heights[i] = water ? 62 : terrain.equals("flat") ? 72
+            double x = i % grid * step - extent, z = i / grid * step - extent;
+            boolean river = terrain.equals("two_rivers") && Math.abs(x) <= 70
+                    && (Math.abs(z - 130) <= 12 || Math.abs(z - 198) <= 12);
+            boolean water = river || terrain.equals("bay") && x >= 128 && (Math.abs(z) <= 96 || x >= 312);
+            heights[i] = water ? 62 : terrain.equals("flat") || terrain.equals("two_rivers") ? 72
                     : 72 + (int) Math.round(5 * Math.cos(x / 85) + 5 * Math.sin(z / 86) + Math.max(0, -x - 60) * .032);
             ground[i] = water ? 48 : heights[i];
         }
-        var harbor = terrain.equals("bay") ? new MarketTownHeightGrid.Harbor(176, 0, 62, Direction.EAST, 56) : null;
+        MarketTownHeightGrid.Harbor harbor = null;
+        if (terrain.equals("bay")) {
+            var profile = new MarketTownHeightGrid(origin, step, grid, heights, ground, extent, null,
+                    true, true, true, true, true, true, true, true, true, true);
+            int gate = TownMarketTownBuilder.findWaterGate(profile, 136, 0, 62, Direction.EAST);
+            require(gate > 0, terrain, "deep bay has no corridor for the water gate");
+            harbor = new MarketTownHeightGrid.Harbor(136, 0, 62, Direction.EAST, gate);
+            require(TownMarketTownBuilder.adaptiveShipBerth(profile, harbor) != null, terrain, "full flower ship cannot fit the deep bay");
+            require(TownMarketTownBuilder.adaptiveShipBerth(profile, new MarketTownHeightGrid.Harbor(136 + gate - 45, 0, 62, Direction.EAST, 45)) == null,
+                    terrain, "a blocked gangway still qualified for a berth");
+        }
         var fixture = new MarketTownHeightGrid(origin, step, grid, heights, ground, extent, harbor,
-                true, true, true, true, true, true, true, true);
+                true, true, true, true, true, true, true, true, true, true);
         var plan = TownGenerationPlan.get(templates, 1048912L + terrain.hashCode(), fixture);
         var posts = plan.npcPosts();
         var routes = plan.npcRoutes();
         require(posts.containsKey("vendor") && posts.containsKey("guildmaster"), terrain, "missing civic roles");
+        require(!posts.containsKey("gatekeeper"), terrain, "deprecated gatekeeper was still placed");
         var vendor = posts.get("vendor");
         var guild = posts.get("guildmaster");
         require(Math.abs(vendor.getX() - origin.getX()) <= 7 && guild.getX() < origin.getX() - 14,
@@ -141,16 +232,71 @@ public final class TownRepairGenerationTest {
             }
         }
         require(posts.keySet().stream().filter(k -> k.startsWith("wall_archer")).count() >= 24, terrain, "not enough wall archers");
+        if (terrain.equals("flat")) {
+            for (int side : new int[]{-1, 1}) {
+                long neighborhoods = posts.entrySet().stream().filter(e -> e.getKey().matches("district_home:[^:]+")
+                        && Integer.signum(e.getValue().getX() - origin.getX()) == side).count();
+                require(neighborhoods >= 6, terrain, "not enough repeated homes on side " + side + ": " + neighborhoods);
+                require(posts.entrySet().stream().filter(e -> e.getKey().startsWith("district_park:")
+                                && Integer.signum(e.getValue().getX() - origin.getX()) == side).count() >= 2,
+                        terrain, "only one decoration or no decoration on side " + side);
+            }
+            require(routes.keySet().stream().filter(k -> k.startsWith("district_patrol:")).count() >= 6,
+                    terrain, "district patrols did not scale with the street network");
+        }
         var blocks = new TerrainSnapshot(plan, templates, fixture);
+        if (terrain.equals("flat")) {
+            var junction = origin.south(108);
+            blocks.placeAround(junction, 22);
+            for (int row = 90; row <= 126; row++) {
+                var cell = origin.south(row);
+                for (int dy = 0; dy <= 8; dy++) {
+                    var surface = cell.above(dy);
+                    require(!blocks.at(surface).is(Blocks.SPRUCE_PLANKS)
+                                    && !blocks.at(surface).is(Blocks.SPRUCE_SLAB), terrain,
+                            "a dry street was given the forced two-level wooden overpass at " + surface);
+                }
+            }
+        }
+        if (terrain.equals("two_rivers")) {
+            for (int row : new int[]{130, 198}) {
+                var span = origin.south(row);
+                blocks.placeAround(span, 18);
+                for (int dz = -3; dz <= 3; dz++) {
+                    int wood = 0;
+                    for (int dx = -17; dx <= 17; dx++) {
+                        var column = span.offset(dx, 0, dz);
+                        for (int y = 63; y < 79; y++) {
+                            var at = column.atY(y);
+                            if (blocks.at(at).is(Blocks.SPRUCE_PLANKS) || blocks.at(at).is(Blocks.SPRUCE_SLAB)) {
+                                require(blocks.open(at.above()), terrain, "obstruction on bridge deck at " + at);
+                                wood++;
+                                break;
+                            }
+                        }
+                    }
+                    require(wood >= 9, terrain, "incomplete deck at river row " + (row + dz) + ": " + wood);
+                }
+            }
+        }
         blocks.placeAround(vendor, 8);
         blocks.placeAround(guild, 8);
-        // Two large floors beside the hall: checking the east exchange detects a missing second placement.
-        var east = guild.offset(88, 0, 0);
+        // The asymmetric L approaches must be exact reflections about the plaza axis.
+        var east = guild.offset(2 * (origin.getX() - guild.getX()), 0, 0);
+        var staff = posts.entrySet().stream().filter(e -> e.getKey().startsWith("exchange_worker:")).toList();
+        require(staff.size() == 56, terrain, "a mirrored market hall lost its authored stalls: " + staff.size());
+        for (var worker : staff) {
+            var at = worker.getValue();
+            var mirror = at.offset(2 * (origin.getX() - at.getX()), 0, 0);
+            require(staff.stream().anyMatch(other -> other.getValue().equals(mirror)), terrain, "stall is not mirrored at " + at);
+            blocks.placeAround(at, 2);
+            require(blocks.open(at) && !blocks.at(at.below()).isAir(), terrain, "no open trading cell at " + at);
+        }
         blocks.placeAround(east, 12);
         require(blocks.open(vendor) && blocks.open(guild), terrain, "a civic NPC is inside a wall");
         require(blocks.roofAbove(vendor) && blocks.roofAbove(guild) && blocks.roofAbove(east),
                 terrain, "missing civic hall or exchange: " + vendor + "=" + blocks.roofAbove(vendor) + " " + guild + "=" + blocks.roofAbove(guild) + " " + east + "=" + blocks.roofAbove(east));
-        for (BlockPos door : List.of(vendor.south(4), guild.offset(-1, 0, 12), east.offset(-1, 0, 12))) {
+        for (BlockPos door : List.of(vendor.south(4), guild.offset(1, 0, 12), east.offset(-1, 0, 12))) {
             blocks.placeAround(door, 9);
             require(blocks.open(door.south()) && blocks.open(door.south(2)), terrain,
                     "a civic approach is blocked outside the south entrance at " + door);
@@ -159,7 +305,7 @@ public final class TownRepairGenerationTest {
         blocks.placeAround(square, 9);
         require(blocks.at(square.above()).is(ModBlocks.TOWN_NOTICE_BOARD.get())
                         && blocks.at(square.south().above()).is(Blocks.DARK_OAK_WALL_SIGN)
-                        && blocks.at(square.south().above(2)).isAir() && blocks.open(square.south(2).above()),
+                        && blocks.at(square.south().above(2)).is(ModBlocks.TOWN_EMBLEM.get()) && blocks.open(square.south(2).above()),
                 terrain, "market notice is missing or its reading area is blocked at " + square);
         for (var entry : posts.entrySet()) {
             if (!entry.getKey().startsWith("gate_archer:") && !entry.getKey().startsWith("checkpoint_archer:")) continue;
@@ -170,6 +316,13 @@ public final class TownRepairGenerationTest {
             require(blocks.roofAbove(foot), terrain, entry.getKey() + " is missing its oak lookout roof");
         }
         if (harbor != null) {
+            require(posts.containsKey("fisher"), terrain, "no harbor service post");
+            var berth = TownMarketTownBuilder.adaptiveShipBerth(fixture, harbor);
+            BlockPos ship = origin.offset(harbor.x() + berth.distance(), 64 - origin.getY(), berth.side() * 25);
+            blocks.placeAround(ship, 9);
+            require(blocks.changes.entrySet().stream().anyMatch(e -> e.getValue().is(BuiltInRegistries.BLOCK.getValue(net.minecraft.resources.Identifier.withDefaultNamespace("red_concrete")))
+                            && BlockPos.of(e.getKey()).distSqr(ship) < 420), terrain,
+                    "authored flower ship not placed in the verified berth at " + ship);
             var lane = origin.offset(harbor.x() + harbor.waterGate(), harbor.waterY() - origin.getY(), harbor.z());
             blocks.placeAround(lane, 15);
             for (int length = -9; length <= 9; length++) {
@@ -178,7 +331,8 @@ public final class TownRepairGenerationTest {
                                 && blocks.open(point.above()), terrain, "blocked ship lane at " + point + " (" + blocks.at(point) + ", " + blocks.at(point.below()) + ", " + blocks.at(point.above()) + ")");
             }
         }
-        System.out.println(terrain + " production placement: civic buildings and paired watchtowers checked");
+        System.out.println(terrain + " production placement: " + (2 * extent + 1)
+                + " blocks/side; civic buildings, watchtowers and road/harbor fixtures checked");
     }
 
     // Sparse, deterministic terrain plus the real rotated templates and final road pass.
@@ -213,6 +367,7 @@ public final class TownRepairGenerationTest {
         private Object invoke(Object proxy, Method method, Object[] args) throws Throwable {
             return switch (method.getName()) {
                 case "getMinY" -> MIN_Y;
+                case "isClientSide" -> false;
                 case "getHeight" -> args == null ? HEIGHT : surface((Integer) args[1], (Integer) args[2]);
                 case "getChunk" -> terrainCeiling;
                 case "getBlockState" -> at((BlockPos) args[0]);

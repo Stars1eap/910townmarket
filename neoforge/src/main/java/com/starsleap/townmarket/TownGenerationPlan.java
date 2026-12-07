@@ -15,6 +15,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.StandingSignBlock;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.level.block.entity.SignText;
@@ -49,6 +50,8 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
     private final Map<Identifier, Vec3i> sizes = new HashMap<>();
     private final int townX;
     private final boolean finishedRoads;
+    private final boolean adaptiveLayout;
+    private static final String STOCK_CHEST = "townmarket910:market_stock_chest";
 
     private TownGenerationPlan(StructureTemplateManager templates, long seed,
                                MarketTownHeightGrid heights) {
@@ -70,6 +73,7 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
         BlockPos origin = heights.origin();
         townX = origin.getX();
         finishedRoads = heights.finishedRoads();
+        adaptiveLayout = heights.adaptiveLayout();
         int extent = heights.extent();
         BoundingBox area = new BoundingBox(origin.getX() - extent, Integer.MIN_VALUE,
                 origin.getZ() - extent, origin.getX() + extent, Integer.MAX_VALUE, origin.getZ() + extent);
@@ -115,7 +119,11 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
         for (int index = 0; index < palette.size(); index++) {
             var state = palette.getCompoundOrEmpty(index);
             String idString = state.getStringOr("id", "");
-            if (landscaped && id.getPath().endsWith("warehouse_forge") && idString.equals("minecraft:chest")) {
+            if (heights.adaptiveLayout() && (idString.equals("minecraft:chest") || idString.equals("minecraft:trapped_chest"))) {
+                // Both chest classes share facing, left/right pairing and waterlogging.
+                state.putString("id", STOCK_CHEST);
+                changedPalette = true;
+            } else if (landscaped && id.getPath().endsWith("warehouse_forge") && idString.equals("minecraft:chest")) {
                 var properties = new CompoundTag();
                 properties.putString("facing", state.getCompoundOrEmpty("properties").getStringOr("facing", "north"));
                 state.putString("id", "minecraft:barrel");
@@ -174,6 +182,11 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
             if (finishedRoads && path.endsWith("medieval_bridge") && y >= 8) continue;
             var materialState = palette.getCompoundOrEmpty(block.getIntOr("state", 0));
             String materialId = materialState.getStringOr("id", "");
+            if (heights.adaptiveLayout() && materialId.equals(STOCK_CHEST) && block.contains("nbt")) {
+                block = block.copy();
+                // Keep inventories, named chests and optional loot tables unchanged.
+                block.getCompoundOrEmpty("nbt").putString("id", STOCK_CHEST);
+            }
             if (heights.repairLayout() && path.endsWith("crying_creeper_temple")
                     && materialId.equals("minecraft:spruce_stairs") && templeClimbingStair(x, y, z)) {
                 int original = block.getIntOr("state", 0);
@@ -283,7 +296,7 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
         }
         Key key = new Key(seed, heights.origin(), heights.extent(), heights.farmApproaches(),
                 heights.gradedStreets(), heights.finishedRoads(), heights.connectedFrontages(), heights.furnishedFrontages(),
-                heights.civicLayout(), heights.townHallLayout(), heights.repairLayout());
+                heights.civicLayout(), heights.townHallLayout(), heights.repairLayout(), heights.adaptiveLayout());
         return worldPlans.computeIfAbsent(key, ignored -> new TownGenerationPlan(templates, key.seed(), heights));
     }
 
@@ -406,6 +419,9 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
 
     @Override
     public void fill(int x1, int y1, int z1, int x2, int y2, int z2, BlockState state) {
+        if (adaptiveLayout && (state.is(Blocks.CHEST) || state.is(Blocks.TRAPPED_CHEST))) {
+            state = ModBlocks.MARKET_STOCK_CHEST.get().withPropertiesOf(state);
+        }
         add(x1, z1, x2, z2, new Fill(x1, y1, z1, x2, y2, z2, state));
     }
 
@@ -490,7 +506,7 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
     }
 
     @Override
-    public boolean place(Identifier id, BlockPos origin, Rotation rotation, BoundingBox bounds, RandomSource random) {
+    public boolean place(Identifier id, BlockPos origin, Rotation rotation, Mirror mirror, BoundingBox bounds, RandomSource random) {
         Vec3i size = size(id);
         if (size == null) {
             return false;
@@ -499,7 +515,7 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
         int width = turned ? size.getZ() : size.getX();
         int depth = turned ? size.getX() : size.getZ();
         add(origin.getX(), origin.getZ(), origin.getX() + width - 1, origin.getZ() + depth - 1,
-                new Template(id, origin, rotation, random.nextLong()));
+                new Template(id, origin, rotation, mirror, random.nextLong()));
         return true;
     }
 
@@ -513,7 +529,7 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
 
     private record Key(long seed, BlockPos origin, int extent, boolean farmApproaches, boolean gradedStreets,
                        boolean finishedRoads, boolean connectedFrontages, boolean furnishedFrontages,
-                       boolean civicLayout, boolean townHallLayout, boolean repairLayout) {
+                       boolean civicLayout, boolean townHallLayout, boolean repairLayout, boolean adaptiveLayout) {
     }
 
     private interface Placement {
@@ -535,11 +551,11 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
         }
     }
 
-    private record Template(Identifier id, BlockPos origin, Rotation rotation, long seed) implements Placement {
+    private record Template(Identifier id, BlockPos origin, Rotation rotation, Mirror mirror, long seed) implements Placement {
         @Override
         public void place(WorldGenLevel world, BoundingBox bounds, TownMarketTownBuilder.TemplatePlacer templates,
                           BlockPos.MutableBlockPos cursor) {
-            templates.place(id, origin, rotation, bounds, RandomSource.create(seed));
+            templates.place(id, origin, rotation, mirror, bounds, RandomSource.create(seed));
         }
     }
 

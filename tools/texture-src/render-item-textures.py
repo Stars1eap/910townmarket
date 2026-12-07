@@ -124,9 +124,13 @@ def guard_bow(draw, draw_stage):
     draw.line([(28 - bend, 3 + bend), upper], fill=GOLD, width=2)
     draw.line([(3 + bend, 27 - bend), lower], fill=GOLD, width=2)
     if bend:
-        tip = (7 + bend, 8 + bend)
+        # The nock stays on the moving string; the arrow points out of the bow,
+        # along the same bottom-left → top-right diagonal as vanilla's pulling sprites.
+        tip = (30 - bend, 1 + bend)
         draw.line([nock, tip], fill='#c0b3a7')
-        draw.line([tip, (tip[0] - 2, tip[1])], fill='#e6d8e8')
+        draw.polygon([(tip[0], tip[1]), (tip[0] - 4, tip[1] + 1), (tip[0] - 1, tip[1] + 4)], fill='#e6d8e8')
+        draw.line([nock, (nock[0] + 1, nock[1] - 5)], fill='#bd774f')
+        draw.line([nock, (nock[0] + 5, nock[1] - 1)], fill='#bd774f')
     draw.rounded_rectangle((13, 14, 25, 21), radius=2, fill='#2e2838', outline=BRASS)
     seal_910(draw, 15, 16)
 

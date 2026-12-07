@@ -20,16 +20,17 @@ final class TownStory {
 
     static String option(ServerPlayer player, String speaker) {
         Stage stage = stage(player);
-        return stage.advance(speaker, TownNpcLoader.visitorPosts(player).keySet()) == null ? null : stage.option;
+        var roles = TownNpcLoader.visitorPosts(player).keySet();
+        return stage.advance(speaker, roles) == null ? null : stage.option(roles);
     }
 
     static String hint(ServerPlayer player) {
         Stage stage = stage(player);
-        if (stage == Stage.DONE) return "已完成：伊森收到了修好的灯。";
+        if (stage == Stage.DONE) return "已完成：北门收到了修好的灯。";
         var posts = TownNpcLoader.visitorPosts(player);
         if (posts.isEmpty()) return "到访 910 菜市场后，可在这里查看镇内剧情。";
         if (!stage.available(posts.keySet())) return "当前城镇缺少后续接应岗位，旧灯故事暂未开放。";
-        return "当前目标：" + stage.option + " · " + destination(player, stage.speaker);
+        return "当前目标：" + stage.option(posts.keySet()) + " · " + destination(posts.get(stage.speaker(posts.keySet())), stage.speaker(posts.keySet()));
     }
 
     static String parcel(ServerPlayer player) {
@@ -47,6 +48,7 @@ final class TownStory {
             case "innkeeper" -> "旅店 · 玛拉";
             case "blacksmith" -> "铁匠铺 · 赫尔曼";
             case "gatekeeper" -> "北门 · 伊森";
+            case "captain" -> "城防队长";
             case "baker" -> "面包坊";
             case "gardener" -> "樱池花园";
             case "quartermaster" -> "仓库";
@@ -68,7 +70,11 @@ final class TownStory {
             case START -> "昨夜北门的灯摔坏了。玛拉替赶车人收着捡回来的铜环和碎灯罩。";
             case INN -> "玛拉把包好的旧灯零件交给了你。她记得灯罩的裂口朝着风来的方向。";
             case FORGE -> "赫尔曼收下零件，把修好的灯交给你：‘换了灯罩，旧铜环还能用。’";
-            case GATE -> "伊森收下灯：‘得等车队过去再换。先告诉阿玖，明早照常走北门。’";
+            case GATE -> switch (speaker) {
+                case "gatekeeper" -> "伊森收下灯：‘得等车队过去再换。先告诉阿玖，明早照常走北门。’";
+                case "captain" -> "队长收下灯：‘我安排巡逻队挂好。放心，明早还是走北门。’";
+                default -> "阿玖收下灯：‘我会叫巡逻队换好灯。辛苦你跑这一趟。’";
+            };
             case RETURN -> "阿玖把备用灯交给你：‘今天第一车能准时进城，有你一份。’";
             case DONE -> throw new IllegalStateException();
         };
@@ -79,7 +85,7 @@ final class TownStory {
             if (!lamp.isEmpty()) player.drop(lamp, false, Prediction.SERVER_ONLY);
             return List.of(line, "已获得：910 北门提灯。");
         }
-        return List.of(line, "下一站：" + destination(posts.get(next.speaker), next.speaker), parcel(player));
+        return List.of(line, "下一站：" + destination(posts.get(next.speaker(posts.keySet())), next.speaker(posts.keySet())), parcel(player));
     }
 
     private static Stage stage(ServerPlayer player) {

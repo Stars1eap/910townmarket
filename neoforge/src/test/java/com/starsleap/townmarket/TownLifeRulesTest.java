@@ -21,6 +21,11 @@ public final class TownLifeRulesTest {
         eq(TownLifeRules.Stage.FORGE, TownLifeRules.Stage.read("FORGE"));
         eq(TownLifeRules.Stage.START, TownLifeRules.Stage.read("invalid"));
         eq(TownLifeRules.Stage.RETURN, TownLifeRules.Stage.GATE.advance("gatekeeper", Set.of("gatekeeper", "vendor")));
+        var revised = Set.of("vendor", "innkeeper", "blacksmith", "captain");
+        eq(TownLifeRules.Stage.INN, TownLifeRules.Stage.START.advance("vendor", revised));
+        eq(null, TownLifeRules.Stage.GATE.advance("vendor", revised));
+        eq(TownLifeRules.Stage.RETURN, TownLifeRules.Stage.GATE.advance("captain", revised));
+        eq(TownLifeRules.Stage.RETURN, TownLifeRules.Stage.GATE.advance("vendor", Set.of("vendor")));
     }
 
     private static void eq(Object expected, Object actual) {

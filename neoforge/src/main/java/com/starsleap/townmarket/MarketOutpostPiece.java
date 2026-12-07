@@ -28,6 +28,8 @@ public final class MarketOutpostPiece extends StructurePiece {
     private static final String FURNISHED_FRONTAGES_KEY = "FurnishedFrontages";
     private static final String CIVIC_LAYOUT_KEY = "CivicLayout";
     private static final String TOWN_HALL_LAYOUT_KEY = "TownHallLayout";
+    private static final String CONTOURED_LAYOUT_KEY = "ContouredLayout";
+    private static final String ADAPTIVE_LAYOUT_KEY = "AdaptiveLayout";
     private static final String REPAIR_LAYOUT_KEY = "RepairLayout";
     private static final String HARBOR_KEY = "Harbor";
     private final BlockPos townOrigin;
@@ -79,13 +81,16 @@ public final class MarketOutpostPiece extends StructurePiece {
                 tag.getBooleanOr(FURNISHED_FRONTAGES_KEY, false),
                 tag.getBooleanOr(CIVIC_LAYOUT_KEY, false),
                 tag.getBooleanOr(TOWN_HALL_LAYOUT_KEY, false),
-                tag.getBooleanOr(REPAIR_LAYOUT_KEY, false)
+                tag.getBooleanOr(REPAIR_LAYOUT_KEY, false),
+                tag.getBooleanOr(ADAPTIVE_LAYOUT_KEY, false),
+                tag.getBooleanOr(CONTOURED_LAYOUT_KEY, false)
         );
     }
 
     private static int readExtent(CompoundTag tag, boolean tiled) {
         if (!tiled) return MarketTownHeightGrid.LEGACY_EXTENT;
         int extent = tag.getIntOr(EXTENT_KEY, 0);
+        if (tag.getBooleanOr(ADAPTIVE_LAYOUT_KEY, false) && MarketTownHeightGrid.validAdaptiveExtent(extent)) return extent;
         return switch (extent) {
             case MarketTownHeightGrid.DISTRICT_EXTENT, MarketTownHeightGrid.OLD_LANDSCAPE_EXTENT,
                  MarketTownHeightGrid.LANDSCAPE_EXTENT -> extent;
@@ -137,6 +142,8 @@ public final class MarketOutpostPiece extends StructurePiece {
             if (heights.furnishedFrontages()) tag.putBoolean(FURNISHED_FRONTAGES_KEY, true);
             if (heights.civicLayout()) tag.putBoolean(CIVIC_LAYOUT_KEY, true);
             if (heights.townHallLayout()) tag.putBoolean(TOWN_HALL_LAYOUT_KEY, true);
+            if (heights.adaptiveLayout()) tag.putBoolean(ADAPTIVE_LAYOUT_KEY, true);
+            if (heights.contouredLayout()) tag.putBoolean(CONTOURED_LAYOUT_KEY, true);
             if (heights.repairLayout()) tag.putBoolean(REPAIR_LAYOUT_KEY, true);
             if (heights.harbor() != null) {
                 var harbor = heights.harbor();

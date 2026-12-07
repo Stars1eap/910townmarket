@@ -112,3 +112,14 @@ def townRepairGenerationTest = tasks.register('townRepairGenerationTest', JavaEx
     mainClass = 'com.starsleap.townmarket.TownRepairGenerationTest'
 }
 tasks.named('check') { dependsOn townRepairGenerationTest }
+
+
+def townLandscapeSiteTest = tasks.register('townLandscapeSiteTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    classpath = sourceSets.test.output + sourceSets.main.runtimeClasspath
+    mainClass = 'com.starsleap.townmarket.TownLandscapeSiteTest'
+    maxHeapSize = '768m'
+    args = providers.gradleProperty('townLandscapeSeeds').map { it.split(',').toList() }.getOrElse([])
+}
+tasks.named('check') { dependsOn townLandscapeSiteTest }

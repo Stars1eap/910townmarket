@@ -59,13 +59,27 @@ final class TownRoadGrades {
         return null;
     }
 
+    /** Least raise of an already continuous grade that keeps each of several water spans dry. */
+    static int[] raiseOverWater(int[] base, int[] waterClearance) {
+        int[] deck = base.clone();
+        for (int i = 0; i < deck.length; i++) {
+            deck[i] = Math.max(deck[i], waterClearance[i]);
+            if (i > 0) deck[i] = Math.max(deck[i], deck[i - 1] - 1);
+        }
+        for (int i = deck.length - 2; i >= 0; i--) deck[i] = Math.max(deck[i], deck[i + 1] - 1);
+        return deck;
+    }
+
     /** Surface in half-block units: odd levels are bottom slabs, even levels are full blocks. */
     static int[] fitHalfSteps(int from, int to, int[] terrain) {
+        return fitHalfStepsToLevels(2 * (from + 1), 2 * (to + 1), terrain);
+    }
+
+    static int[] fitHalfStepsToLevels(int from, int target, int[] terrain) {
         int last = terrain.length - 1;
         int[] levels = new int[terrain.length];
         int[] window = new int[5];
-        int target = 2 * (to + 1);
-        levels[0] = 2 * (from + 1);
+        levels[0] = from;
         for (int i = 1; i <= last; i++) {
             for (int j = 0; j < window.length; j++) {
                 window[j] = terrain[Math.clamp(i + 2 * (j - 2), 0, last)];
