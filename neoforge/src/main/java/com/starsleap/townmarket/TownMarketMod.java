@@ -117,6 +117,8 @@ public final class TownMarketMod {
         market = defaultMarket;
         aePresent = ModList.get().isLoaded("ae2");
         NeoForge.EVENT_BUS.addListener(TownMarketMod::registerCommands);
+        NeoForge.EVENT_BUS.addListener(TownPreviewLab::register);
+        NeoForge.EVENT_BUS.addListener(TownPreviewLab::onInteract);
         NeoForge.EVENT_BUS.addListener(TownDefense::checkSpawn);
         NeoForge.EVENT_BUS.addListener(TownDefense::checkMobPosition);
         NeoForge.EVENT_BUS.addListener(TownDefense::protectResident);

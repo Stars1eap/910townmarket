@@ -123,3 +123,12 @@ def townLandscapeSiteTest = tasks.register('townLandscapeSiteTest', JavaExec) {
     args = providers.gradleProperty('townLandscapeSeeds').map { it.split(',').toList() }.getOrElse([])
 }
 tasks.named('check') { dependsOn townLandscapeSiteTest }
+
+// Only on the isolated town-life-lab branch.
+def townLabProgressTest = tasks.register('townLabProgressTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    classpath = sourceSets.test.output + sourceSets.main.output
+    mainClass = 'com.starsleap.townmarket.TownLabProgressTest'
+}
+tasks.named('check') { dependsOn townLabProgressTest }

@@ -1,0 +1,17 @@
+// Disposable dev server/client only. Pass absolute, independent game directories.
+gradle.projectsEvaluated {
+    def neo = gradle.rootProject.project(':neoforge').neoForge
+    if (System.getProperty('town.lab.server')) {
+        def server = neo.runs.getByName('server')
+        server.gameDirectory.set(file(System.getProperty('town.lab.server')))
+        server.jvmArguments.addAll('-Xms512m', '-Xmx2g')
+        server.programArgument('--nogui')
+    }
+    if (System.getProperty('town.lab.client')) {
+        def client = neo.runs.getByName('client')
+        client.gameDirectory.set(file(System.getProperty('town.lab.client')))
+        client.jvmArguments.addAll('-Xms512m', '-Xmx2g')
+        client.programArguments.addAll('--username', 'TownTester', '--quickPlayMultiplayer',
+                System.getProperty('town.lab.address'), '--width', '1100', '--height', '680')
+    }
+}
