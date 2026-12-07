@@ -22,6 +22,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
 import java.io.IOException;
@@ -77,6 +78,13 @@ final class TownPreviewLab {
                     return 1;
                 })))
                 .then(open).then(act));
+    }
+
+    static void onJoin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || !enabled(player.level())
+                || !Files.isRegularFile(directory(player.level()).resolve("scene.txt"))) return;
+        line(player, "910 菜市场｜三条候选玩法，一张试玩地图。按 T 可以点击入口。", ChatFormatting.GOLD);
+        button(player, "[ 进入三联试玩场 ]", "visit", ChatFormatting.AQUA);
     }
 
     static void onInteract(PlayerInteractEvent.EntityInteract event) {
@@ -188,6 +196,12 @@ final class TownPreviewLab {
                     line(player, tier == 0 ? "石岑：先送 8 小麦确认供货，再来领下一张不同的订单。"
                             : "石岑：粮已经入库。跨过游戏午夜后，再交 4 橡木板给粮仓做货架。", ChatFormatting.WHITE);
                     action(player, tier == 0 ? "交付 8 小麦" : "交付 4 橡木板", Action.DELIVER);
+                    if (tier == 1 && day(player.level()) <= progress.day()
+                            && player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) {
+                        player.sendSystemMessage(Component.literal("[ 试玩管理员：将时钟快进一天 ]")
+                                .withStyle(ChatFormatting.GRAY).withStyle(style -> style.withUnderlined(true)
+                                .withClickEvent(new ClickEvent.SuggestCommand("/time add 24000"))));
+                    }
                 } else if (progress.bought()) {
                     line(player, "石岑：本轮样品已领完。实际版本会按经营周期安排配额。", ChatFormatting.WHITE);
                 } else {

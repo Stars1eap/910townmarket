@@ -27,6 +27,12 @@ public final class TownLabProgressTest {
         demand(stocked.equals(TownLabProgress.load(a, player)), "reload preserves played choices");
         demand(blank.equals(TownLabProgress.load(b, player)), "another save starts blank for same UUID");
         demand(blank.equals(TownLabProgress.load(a, java.util.UUID.randomUUID())), "another player starts blank");
+        var works = TownLabProgress.Works.SURVEYED;
+        works.save(a);
+        demand(works == TownLabProgress.Works.load(a), "shared project waiting for delivery survives reload");
+        TownLabProgress.Works.BUILT.save(a);
+        demand(TownLabProgress.Works.BUILT == TownLabProgress.Works.load(a), "shared bridge remains built after reload");
+        demand(TownLabProgress.Works.BROKEN == TownLabProgress.Works.load(b), "no infrastructure leaks into another save");
         System.out.println("910 Lab: branching story, independent progression, game midnight, finite stock and cross-world isolation passed");
     }
 

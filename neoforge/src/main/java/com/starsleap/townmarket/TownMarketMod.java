@@ -124,6 +124,7 @@ public final class TownMarketMod {
         NeoForge.EVENT_BUS.addListener(TownDefense::protectResident);
         NeoForge.EVENT_BUS.addListener(TownDefense::checkGuardArrow);
         NeoForge.EVENT_BUS.addListener(TownMarketMod::onPlayerLogin);
+        NeoForge.EVENT_BUS.addListener(TownPreviewLab::onJoin);
         NeoForge.EVENT_BUS.addListener(TownMarketMod::onPlayerLogout);
         NeoForge.EVENT_BUS.addListener(TownMarketMod::onChangedDimension);
         NeoForge.EVENT_BUS.addListener(TownMarketMod::onServerTick);

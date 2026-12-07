@@ -10,7 +10,7 @@ $parent = Join-Path $repo 'neoforge/build/town-life-lab'
 $run = Join-Path $parent ([DateTime]::UtcNow.ToString('yyyyMMdd-HHmmss-fff') + '-' + [Guid]::NewGuid().ToString('N').Substring(0, 6))
 $labData = Join-Path $run 'world/data/townmarket910/labs'
 New-Item -ItemType Directory -Path $labData -Force | Out-Null
-'910 lab disposable world' | Set-Content -LiteralPath (Join-Path $labData 'allow.txt') -Encoding utf8NoBOM
+'910 lab disposable world' | Set-Content -LiteralPath (Join-Path $labData 'allow.txt') -Encoding ascii
 'eula=true' | Set-Content -LiteralPath (Join-Path $run 'eula.txt') -Encoding ascii
 @"
 server-ip=127.0.0.1
