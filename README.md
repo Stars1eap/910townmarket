@@ -2,8 +2,10 @@
 
 面向小型朋友服务器的 NeoForge 团队市场与 910 城镇生成扩展。
 
-当前预发布版本为 `v0.0.5-r2 · 剧情更新修整`。
-下载当前预发布 JAR 请见 [GitHub Releases](https://github.com/Stars1eap/910townmarket/releases/tag/v0.0.5-r2)。
+当前预发布版本为 `v0.0.5-r3 · 城镇生成修整`。
+下载当前预发布 JAR 请见 [GitHub Releases](https://github.com/Stars1eap/910townmarket/releases/tag/v0.0.5-r3)。
+
+r3 的城镇生成需主世界开启结构生成，并找到合适的地形；镇域外缘距离初始出生点至少 4000 格。港口优先选择满足航道与泊位条件的海洋，开阔大湖可作备选；小水潭不造港。新版布局不自动重铺旧存档。详见 [r3 修复与复测记录](docs/repairs/v0.0.5-r3.md)。
 
 Minecraft：`26.3`  
 加载器：`NeoForge 26.3.0.119`
