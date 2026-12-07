@@ -110,17 +110,26 @@ def seal_number(draw, x, y, light, scale=1, shadow=None):
 def town_token():
     image = layer((32, 32))
     draw = ImageDraw.Draw(image)
-    draw.polygon([(9, 2), (22, 2), (29, 9), (29, 23), (22, 30), (9, 30), (2, 23), (2, 9)], fill=INDIGO[0])
-    draw.polygon([(10, 3), (22, 3), (28, 9), (28, 22), (22, 28), (9, 28), (3, 22), (3, 9)], fill=COPPER[2])
-    draw.line([(3, 21), (3, 9), (9, 3), (22, 3), (27, 8)], fill=COPPER[4], width=2)
-    draw.line([(5, 24), (10, 28), (22, 28), (28, 22), (28, 10)], fill=COPPER[1], width=2)
-    draw.polygon([(10, 6), (21, 6), (25, 10), (25, 21), (21, 25), (10, 25), (6, 21), (6, 10)],
-                 fill=INDIGO[1], outline=COPPER[0])
-    draw.line([(7, 20), (7, 11), (11, 7), (20, 7), (24, 11)], fill=INDIGO[3])
-    draw.line([(11, 24), (20, 24), (24, 20)], fill=INDIGO[0])
-    seal_number(draw, 6, 10, COPPER[4], scale=2, shadow=COPPER[0])
-    draw.line((12, 23, 19, 23), fill=COPPER[2])
-    draw.point((15, 23), fill=COPPER[4])
+    # Braid through the bronze bail, with a narrow tassel below the stamped tablet.
+    draw.line([(14, 5), (14, 2), (17, 1), (19, 3), (18, 6)], fill='#4e2330', width=3)
+    draw.line([(14, 4), (15, 2), (17, 2), (18, 3)], fill='#ea7772')
+    draw.line([(16, 24), (15, 27), (13, 30)], fill='#451f2b', width=4)
+    draw.line([(16, 25), (15, 27), (14, 30)], fill='#bf454e', width=2)
+    draw.point((13, 29), fill='#ef7772')
+    draw.polygon([(11, 4), (20, 4), (22, 7), (26, 9), (27, 20), (24, 24),
+                  (19, 24), (17, 27), (14, 27), (12, 24), (7, 24), (4, 20), (5, 9), (9, 7)], fill=INDIGO[0])
+    draw.polygon([(12, 5), (19, 5), (21, 8), (25, 9), (26, 20), (23, 23),
+                  (18, 23), (16, 26), (13, 23), (8, 23), (5, 20), (6, 9), (10, 8)], fill=COPPER[2])
+    draw.line([(5, 19), (6, 10), (11, 8), (13, 5), (19, 5)], fill=COPPER[4])
+    draw.line([(25, 10), (26, 20), (23, 23), (18, 23), (16, 26)], fill=COPPER[0])
+    draw.polygon([(9, 9), (22, 9), (25, 12), (25, 19), (22, 22), (9, 22), (6, 19), (6, 12)],
+                 fill='#234b48', outline='#192e31')
+    draw.line([(8, 12), (10, 10), (21, 10), (23, 12)], fill='#4e7971')
+    draw.line([(8, 20), (10, 21), (21, 21), (23, 20)], fill='#142e31')
+    seal_number(draw, 6, 11, COPPER[4], scale=2, shadow='#403030')
+    draw.point((15, 6), fill=INDIGO[0])
+    draw.point((16, 6), fill=INDIGO[0])
+    draw.point((16, 24), fill=COPPER[4])
     return image
 
 

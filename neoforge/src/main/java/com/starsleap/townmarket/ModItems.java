@@ -52,16 +52,18 @@ public final class ModItems {
             Item::new,
             properties -> properties.stacksTo(16)
     );
-    public static final DeferredItem<Item> GUARD_BLADE = ITEMS.registerItem(
-            "guard_blade",
-            Item::new,
-            properties -> properties.sword(ToolMaterial.NETHERITE, 5.0F, -2.0F).rarity(Rarity.EPIC)
-                    .delayedComponent(DataComponents.ENCHANTMENTS, context -> {
-                        var enchantments = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
-                        enchantments.set(context.getOrThrow(Enchantments.SHARPNESS), 5);
-                        return enchantments.toImmutable();
-                    })
-    );
+    public static final DeferredItem<Item> GUARD_BLADE = registerGuardBlade("guard_blade", 5.0F);
+    public static final DeferredItem<Item> CAPTAIN_BLADE = registerGuardBlade("captain_blade", 9.0F);
+
+    private static DeferredItem<Item> registerGuardBlade(String id, float damage) {
+        return ITEMS.registerItem(id, Item::new,
+                properties -> properties.sword(ToolMaterial.NETHERITE, damage, -2.0F).rarity(Rarity.EPIC)
+                        .delayedComponent(DataComponents.ENCHANTMENTS, context -> {
+                            var enchantments = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+                            enchantments.set(context.getOrThrow(Enchantments.SHARPNESS), 5);
+                            return enchantments.toImmutable();
+                        }));
+    }
     public static final DeferredItem<Item> GUARD_BOW = ITEMS.registerItem(
             "guard_bow",
             GuardBowItem::new,
@@ -96,6 +98,7 @@ public final class ModItems {
                                 output.accept(EMERALD_BUNDLE.get());
                                 output.accept(IRON_BUNDLE.get());
                                 output.accept(GUARD_BLADE.get());
+                                output.accept(CAPTAIN_BLADE.get());
                                 output.accept(GUARD_BOW.get());
                                 output.accept(MARKET_CRATE.get());
                                 output.accept(MARKET_STOCK_CHEST.get());

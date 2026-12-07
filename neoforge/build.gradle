@@ -59,3 +59,14 @@ publishing {
     }
 }
 
+
+// Standalone deterministic world-generation regressions (does not launch Minecraft).
+def roadGradeTest = tasks.register('roadGradeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    classpath = sourceSets.test.output + sourceSets.main.output
+    mainClass = 'com.starsleap.townmarket.TownRoadGradesTest'
+}
+tasks.named('check') { dependsOn roadGradeTest }
+// The standalone main above owns its assertions; no JUnit dependency is needed.
+tasks.named('test', Test) { failOnNoDiscoveredTests = false }

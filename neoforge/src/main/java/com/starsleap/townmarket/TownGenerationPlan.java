@@ -141,6 +141,16 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
             }
         }
         String path = id.getPath();
+        int ruinBedState = -1;
+        if (landscaped && path.endsWith("crying_creeper_temple")) {
+            // The imported ruin is carved into a hillside here, not transplanted into an ocean.
+            // Its original layer-zero sea sheet has no edge and must not become exposed sources.
+            CompoundTag ruinBed = new CompoundTag();
+            ruinBed.putString("id", "minecraft:mossy_cobblestone");
+            ruinBedState = palette.size();
+            palette.add(ruinBed);
+            changedPalette = true;
+        }
         boolean landscape = path.endsWith("cherry_pond") || path.endsWith("leviathan_lighthouse")
                 || path.endsWith("crying_creeper_temple");
         ListTag kept = new ListTag();
@@ -154,6 +164,11 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
             int z = pos.getIntOr(2, 0);
             var materialState = palette.getCompoundOrEmpty(block.getIntOr("state", 0));
             String materialId = materialState.getStringOr("id", "");
+            if (ruinBedState >= 0 && y == 0 && materialId.equals("minecraft:water")) {
+                block = block.copy();
+                block.putInt("state", ruinBedState);
+                materialId = "minecraft:mossy_cobblestone";
+            }
             if (landscaped && (materialId.equals("minecraft:air") || materialId.equals("minecraft:cave_air")
                     || materialId.equals("minecraft:void_air") || materialId.equals("minecraft:structure_void"))) continue;
             if (path.endsWith("airship_short_wing") && y < 4) continue;

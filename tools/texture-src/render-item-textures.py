@@ -99,6 +99,16 @@ def guard_blade(draw):
     seal_910(draw, 7, 19)
 
 
+def captain_blade(draw):
+    guard_blade(draw)
+    draw.polygon([(11, 17), (23, 4), (29, 2), (27, 7), (14, 20)], fill='#33494d')
+    draw.line([(11, 17), (23, 5), (29, 2)], fill=LIGHT, width=2)
+    draw.line([(14, 19), (25, 8)], fill='#52b9a7', width=2)
+    draw.line([(5, 16), (8, 18)], fill=LIGHT)
+    draw.line([(15, 25), (17, 26)], fill=LIGHT)
+    draw.point((5, 27), fill='#ae454d')
+
+
 def guard_bow(draw, draw_stage):
     bend = draw_stage
     upper = (27 - bend, 4 + bend)
@@ -266,6 +276,7 @@ def chest():
 
 def guard_weapons():
     sprite('guard_blade', guard_blade)
+    sprite('captain_blade', captain_blade)
     for stage, name in enumerate(('guard_bow', 'guard_bow_pulling_0', 'guard_bow_pulling_1', 'guard_bow_pulling_2')):
         texture = Image.new('RGBA', (32, 32))
         guard_bow(ImageDraw.Draw(texture), stage)
