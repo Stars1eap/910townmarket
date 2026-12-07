@@ -5,7 +5,7 @@ license="CC0-1.0"
 [[mods]]
 modId="townmarket910"
 version="${version}"
-displayName="910城镇化更新"
+displayName="910 菜市场"
 description='''
 一个面向小型朋友服务器的团队共享市场。
 
