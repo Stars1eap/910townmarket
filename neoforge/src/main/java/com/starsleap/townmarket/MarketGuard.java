@@ -186,8 +186,11 @@ public final class MarketGuard extends PathfinderMob implements RangedAttackMob 
         if (!getMainHandItem().is(weapon) || !getMainHandItem().isEnchanted()) {
             setItemSlot(EquipmentSlot.MAINHAND, weapon.getDefaultInstance());
         }
+        if (holdsGuardBow() && getOffhandItem().is(Items.SHIELD)) {
+            setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
+        }
         LivingEntity target = getTarget();
-        if (isRangedRole() || onPlannedWallRoute() && target != null) {
+        if (isStationaryArcher() || onPlannedWallRoute() && target != null) {
             getNavigation().stop();
         }
         if (target != null && isThreat(level, target)) {
@@ -237,8 +240,8 @@ public final class MarketGuard extends PathfinderMob implements RangedAttackMob 
         }
         if (level.getChunkSource().getChunkNow(post.getX() >> 4, post.getZ() >> 4) == null) return;
         if (returnStartTick < 0) returnStartTick = tickCount;
-        if (isRangedRole() || tickCount - returnStartTick >= 100 || getNavigation().isStuck()) {
-            BlockPos destination = nearbyPatrolGround(level, post, isRangedRole() ? 1 : 3);
+        if (isStationaryArcher() || tickCount - returnStartTick >= 100 || getNavigation().isStuck()) {
+            BlockPos destination = nearbyPatrolGround(level, post, isStationaryArcher() ? 1 : 3);
             if (destination != null) {
                 getNavigation().stop();
                 teleportTo(destination.getX() + 0.5, destination.getY(), destination.getZ() + 0.5);
@@ -318,20 +321,18 @@ public final class MarketGuard extends PathfinderMob implements RangedAttackMob 
                 EquipmentSlot.FEET,
                 new ItemStack("哨塔".equals(role) ? Items.CHAINMAIL_BOOTS : Items.IRON_BOOTS)
         );
-        if (!"哨塔".equals(role)) {
-            guard.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
-        }
+        guard.setItemSlot(EquipmentSlot.OFFHAND, guard.holdsGuardBow() ? ItemStack.EMPTY : new ItemStack(Items.SHIELD));
         for (EquipmentSlot slot : EquipmentSlot.values()) {
             guard.setDropChance(slot, 0.0F);
         }
     }
 
-    public boolean isRangedRole() {
+    private boolean isStationaryArcher() {
         return "哨塔".equals(role());
     }
 
     public boolean holdsGuardBow() {
-        return isRangedRole() || "城墙巡逻".equals(role()) || role().endsWith(BOW_SUFFIX);
+        return isStationaryArcher() || "城墙巡逻".equals(role()) || role().endsWith(BOW_SUFFIX);
     }
 
     private boolean isCaptain() {
@@ -348,7 +349,7 @@ public final class MarketGuard extends PathfinderMob implements RangedAttackMob 
     }
 
     private double rangedDistance() {
-        return isRangedRole() ? 56.0 : 36.0;
+        return isStationaryArcher() || onPlannedWallRoute() ? 56.0 : 36.0;
     }
 
     String role() {

@@ -29,6 +29,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.HashSet;
 import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -45,6 +47,7 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
     private final Map<Identifier, StructureTemplate> fittedTemplates = new HashMap<>();
     private final Map<Identifier, Vec3i> sizes = new HashMap<>();
     private final int townX;
+    private final boolean finishedRoads;
 
     private TownGenerationPlan(StructureTemplateManager templates, long seed,
                                MarketTownHeightGrid heights) {
@@ -53,7 +56,7 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
             templates.get(id).ifPresent(template -> {
                 sizes.put(id, template.getSize());
                 if (heights.expanded() && id.getPath().startsWith("imported/")) {
-                    captureFoundation(id, template, heights.landscaped());
+                    captureFoundation(id, template, heights.landscaped(), heights.finishedRoads());
                 }
                 if (heights.wide() && id.getPath().endsWith("chinese_street_lantern")) {
                     captureDetail(template, TownMarketTownBuilder.LANTERN_ARM, new BlockPos(0, 0, 3), new Vec3i(3, 8, 4));
@@ -65,6 +68,7 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
         }
         BlockPos origin = heights.origin();
         townX = origin.getX();
+        finishedRoads = heights.finishedRoads();
         int extent = heights.extent();
         BoundingBox area = new BoundingBox(origin.getX() - extent, Integer.MIN_VALUE,
                 origin.getZ() - extent, origin.getX() + extent, Integer.MAX_VALUE, origin.getZ() + extent);
@@ -100,7 +104,7 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
         sizes.put(id, size);
     }
 
-    private void captureFoundation(Identifier id, StructureTemplate template, boolean landscaped) {
+    private void captureFoundation(Identifier id, StructureTemplate template, boolean landscaped, boolean finishedRoads) {
         CompoundTag tag = template.save(new CompoundTag());
         ListTag blocks = tag.getListOrEmpty("blocks");
         ListTag palette = tag.getListOrEmpty("palette");
@@ -162,6 +166,9 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
             int x = pos.getIntOr(0, 0);
             int y = pos.getIntOr(1, 0);
             int z = pos.getIntOr(2, 0);
+            // The redesigned crossing authors its own deck and supported railings.
+            // Keep the blueprint's masonry and beams, not the old deck's trim or lamps.
+            if (finishedRoads && path.endsWith("medieval_bridge") && y >= 8) continue;
             var materialState = palette.getCompoundOrEmpty(block.getIntOr("state", 0));
             String materialId = materialState.getStringOr("id", "");
             if (ruinBedState >= 0 && y == 0 && materialId.equals("minecraft:water")) {
@@ -242,25 +249,40 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
         synchronized (PLANS) {
             worldPlans = PLANS.computeIfAbsent(templates, ignored -> new ConcurrentHashMap<>());
         }
-        Key key = new Key(seed, heights.origin(), heights.extent(), heights.farmApproaches(), heights.gradedStreets());
+        Key key = new Key(seed, heights.origin(), heights.extent(), heights.farmApproaches(),
+                heights.gradedStreets(), heights.finishedRoads());
         return worldPlans.computeIfAbsent(key, ignored -> new TownGenerationPlan(templates, key.seed(), heights));
     }
 
-    void placeChunk(WorldGenLevel world, ChunkPos chunk, BoundingBox bounds) {
+    Set<BlockPos> placeChunk(WorldGenLevel world, ChunkPos chunk, BoundingBox bounds) {
         List<Placement> placements = chunks.get(chunk.pack());
         if (placements == null) {
-            return;
+            return Set.of();
         }
         var templates = TownMarketTownBuilder.templatePlacer(world, fittedTemplates);
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         // At top_layer_modification the live surface includes trees and other features.
         // Clear it before any of the town's own templates or garden trees are placed.
-        clearColumns.getOrDefault(chunk.pack(), Map.of()).forEach((position, bottom) -> {
+        Map<Long, Integer> columns = clearColumns.getOrDefault(chunk.pack(), Map.of());
+        int topSection = finishedRoads ? world.getChunk(chunk.x(), chunk.z()).getHighestFilledSectionIndex() : -1;
+        int highestOccupiedY = topSection < 0 ? world.getMinY() - 1
+                : world.getMinY() + (topSection + 1) * 16 - 1;
+        columns.forEach((position, bottom) -> {
             int x = ChunkPos.getX(position);
             int z = ChunkPos.getZ(position);
-            int top = Math.min(bounds.maxY(), world.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1);
-            for (int y = Math.max(bottom, bounds.minY()); y <= top; y++) {
-                world.setBlock(cursor.set(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            // Scan through the highest occupied section, including isolated blocks
+            // that an in-progress worldgen heightmap may not yet know about.
+            int top = Math.min(bounds.maxY(), finishedRoads ? highestOccupiedY
+                    : world.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1);
+            int lowest = Math.max(bottom, bounds.minY());
+            for (int y = lowest; y <= top; y++) {
+                cursor.set(x, y, z);
+                if (!world.getBlockState(cursor).isAir()) {
+                    world.setBlock(cursor, Blocks.AIR.defaultBlockState(), 2);
+                }
+            }
+            if (finishedRoads && lowest <= top && lowest > bounds.minY()) {
+                grassExposedDirt(world, cursor.set(x, lowest - 1, z));
             }
         });
         townFoundations.getOrDefault(chunk.pack(), Map.of()).forEach((position, column) -> {
@@ -287,21 +309,42 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
                 MarketOutpostDecorations.nameStockChest(chest, townX);
             }
         }
+        if (!finishedRoads || columns.isEmpty()) return Set.of();
+        var placedLogs = new HashSet<BlockPos>();
+        scanCanopy(world, columns, (pos, state) -> {
+            if (state.is(net.minecraft.tags.BlockTags.LOGS)) placedLogs.add(pos.immutable());
+        });
+        return placedLogs;
     }
 
-    void clearLateCanopy(net.minecraft.server.level.ServerLevel level, ChunkPos chunk) {
+    private static void grassExposedDirt(net.minecraft.world.level.LevelAccessor world, BlockPos ground) {
+        var state = world.getBlockState(ground);
+        if (state.is(Blocks.DIRT) || state.is(Blocks.COARSE_DIRT) || state.is(Blocks.ROOTED_DIRT)) {
+            world.setBlock(ground, Blocks.GRASS_BLOCK.defaultBlockState(), 2);
+        }
+    }
+
+    private static void scanCanopy(net.minecraft.world.level.LevelAccessor level, Map<Long, Integer> columns,
+                                   java.util.function.BiConsumer<BlockPos, BlockState> inspect) {
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
-        clearColumns.getOrDefault(chunk.pack(), Map.of()).forEach((column, bottom) -> {
+        columns.forEach((column, bottom) -> {
             int x = ChunkPos.getX(column);
             int z = ChunkPos.getZ(column);
-            int top = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
+            int top = Math.min(level.getMaxY(), level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z));
             for (int y = Math.max(bottom, level.getMinY()); y < top; y++) {
-                var state = level.getBlockState(cursor.set(x, y, z));
-                if (state.is(net.minecraft.tags.BlockTags.LEAVES)
-                        && !state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.PERSISTENT)) {
-                    level.setBlock(cursor, Blocks.AIR.defaultBlockState(), 2);
-                }
+                inspect.accept(cursor.set(x, y, z), level.getBlockState(cursor));
             }
+        });
+    }
+
+    void clearLateCanopy(net.minecraft.server.level.ServerLevel level, ChunkPos chunk, Set<BlockPos> placedLogs) {
+        scanCanopy(level, clearColumns.getOrDefault(chunk.pack(), Map.of()), (pos, state) -> {
+            boolean naturalLeaves = state.is(net.minecraft.tags.BlockTags.LEAVES)
+                    && !state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.PERSISTENT);
+            boolean lateLog = finishedRoads && state.is(net.minecraft.tags.BlockTags.LOGS) && !placedLogs.contains(pos);
+            if (!naturalLeaves && !lateLog) return;
+            level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+            if (lateLog && level.getBlockState(pos).isAir()) grassExposedDirt(level, pos.below());
         });
     }
 
@@ -400,7 +443,8 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
         }
     }
 
-    private record Key(long seed, BlockPos origin, int extent, boolean farmApproaches, boolean gradedStreets) {
+    private record Key(long seed, BlockPos origin, int extent, boolean farmApproaches, boolean gradedStreets,
+                       boolean finishedRoads) {
     }
 
     private interface Placement {

@@ -117,6 +117,7 @@ public final class TownMarketMod {
         NeoForge.EVENT_BUS.addListener(TownDefense::protectResident);
         NeoForge.EVENT_BUS.addListener(TownDefense::checkGuardArrow);
         NeoForge.EVENT_BUS.addListener(TownMarketMod::onPlayerLogin);
+        NeoForge.EVENT_BUS.addListener(TownMarketMod::onPlayerLogout);
         NeoForge.EVENT_BUS.addListener(TownMarketMod::onChangedDimension);
         NeoForge.EVENT_BUS.addListener(TownMarketMod::onServerTick);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, TownPopulation::onLoaded);
@@ -202,6 +203,7 @@ public final class TownMarketMod {
                                             () -> Component.literal(
                                                     "910 管理员命令\n"
                                                             + "/910 admin guide - 打开管理员指南\n"
+                                                            + "/910 admin stall locate|tp-structure|refresh - 管理主世界城镇\n"
                                                             + "/910 admin book <玩家> - 发放终端\n"
                                                             + "/910 admin bookall - 给在线玩家发终端\n"
                                                             + "/910 admin access grant|revoke <玩家>\n"
@@ -966,6 +968,49 @@ public final class TownMarketMod {
         }
     }
 
+    // Server-thread session state, never inherited by another world or written to disk.
+    private static final java.util.Set<java.util.UUID> PLAYERS_IN_TOWN = new java.util.HashSet<>();
+
+    private static void onPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        PLAYERS_IN_TOWN.remove(event.getEntity().getUUID());
+    }
+
+    private static void updateTownPresence(MinecraftServer server) {
+        ServerLevel overworld = server.overworld();
+        BlockPos origin = MarketOutpostWorldgen.resolvedOrigin(overworld);
+        if (origin == null) return; // Location is resolved asynchronously on world startup.
+        MarketTownHeightGrid terrain = MarketOutpostWorldgen.compactTerrain(overworld);
+        int extent = terrain == null ? MarketTownHeightGrid.LEGACY_EXTENT : terrain.extent();
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            BlockPos position = player.blockPosition();
+            if (player.level() == overworld && TownTerritory.contains(origin.getX(), origin.getZ(), extent,
+                    position.getX(), position.getZ())) {
+                if (PLAYERS_IN_TOWN.add(player.getUUID())) {
+                    player.sendSystemMessage(townEntryNotice());
+                }
+            } else {
+                PLAYERS_IN_TOWN.remove(player.getUUID());
+            }
+        }
+    }
+
+    private static Component townEntryNotice() {
+        int trim = 0xB58A50;
+        int gold = 0xFFD478;
+        int ivory = 0xFFF1CD;
+        return Component.literal("╔══════════════ ◆ ══════════════╗\n").withColor(trim)
+                .append(Component.literal("║  "))
+                .append(Component.translatable("message.townmarket910.enter_town.notice").withColor(gold))
+                .append(Component.literal("\n║  "))
+                .append(Component.translatable("message.townmarket910.enter_town.name")
+                        .withColor(gold).withStyle(ChatFormatting.BOLD))
+                .append(Component.literal("\n║  "))
+                .append(Component.translatable("message.townmarket910.enter_town").withColor(ivory))
+                .append(Component.literal("\n║  "))
+                .append(Component.translatable("message.townmarket910.enter_town.rules").withColor(ivory))
+                .append(Component.literal("\n╚═════════════════════════════╝"));
+    }
+
     private static void onPlayerLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             MarketState team = store.teamFor(player.getUUID());
@@ -1023,8 +1068,8 @@ public final class TownMarketMod {
         VendorService.reset();
         TownNpcLoader.reset();
         MarketOutpostWorldgen.reset();
+        PLAYERS_IN_TOWN.clear();
         SkinAutoMapper.reset();
-        VillageMarketCommands.resetRuntimeState();
         MarketCatalog.clearCache();
         MarketValuation.clearCache();
         Path worldData = server.getWorldPath(LevelResource.ROOT)
@@ -1139,6 +1184,7 @@ public final class TownMarketMod {
     private static void onServerTick(ServerTickEvent.Post event) {
         MarketOutpostDecorations.cleanMarketCanopies(event.getServer());
         TownNpcLoader.tick(event.getServer());
+        updateTownPresence(event.getServer());
         tickCounter++;
         if (tickCounter < 100) {
             return;
@@ -2424,6 +2470,13 @@ public final class TownMarketMod {
         ).withStyle(ChatFormatting.RED));
     }
 
+    private static boolean hasTerminalAccess(ServerPlayer player) {
+        // Creative does not grant server permissions, and testing must not persist
+        // authorization if the operator leaves Creative or loses operator access.
+        return store.isAuthorized(player.getUUID()) || player.isCreative()
+                && player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER);
+    }
+
     static boolean requireMarketBook(ServerPlayer player) {
         if (!hasMarketBook(player)) {
             player.sendSystemMessage(Component.literal(
@@ -2438,7 +2491,7 @@ public final class TownMarketMod {
             ).withStyle(ChatFormatting.RED));
             return false;
         }
-        if (!store.isAuthorized(player.getUUID())) {
+        if (!hasTerminalAccess(player)) {
             player.sendSystemMessage(Component.literal(
                     "当前服务器存档没有你的 910菜市场授权。"
                             + "终端物品本身不提供跨存档或跨服权限，请在本服重新制作或联系团队管理员发放。"
@@ -2458,12 +2511,11 @@ public final class TownMarketMod {
             sendCraftingHelp(player);
             return;
         }
-        if (!store.isAuthorized(player.getUUID())) {
+        if (!hasTerminalAccess(player)) {
             player.sendSystemMessage(Component.literal(
                     "这个终端没有当前存档的服务器授权，不能打开市场。"
                             + "请在当前服务器重新制作，或由团队管理员发放。"
             ).withStyle(ChatFormatting.RED));
-            sendCraftingHelp(player);
             return;
         }
         if (!store.hasTeam(player.getUUID())) {
@@ -2757,6 +2809,9 @@ public final class TownMarketMod {
     }
 
     private static boolean upgradeLegacyTerminal(ServerPlayer player) {
+        // Preserve locally authorized legacy items without letting an old item
+        // marker re-grant revoked access or grant it in a different save.
+        if (!store.isAuthorized(player.getUUID())) return false;
         Inventory inventory = player.getInventory();
         for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
             ItemStack stack = inventory.getItem(slot);
@@ -2775,8 +2830,6 @@ public final class TownMarketMod {
             if (stack.isEmpty()) {
                 inventory.setItem(slot, ItemStack.EMPTY);
             }
-            authorizeMarketAccess(player);
-            dirty = true;
             giveTerminal(player, false);
             player.sendSystemMessage(Component.literal(
                     "旧版 910菜市场书已自动换成 910菜市场终端。"

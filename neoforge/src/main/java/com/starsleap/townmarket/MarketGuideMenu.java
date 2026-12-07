@@ -38,8 +38,6 @@ public final class MarketGuideMenu extends TownMarketMenu {
         TEAM_DISBAND,
         TEAM_AMOUNT,
         OUTPOSTS,
-        OUTPOST_LIST,
-        OUTPOST_ACTIONS,
         MAINTENANCE,
         CONFIG_PACKS,
         CONFIG_PACK_ACTIONS,
@@ -481,42 +479,23 @@ public final class MarketGuideMenu extends TownMarketMenu {
             case OUTPOSTS -> List.of(
                     adminEntry(
                             "admin:outposts:probe-world-town",
-                            "探测最近城镇",
+                            "定位主世界城镇",
                             worldTownProbe,
                             Items.SPYGLASS
                     ),
                     adminEntry(
                             "admin:outposts:force-teleport-world-town",
-                            "强制传送到最近城镇",
-                            "定位城镇并传送自己到主世界北门外道路的固定落脚点。",
+                            "传送到主世界城镇",
+                            "传送到主世界北门外道路，自动寻找可站立的落点。",
                             Items.ENDER_PEARL
                     ),
                     adminEntry(
-                            "admin:outposts:list",
-                            "列出全部城镇",
-                            "列出当前存档已登记的 910 城镇，并按北门内主街落点计算距离。",
-                            Items.MAP
-                    ),
-                    adminEntry(
-                            "admin:outposts:select",
-                            "按编号传送",
-                            "打开城镇列表，选择具体编号后传送到北门内主街。",
-                            Items.COMPASS
-                    ),
-                    adminEntry(
                             "admin:outposts:refresh",
-                            "强制刷新结构",
+                            "刷新已加载的城镇",
                             "只重载已生成建筑的旗帜、库存和 NPC，不会补建地块。",
                             Items.REDSTONE_LAMP
                     )
             );
-            case OUTPOST_LIST -> outpostEntries();
-            case OUTPOST_ACTIONS -> List.of(adminEntry(
-                    "admin:outpost-teleport",
-                    "传送到该城镇",
-                    "传送到当前选择城镇的北门内主街。编号：" + adminTarget,
-                    Items.ENDER_PEARL
-            ));
             case MAINTENANCE -> List.of(
                     adminEntry(
                             "admin:maintenance:configpacks",
@@ -852,30 +831,6 @@ public final class MarketGuideMenu extends TownMarketMenu {
         );
     }
 
-    private List<Entry> outpostEntries() {
-        List<VillageMarketCommands.StallSummary> stalls =
-                VillageMarketCommands.summaries(player);
-        if (stalls.isEmpty()) {
-            return List.of(adminEntry(
-                    "admin:noop",
-                    "没有已记录城镇",
-                    "城镇属于世界生成结构；使用当前版本创建新世界，接近后自动登记。",
-                    Items.BARRIER
-            ));
-        }
-        return stalls.stream()
-                .limit(ADMIN_LIST_LIMIT)
-                .map(stall -> adminEntry(
-                        "admin:outpost:" + stall.index(),
-                        "城镇 " + stall.index(),
-                        stall.dimension() + " · 地表坐标 "
-                                + stall.pos().getX() + ", " + stall.pos().getZ()
-                                + " · 距离 " + (int) stall.distance() + " 格",
-                        Items.LANTERN
-                ))
-                .toList();
-    }
-
     private static Entry adminEntry(String command, String label, String description, Item icon) {
         return new Entry(command, description, icon, label);
     }
@@ -932,8 +887,6 @@ public final class MarketGuideMenu extends TownMarketMenu {
             case TEAM_CHANNELS -> "选择团队渠道";
             case TEAM_CHANNEL_ACTIONS -> "团队渠道操作";
             case TEAM_DISBAND -> "确认强制解散团队";
-            case OUTPOST_LIST -> "选择要传送的城镇";
-            case OUTPOST_ACTIONS -> "城镇传送操作";
             case CONFIG_PACKS -> "选择 910 配置包";
             case CONFIG_PACK_ACTIONS -> "配置包操作";
             case DANGER -> "危险操作确认";
@@ -952,7 +905,6 @@ public final class MarketGuideMenu extends TownMarketMenu {
             case TEAM_MEMBERS, TEAM_CHANNELS, TEAM_DISBAND -> AdminView.TEAM_ACTIONS;
             case TEAM_MEMBER_ACTIONS -> AdminView.TEAM_MEMBERS;
             case TEAM_CHANNEL_ACTIONS -> AdminView.TEAM_CHANNELS;
-            case OUTPOST_LIST, OUTPOST_ACTIONS -> AdminView.OUTPOSTS;
             case CONFIG_PACKS -> AdminView.MAINTENANCE;
             case CONFIG_PACK_ACTIONS -> AdminView.CONFIG_PACKS;
             case OVERVIEW -> AdminView.OVERVIEW;
@@ -1083,25 +1035,12 @@ public final class MarketGuideMenu extends TownMarketMenu {
                         ""
                 );
             }
-            case "admin:outposts:list" -> executeAdminCommand(
-                    actor,
-                    "910 admin stall list",
-                    AdminView.OUTPOSTS,
-                    ""
-            );
             case "admin:outposts:probe-world-town" -> probeWorldTown(actor);
             case "admin:outposts:force-teleport-world-town" -> VillageMarketCommands.forceTeleportWorldTown(actor);
-            case "admin:outposts:select" -> switchAdminView(AdminView.OUTPOST_LIST, "");
             case "admin:outposts:refresh" -> executeAdminCommand(
                     actor,
                     "910 admin stall refresh",
                     AdminView.OUTPOSTS,
-                    ""
-            );
-            case "admin:outpost-teleport" -> executeAdminCommand(
-                    actor,
-                    "910 admin stall tp " + adminTarget,
-                    AdminView.OUTPOST_LIST,
                     ""
             );
             case "admin:players-global:bookall" -> executeAdminCommand(
@@ -1310,12 +1249,6 @@ public final class MarketGuideMenu extends TownMarketMenu {
                     command.substring("admin:config-pack:".length())
             );
             return;
-        }
-        if (command.startsWith("admin:outpost:")) {
-            switchAdminView(
-                    AdminView.OUTPOST_ACTIONS,
-                    command.substring("admin:outpost:".length())
-            );
         }
     }
 

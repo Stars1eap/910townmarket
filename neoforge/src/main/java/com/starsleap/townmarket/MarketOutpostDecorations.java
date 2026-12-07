@@ -8,30 +8,30 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
 import java.util.Map;
 import java.util.Queue;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.level.storage.LevelData;
 
 final class MarketOutpostDecorations {
     private static final Map<MinecraftServer, Queue<MarketCanopyCleanup>> MARKET_CLEANUPS = new ConcurrentHashMap<>();
 
-    private record MarketCanopyCleanup(ServerLevel level, ChunkPos chunk, MarketTownHeightGrid terrain) {
+    private record MarketCanopyCleanup(ServerLevel level, ChunkPos chunk, MarketTownHeightGrid terrain, Set<BlockPos> placedLogs) {
     }
 
     private MarketOutpostDecorations() {
     }
 
-    static void queueMarketCanopyCleanup(ServerLevel level, ChunkPos chunk, MarketTownHeightGrid terrain) {
+    static void queueMarketCanopyCleanup(ServerLevel level, ChunkPos chunk, MarketTownHeightGrid terrain, Set<BlockPos> placedLogs) {
         BlockPos origin = terrain.origin();
         if (!terrain.expanded()) return;
         if (!terrain.landscaped() && (chunk.getMaxBlockX() < origin.getX() - 32
                 || chunk.getMinBlockX() > origin.getX() + 32 || chunk.getMaxBlockZ() < origin.getZ() + 32
                 || chunk.getMinBlockZ() > origin.getZ() + 77)) return;
         MARKET_CLEANUPS.computeIfAbsent(level.getServer(), ignored -> new ConcurrentLinkedQueue<>())
-                .add(new MarketCanopyCleanup(level, chunk, terrain));
+                .add(new MarketCanopyCleanup(level, chunk, terrain, placedLogs));
     }
 
     static void cleanMarketCanopies(MinecraftServer server) {
@@ -49,7 +49,7 @@ final class MarketOutpostDecorations {
             }
             if (task.terrain().landscaped()) {
                 TownGenerationPlan.get(level.getStructureTemplateManager(), level.getSeed(), task.terrain())
-                        .clearLateCanopy(level, pos);
+                        .clearLateCanopy(level, pos, task.placedLogs());
                 continue;
             }
             BlockPos origin = task.terrain().origin();
@@ -76,13 +76,9 @@ final class MarketOutpostDecorations {
         MARKET_CLEANUPS.remove(server);
     }
 
-    static BlockPos townArrival(ServerLevel level, BlockPos origin) {
-        return origin.offset(0, 0, northGate(level) + 18);
-    }
-
     static BlockPos northApproach(ServerLevel level, BlockPos origin) {
         MarketTownHeightGrid terrain = MarketOutpostWorldgen.compactTerrain(level);
-        if (terrain != null && terrain.landscaped()) return TownMarketTownBuilder.northRoadEnd(terrain);
+        if (terrain != null && terrain.landscaped()) return TownMarketTownBuilder.northGateApproach(terrain);
         return origin.offset(0, 0, northGate(level) - (MarketOutpostWorldgen.isCompact(level) ? 21 : 42));
     }
 
@@ -102,21 +98,6 @@ final class MarketOutpostDecorations {
         var chunk = level.getChunkSource().getChunkNow(center.x(), center.z());
         return chunk != null && chunk.getBlockState(completionMarker(origin, level.getMinY()))
                 .is(Blocks.BEDROCK);
-    }
-
-    static void setTownSpawn(ServerLevel level, BlockPos origin) {
-        BlockPos approach = northApproach(level, origin);
-        int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, approach.getX(), approach.getZ());
-        BlockPos spawn = TownMarketTownBuilder.findSpawnNear(level, approach.atY(y), 8);
-        if (spawn == null) {
-            return;
-        }
-        LevelData.RespawnData data = LevelData.RespawnData.of(level.dimension(), spawn, 0.0F, 0.0F);
-        level.setRespawnData(data);
-        if (level.getLevelData() instanceof net.minecraft.world.level.storage.WritableLevelData writable) {
-            writable.setSpawn(data);
-        }
-        TownMarketMod.LOGGER.info("Using the north approach outside the 910 city as the world spawn: {}", spawn);
     }
 
     static void repair(ServerLevel level, BlockPos origin) {

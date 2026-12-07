@@ -51,7 +51,7 @@ public final class MarketGuardRenderer extends HumanoidMobRenderer<
     @Override
     public void extractRenderState(MarketGuard guard, HumanoidRenderState state, float partialTick) {
         super.extractRenderState(guard, state, partialTick);
-        state.setRenderData(ARCHER, guard.isRangedRole());
+        state.setRenderData(ARCHER, guard.holdsGuardBow());
     }
 
     @Override

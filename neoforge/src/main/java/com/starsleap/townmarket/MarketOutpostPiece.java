@@ -23,6 +23,7 @@ public final class MarketOutpostPiece extends StructurePiece {
     private static final String EXTENT_KEY = "TownExtent";
     private static final String FARM_APPROACHES_KEY = "FarmApproaches";
     private static final String GRADED_STREETS_KEY = "GradedStreets";
+    private static final String FINISHED_ROADS_KEY = "FinishedRoads";
     private static final String HARBOR_KEY = "Harbor";
     private final BlockPos townOrigin;
     private final MarketTownHeightGrid heights;
@@ -67,7 +68,8 @@ public final class MarketOutpostPiece extends StructurePiece {
                                 Direction.from3DDataValue(data[3])))
                         .filter(harbor -> harbor.seaward().getAxis().isHorizontal()).orElse(null),
                 tag.getBooleanOr(FARM_APPROACHES_KEY, false),
-                tag.getBooleanOr(GRADED_STREETS_KEY, false)
+                tag.getBooleanOr(GRADED_STREETS_KEY, false),
+                tag.getBooleanOr(FINISHED_ROADS_KEY, false)
         );
     }
 
@@ -118,6 +120,9 @@ public final class MarketOutpostPiece extends StructurePiece {
             if (heights.gradedStreets()) {
                 tag.putBoolean(GRADED_STREETS_KEY, true);
             }
+            if (heights.finishedRoads()) {
+                tag.putBoolean(FINISHED_ROADS_KEY, true);
+            }
             if (heights.harbor() != null) {
                 var harbor = heights.harbor();
                 tag.putIntArray(HARBOR_KEY, new int[]{harbor.x(), harbor.z(), harbor.waterY(),
@@ -144,8 +149,8 @@ public final class MarketOutpostPiece extends StructurePiece {
                     .anyMatch(piece -> piece instanceof MarketOutpostPiece legacy && !legacy.tiled)) {
                 return;
             }
-            TownGenerationPlan.get(world, heights).placeChunk(world, chunkPos, chunkBounds);
-            MarketOutpostDecorations.queueMarketCanopyCleanup(world.getLevel(), chunkPos, heights);
+            var placedLogs = TownGenerationPlan.get(world, heights).placeChunk(world, chunkPos, chunkBounds);
+            MarketOutpostDecorations.queueMarketCanopyCleanup(world.getLevel(), chunkPos, heights, placedLogs);
         } else {
             TownMarketTownBuilder.build(
                     townOrigin,

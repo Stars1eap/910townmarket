@@ -106,23 +106,7 @@ final class MarketOutpostWorldgen {
                     origin, MarketTownPlacement.sourceChunk(level.getChunkSource().randomState(),
                             level.getChunkSource().getGeneratorState().getDimensionOrigin()));
             TownNpcLoader.register(level, origin);
-            if (MarketTownPlacement.usesLandscape(level.getChunkSource().randomState())) {
-                VillageMarketStall.rememberPlacement(level, origin);
-                return;
-            }
-            if (VillageMarketStall.isRecorded(level, origin)) {
-                return;
-            }
-            BlockPos approach = MarketOutpostDecorations.northApproach(level, origin);
-            loadChunks(level, ChunkPos.containing(approach), 1).whenComplete((loaded, loadError) -> {
-                if (loadError == null && !VillageMarketStall.isRecorded(level, origin)) {
-                    MarketOutpostDecorations.setTownSpawn(level, origin);
-                    VillageMarketStall.rememberPlacement(level, origin);
-                } else if (loadError != null) {
-                    TownMarketMod.LOGGER.warn("Failed to prepare the 910 town spawn at {}", approach, loadError);
-                    VillageMarketStall.rememberPlacement(level, origin);
-                }
-            });
+            VillageMarketStall.rememberPlacement(level, origin);
         }));
     }
 

@@ -180,7 +180,6 @@ if (town.includes("fillVacantLots(city, random);")) {
   fail("Procedural vacant-lot clutter was reintroduced");
 }
 for (const marker of [
-  "TELEPORT_LOAD_RADIUS = 2",
   "NO_LEGACY_IMPORT",
   "NpcAiThrottle.canRepath",
   "hasSpawnRoom",
@@ -201,6 +200,20 @@ for (const marker of [
   } else if (!all.includes(marker)) {
     fail(`Release invariant missing: ${marker}`);
   }
+}
+for (const obsolete of ["list", "nearest", "tp-nearest", "tp", "rebuild"]) {
+  if (commands.includes(`literal("${obsolete}")`)) fail(`Obsolete town command: ${obsolete}`);
+}
+for (const active of ["locate", "tp-structure", "refresh"]) {
+  if (!commands.includes(`literal("${active}")`)) fail(`Missing administrator town command: ${active}`);
+}
+if (!commands.includes(".requires(VillageMarketCommands::isAdmin)")
+    || !commands.includes("getCollisionShape") || !commands.includes("getWorldBorder()")) {
+  fail("Town teleport must require operator access and validate the landing surface and border");
+}
+if (!worldgenStructure.includes("MIN_SPAWN_CLEARANCE = 4000")
+    || !worldgenStructure.includes("TownTerritory.distanceTo(")) {
+  fail("New town boundaries must stay at least 4000 horizontal blocks from world spawn");
 }
 if (commands.includes("backfillNow(") || commands.includes("placeAtPlayer(")) {
   fail("Removed old-save backfill/runtime construction was reintroduced");

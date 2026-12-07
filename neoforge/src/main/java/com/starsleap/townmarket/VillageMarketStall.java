@@ -75,10 +75,6 @@ public final class VillageMarketStall {
         remember(level, floor);
     }
 
-    static boolean isRecorded(ServerLevel level, BlockPos floor) {
-        return TownMarketMod.teamStore().marketStalls.contains(locationKey(level, floor));
-    }
-
     static MarketVendor spawnTownPrincipal(ServerLevel level, BlockPos pos, float yRot) {
         MarketVendor vendor = ModEntities.MARKET_VENDOR.get().spawn(
                 level,

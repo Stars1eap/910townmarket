@@ -1,4 +1,8 @@
 {
+  "message.townmarket910.enter_town.notice": "城镇告示 · 入境提醒",
+  "message.townmarket910.enter_town.name": "910 菜市场城镇",
+  "message.townmarket910.enter_town": "您已进入城镇范围。",
+  "message.townmarket910.enter_town.rules": "请遵守城镇规则。",
   "itemGroup.townmarket910": "910 菜市场",
   "key.townmarket910.open": "打开 910菜市场",
   "item.townmarket910.market_terminal": "910菜市场终端",

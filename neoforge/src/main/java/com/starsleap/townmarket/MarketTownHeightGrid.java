@@ -18,7 +18,8 @@ record MarketTownHeightGrid(
         int extent,
         Harbor harbor,
         boolean farmApproaches,
-        boolean gradedStreets
+        boolean gradedStreets,
+        boolean finishedRoads
 ) {
     static final int STEP = 8;
     static final int EXTENT = 192;

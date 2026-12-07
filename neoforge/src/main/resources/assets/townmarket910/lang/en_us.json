@@ -1,4 +1,8 @@
 {
+  "message.townmarket910.enter_town.notice": "TOWN NOTICE · ARRIVAL",
+  "message.townmarket910.enter_town.name": "910 Town Market",
+  "message.townmarket910.enter_town": "You have entered the town.",
+  "message.townmarket910.enter_town.rules": "Please follow the town rules.",
   "itemGroup.townmarket910": "910 Market",
   "key.townmarket910.open": "Open 910 Market",
   "item.townmarket910.market_terminal": "910 Market Terminal",

@@ -83,15 +83,35 @@ public final class ResidentNpcModel extends HumanoidModel<TownResidentRenderStat
             arm.yRot += (arm == rightArm ? 0.35F : -0.35F) * sip;
             head.xRot -= 0.17F * sip;
         } else if (state.tavernAsleep) {
-            body.xRot = 0.95F;
-            head.xRot = 0.53F;
-            head.zRot = 0.40F;
-            leftArm.xRot = -0.9F;
-            rightArm.xRot = -1.05F;
-            leftLeg.xRot = -1.25F;
-            rightLeg.xRot = -1.25F;
+            // Rotate around the hips; sibling parts do not inherit the torso transform.
+            // Feet stay on the floor, while neck and shoulder anchors move with the torso.
+            float slump = -0.33F + 0.025F * Mth.sin(state.ageInTicks * 0.09F);
+            float sin = Mth.sin(slump);
+            float cos = Mth.cos(slump);
+            body.xRot = slump;
+            body.y = 12.0F * (1.0F - cos);
+            body.z = -12.0F * sin;
+            followTorso(head, 0.0F, 0.0F, sin, cos);
+            followTorso(leftArm, 2.0F, 0.0F, sin, cos);
+            followTorso(rightArm, 2.0F, 0.0F, sin, cos);
+            head.xRot = 0.55F + slump * 0.15F;
+            head.yRot = -0.12F;
+            head.zRot = 0.19F;
+            leftArm.xRot = slump * 0.45F;
+            rightArm.xRot = slump - 0.19F;
+            leftArm.yRot = rightArm.yRot = 0.0F;
+            leftArm.zRot = -0.08F;
+            rightArm.zRot = 0.07F;
+            leftLeg.xRot = rightLeg.xRot = 0.0F;
+            leftLeg.yRot = rightLeg.yRot = 0.0F;
+            leftLeg.zRot = rightLeg.zRot = 0.0F;
         }
         applyRegalia(state);
+    }
+
+    private void followTorso(ModelPart part, float y, float z, float sin, float cos) {
+        part.y = body.y + y * cos - z * sin;
+        part.z = body.z + y * sin + z * cos;
     }
 
     private void applyRegalia(TownResidentRenderState state) {
