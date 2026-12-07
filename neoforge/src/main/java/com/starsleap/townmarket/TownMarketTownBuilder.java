@@ -1792,6 +1792,9 @@ final class TownMarketTownBuilder {
         }
         if (lot.role() != null) {
             BlockPos station = city.landscaped() ? districtNpcStation(lot.name()) : null;
+            if (station != null && city.terrain.chapterTwoLayout() && lot.name().equals("warehouse_forge")) {
+                station = station.below();
+            }
             BlockPos post = station != null ? anchor.offset(districtLocal(station, size, rotation, mirror))
                     : lot.npcY() >= 0 ? anchor.offset(lot.npcX(), lot.npcY(), lot.npcZ())
                     : city.floor.offset(entryX, entryGround + 1, entryZ);
@@ -1922,10 +1925,10 @@ final class TownMarketTownBuilder {
                 rest = new BlockPos(17, 1, 8);
             }
             case "blacksmith" -> {
-                fixture(city, anchor, size, rotation, 15, 2, 13, Blocks.BARREL, true);
-                fixture(city, anchor, size, rotation, 17, 2, 13, Blocks.ANVIL, false);
-                work = new BlockPos(16, 2, 13);
-                rest = new BlockPos(16, 2, 16);
+                fixture(city, anchor, size, rotation, 15, 1, 13, Blocks.BARREL, true);
+                fixture(city, anchor, size, rotation, 17, 1, 13, Blocks.ANVIL, false);
+                work = new BlockPos(16, 1, 13);
+                rest = new BlockPos(16, 1, 16);
             }
             case "baker" -> {
                 fixture(city, anchor, size, rotation, 4, 1, 12, Blocks.COMPOSTER, false);
@@ -1979,8 +1982,17 @@ final class TownMarketTownBuilder {
                 fixture(city, anchor, size, rotation, 16, 1, 5, Blocks.BARREL, true);
             }
             case "warehouse_forge" -> {
-                fixture(city, anchor, size, rotation, 15, 2, 15, Blocks.BLAST_FURNACE, false);
-                fixture(city, anchor, size, rotation, 17, 2, 15, Blocks.SMITHING_TABLE, true);
+                int y = city.terrain.chapterTwoLayout() ? 1 : 2;
+                if (city.terrain.chapterTwoLayout()) {
+                    // Lift only the middle strip of rug. The service post and its two routine stops
+                    // must be on the spruce floor, not in the unsupported block above the carpet.
+                    for (int z = 13; z <= 16; z++) {
+                        city.setter.set(anchor.offset(districtLocal(new BlockPos(16, y, z), size, rotation)),
+                                Blocks.AIR.defaultBlockState());
+                    }
+                }
+                fixture(city, anchor, size, rotation, 15, y, 15, Blocks.BLAST_FURNACE, false);
+                fixture(city, anchor, size, rotation, 17, y, 15, Blocks.SMITHING_TABLE, true);
             }
             case "medieval_grand_warehouse" -> {
                 fixture(city, anchor, size, rotation, 7, 1, 11, Blocks.BARREL, true);

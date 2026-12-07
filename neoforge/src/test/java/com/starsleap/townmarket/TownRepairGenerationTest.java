@@ -372,6 +372,17 @@ public final class TownRepairGenerationTest {
             require(TownWorksPlot.matches(cells, at -> cells.stream().filter(c -> c.pos().equals(at)).findFirst().orElseThrow().done(),
                     TownChapterRules.Phase.BUILDING, TownChapterRules.Phase.DONE), terrain, "world save replay did not accept the completed cells");
         }
+        // A non-air block beneath the authored post is not enough: a carpet has no sturdy top.
+        // Spawn and routine points in the smithy must stand on the actual floor, not above its rug.
+        for (String key : List.of("blacksmith", "routine:blacksmith:work", "routine:blacksmith:rest")) {
+            var foot = posts.get(key);
+            require(foot != null, terrain, "missing smithy station " + key);
+            blocks.placeAround(foot, 2);
+            BlockPos support = foot.below();
+            require(blocks.open(foot) && blocks.at(support).isFaceSturdy(
+                            net.minecraft.world.level.EmptyBlockGetter.INSTANCE, support, Direction.UP),
+                    terrain, key + " must have two clear blocks over a sturdy floor at " + foot + ": " + blocks.at(support));
+        }
         for (var entry : posts.entrySet()) {
             if (!entry.getKey().startsWith("routine:")) continue;
             var pos = entry.getValue();
