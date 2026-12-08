@@ -1,0 +1,89 @@
+WARNING: A restricted method in java.lang.System has been called
+WARNING: java.lang.System::load has been called by net.rubygrapefruit.platform.internal.NativeLibraryLoader in an unnamed module (file:/C:/Users/Starsleap/.gradle/wrapper/dists/gradle-9.5.1-bin/bvvv0hnjcinfezlom7fy9dbyi/gradle-9.5.1/lib/native-platform-0.22-milestone-29.jar)
+WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
+WARNING: Restricted methods will be blocked in a future release unless native access is enabled
+
+> Task :neoforge:createMinecraftArtifacts UP-TO-DATE
+> Task :neoforge:compileJava UP-TO-DATE
+> Task :neoforge:processResources UP-TO-DATE
+> Task :neoforge:classes UP-TO-DATE
+> Task :neoforge:compileTestJava
+> Task :neoforge:processTestResources NO-SOURCE
+> Task :neoforge:testClasses
+> Task :neoforge:finalLayoutTest
+> Task :neoforge:frontageRoutesTest
+
+> Task :neoforge:pinyinDedicatedTest
+Dedicated search works without ICU
+
+> Task :neoforge:procurementPreviewTest
+910 procurement preview isolation, progression, pricing and quota checks passed
+
+> Task :neoforge:roadGradeTest
+TownRoadGrades: ridge, spike, and all reachable endpoints passed
+
+> Task :neoforge:serverStoryTest
+[19:37:07] [main/ERROR]: Failed to save team market data to E:\Codex\temp\tm910-server-story-test17171423551144690891\data\townmarket910\teams.json
+java.nio.file.AccessDeniedException: E:\Codex\temp\tm910-server-story-test17171423551144690891\data\townmarket910\teams.json.tmp
+	at java.base/sun.nio.fs.WindowsException.translateToIOException(WindowsException.java:89)
+	at java.base/sun.nio.fs.WindowsException.rethrowAsIOException(WindowsException.java:103)
+	at java.base/sun.nio.fs.WindowsException.rethrowAsIOException(WindowsException.java:108)
+	at java.base/sun.nio.fs.WindowsFileSystemProvider.newByteChannel(WindowsFileSystemProvider.java:231)
+	at java.base/java.nio.file.spi.FileSystemProvider.newOutputStream(FileSystemProvider.java:426)
+	at java.base/java.nio.file.Files.newOutputStream(Files.java:215)
+	at java.base/java.nio.file.Files.write(Files.java:3174)
+	at java.base/java.nio.file.Files.writeString(Files.java:3368)
+	at com.starsleap.townmarket.TeamStore.save(TeamStore.java:198)
+	at com.starsleap.townmarket.TeamStore.creditStory(TeamStore.java:157)
+	at com.starsleap.townmarket.ServerStoryTest.main(ServerStoryTest.java:78)
+ServerStoryTest passed: 40 steps, personal evidence, trial change, first opening, four rotating receipts, grant persistence, split warehouse delivery and recovery
+
+> Task :neoforge:specialFriendTest
+SpecialFriendTest passed
+
+> Task :neoforge:jarJar NO-SOURCE
+> Task :neoforge:jar
+> Task :neoforge:sourcesJar
+> Task :neoforge:test
+
+> Task :neoforge:townChapterTest
+Chapter sequence, midnight/rollback, reload and cross-world isolation passed.
+
+> Task :neoforge:townLandscapeSiteTest
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.joml.MemUtil$MemUtilUnsafe (file:/C:/Users/Starsleap/.gradle/caches/modules-2/files-2.1/org.joml/joml/1.10.9/438e036486bad66b189bff385dd07dea4f74a146/joml-1.10.9.jar)
+WARNING: Please consider reporting this to the maintainers of class org.joml.MemUtil$MemUtilUnsafe
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+Seed 0: LandscapeSite[origin=BlockPos{x=-4781, y=75, z=3789}, extent=1040] (4.6s)
+Seed 1: LandscapeSite[origin=BlockPos{x=650, y=95, z=5549}, extent=1024] (6.1s)
+Seed 5910233: LandscapeSite[origin=BlockPos{x=-395, y=83, z=-5736}, extent=1048] (15.4s)
+Seed -5910233: LandscapeSite[origin=BlockPos{x=-6086, y=76, z=2261}, extent=1040] (4.9s)
+Seed 7280139842697761397: LandscapeSite[origin=BlockPos{x=5902, y=70, z=-1175}, extent=1048] (4.4s)
+Seed -423805991017416173: LandscapeSite[origin=BlockPos{x=2989, y=94, z=-5946}, extent=1016] (6.2s)
+Seed 8101047852478744681: LandscapeSite[origin=BlockPos{x=5385, y=73, z=-2927}, extent=1048] (5.3s)
+Seed -6557819225417836193: LandscapeSite[origin=BlockPos{x=1092, y=69, z=-5437}, extent=1032] (4.4s)
+Vanilla new-save landscape survey: 8 / 8
+
+> Task :neoforge:townLifeTest
+
+> Task :neoforge:townRepairGenerationTest
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.joml.MemUtil$MemUtilUnsafe (file:/C:/Users/Starsleap/.gradle/caches/modules-2/files-2.1/org.joml/joml/1.10.9/438e036486bad66b189bff385dd07dea4f74a146/joml-1.10.9.jar)
+WARNING: Please consider reporting this to the maintainers of class org.joml.MemUtil$MemUtilUnsafe
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+Chapter works and routine posts: flat, 13 secondary posts
+flat production placement: 1985 blocks/side; civic buildings, watchtowers and road/harbor fixtures checked
+Chapter works and routine posts: rolling, 12 secondary posts
+rolling production placement: 2097 blocks/side; civic buildings, watchtowers and road/harbor fixtures checked
+Chapter works and routine posts: bay, 13 secondary posts
+bay production placement: 2497 blocks/side; civic buildings, watchtowers and road/harbor fixtures checked
+Chapter works and routine posts: two_rivers, 13 secondary posts
+two_rivers production placement: 2097 blocks/side; civic buildings, watchtowers and road/harbor fixtures checked
+
+> Task :neoforge:check
+> Task :neoforge:assemble
+> Task :neoforge:build
+
+BUILD SUCCESSFUL in 1m 42s
+18 actionable tasks: 15 executed, 3 up-to-date
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.5.1/userguide/configuration_cache_enabling.html

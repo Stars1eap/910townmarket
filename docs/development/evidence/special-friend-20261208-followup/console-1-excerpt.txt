@@ -1,0 +1,15 @@
+719: [19:39:49] [Worker-Main-6/WARN] [minecraft/ReloadableServerRegistries]: Found loot table element validation problem in {townmarket910:blocks/town_emblem@minecraft:loot_table}.pools[0].entries[0]: Unreachable entry!
+1437: [19:40:09] [Server thread/INFO] [minecraft/DedicatedServer]: Done (10.133s)! For help, type "help"
+1460: [19:40:11] [Server thread/INFO] [minecraft/MinecraftServer]: System chat: There are 0 of a max of 20 players online:
+1461: [19:40:11] [Server thread/INFO] [minecraft/MinecraftServer]: System chat: /910 townmarket ae warehouse team [grant]
+1462: [19:40:11] [Server thread/INFO] [minecraft/MinecraftServer]: System chat: /910 townmarket ae warehouse team [revoke]
+1463: [19:40:11] [Server thread/INFO] [minecraft/MinecraftServer]: System chat: /910 townmarket ae warehouse team [query] <item>
+1464: [19:40:11] [Server thread/INFO] [minecraft/MinecraftServer]: System chat: /910 townmarket ae warehouse team [deposit] <count>
+1465: [19:40:11] [Server thread/INFO] [minecraft/MinecraftServer]: System chat: /910 townmarket ae warehouse reconcile <receipt> [<observed>]
+1466: [19:40:12] [spark-worker-pool-1-thread-1/INFO] [minecraft/MinecraftServer]: System chat: [?] TPS from last 5s, 10s, 1m, 5m, 15m:
+1467: [19:40:12] [spark-worker-pool-1-thread-1/INFO] [minecraft/MinecraftServer]: System chat: [?]  *20.0, *20.0, *20.0, *20.0, *20.0
+1469: [19:40:12] [spark-worker-pool-1-thread-1/INFO] [minecraft/MinecraftServer]: System chat: [?] Tick durations (min/med/95%ile/max ms) from last 10s, 1m:
+1470: [19:40:12] [spark-worker-pool-1-thread-1/INFO] [minecraft/MinecraftServer]: System chat: [?]  2.0/3.3/45.0/299.8;  2.0/3.3/45.0/299.8
+1476: [19:40:13] [Server thread/INFO] [minecraft/MinecraftServer]: System chat: Saving the game (this may take a moment!)
+1478: [19:40:28] [Server thread/INFO] [minecraft/MinecraftServer]: System chat: Saved the game
+1479: [19:40:28] [Server thread/INFO] [minecraft/MinecraftServer]: System chat: Stopping the server
