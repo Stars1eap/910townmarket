@@ -16,25 +16,24 @@
 - Any change to persistence must include a cross-world isolation check before it
   is considered complete.
 
-## Release workflow
+## Branch and release workflow
 
-- During the current stabilization phase, keep the mod at `0.0.4` until the user
-  explicitly asks to begin `0.0.5` development.
-- Every stabilization build must increment `buildRevision` in
-  `release-manifest.json`, append a build-history entry to
-  `.github/changelogs/v0.0.4.md`, and update `CHANGELOG.md` without changing the
-  mod version.
-- After the user approves the stabilized release, resume semantic version bumps
-  for subsequent user-visible feature versions.
-- After every successful mod build, copy the latest JAR to
-  `C:\Users\Starsleap\Desktop\MC\.minecraft\versions\910菜市场mod-test\mods`
-  and verify that its SHA-256 matches the build output.
-- Remove obsolete or duplicate configuration files from that test instance so
-  the current version can generate its world-scoped defaults. Never remove save
-  worlds unless the user explicitly asks.
-- After each stabilization build, deployment, and verification pass, commit the
-  intended repository changes and push `main` to `origin`. Do not move the
-  published `v0.0.4` tag during stabilization unless the user explicitly asks.
-- For local worldgen playtests, set server and client view distance to 32 chunks
-  and verify that the dedicated test account `TownTester` has level 4 operator
-  access. Local test servers may disable the whitelist and online authentication.
+- This checkout tracks `feature/v0.0.6-special-friend`. Keep candidate commits on
+  that branch. Do not push `main`, merge the branch, move tags or create a
+  GitHub Release unless explicitly requested.
+- Keep `0.0.6-special-friend` until the maintainer requests a version change.
+  When asked to ship a repair, append `-rN` to the candidate version and JAR
+  filename. Do not add `playtest` or rename previously published packages.
+- For a new artifact, record the source commit, SHA-256 and separate build,
+  runtime and human acceptance evidence. Documentation-only changes do not
+  require packaging, deployment or updates to the recorded artifact hash.
+- Deploy only to the confirmed test instance when requested. Keep its previous
+  JAR as a rollback copy and verify deployed SHA-256 against the build output.
+  Never change a live save, production configuration or rollback backup as
+  part of repository cleanup. Do not delete saves without explicit permission.
+- Keep playtests isolated. For worldgen checks use independent random worlds
+  with structures enabled. Record the setup and do not treat automatic checks
+  or zero-player launches as multiplayer acceptance.
+- See [contributor workflow](CONTRIBUTING.md) and the [evidence index](docs/development/README.md).
+  The earlier `0.0.4` stabilization workflow is historical; its records remain
+  under [.github/changelogs](.github/changelogs/).

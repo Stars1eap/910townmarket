@@ -12,7 +12,7 @@
 ./gradlew :neoforge:build
 ```
 
-Windows 使用 `./gradlew.bat :neoforge:build`。构建产物在 `neoforge/build/libs/`，v0.0.6 的文件为 `townmarket910-neoforge-0.0.6.jar`。[GitHub Actions](https://github.com/Stars1eap/townmarket910/actions/workflows/build.yml) 在 `main` 推送、PR 和 `v*` 标签上用 Java 25 构建；CI 产物不是新的正式 Release。
+Windows 使用 `./gradlew.bat :neoforge:build`。构建产物在 `neoforge/build/libs/`，v0.0.6 的文件为 `townmarket910-neoforge-0.0.6.jar`。[GitHub Actions](https://github.com/Stars1eap/townmarket910/actions/workflows/build.yml) 用 Java 25 构建，触发条件是 `main` 推送、`v*` 标签推送、PR 或手动运行。仅推送专属分支不自动触发该构建；CI 产物不是正式 Release。
 
 已准备本地依赖的 Windows 环境可用离线脚本：
 
@@ -22,6 +22,8 @@ Windows 使用 `./gradlew.bat :neoforge:build`。构建产物在 `neoforge/build
 
 离线需要本地 Minecraft 26.3 客户端及依赖库；AE2 编译依赖置于 `libs/`，这不意味着玩家安装时有 AE2 强制前置。
 
+专属篇候选在 `feature/v0.0.6-special-friend` 维护。用 `./gradlew :neoforge:check :neoforge:build`（Windows 用 `./gradlew.bat`）验证实际构建改动，文件名和基线见 [候选清单](release-manifest.json)。仅整理文档则检查链接和差异，不更新构建哈希。不要将发布 JAR 放在源码根目录；Wrapper JAR 和 `libs/` 的编译依赖是例外，应保留。
+
 ## 验证改动
 
 - **地形与城镇**：用彼此独立的随机新档，启用结构生成；记录出生点、选址、布局与复现坐标。检查不同地形下入口、半砖坡道、跨水道路、城墙边坡与港口条件，不只用同一个固定种子。
@@ -30,6 +32,8 @@ Windows 使用 `./gradlew.bat :neoforge:build`。构建产物在 `neoforge/build
 - **先隔离再测试**：不覆盖个人正在使用的存档。为团队并发、重启、区块卸载等场景单独留记录，不拿单人快进替代。
 
 ## 整理版本
+
+专属候选只推自己的分支；不默认合并 `main`、部署、打标签或上传 Release。若维护者明确要求修复包，沿用 `v0.0.6-special-friend-rN` 和 `townmarket910-neoforge-0.0.6-special-friend-rN.jar`，不擅自升到下一个版本。
 
 1. 版本由维护者决定。正式版使用 `vX.Y.Z` 与 `townmarket910-neoforge-X.Y.Z.jar`，同版本修整沿用 `vX.Y.Z-rN` 与 `townmarket910-neoforge-X.Y.Z-rN.jar`。例如历史修整 `v0.0.5-r3`；不要给新包随意添加 `playtest` 后缀。原有归档文件不为对齐命名而重传。
 2. 同步 [CHANGELOG](CHANGELOG.md)、对应的 `.github/changelogs/<tag>.md` 和[开发记录](docs/development/README.md)。按照 [Release 模板](.github/changelogs/TEMPLATE.md) 分开写变化、安装与兼容性、实际验收和已知边界。

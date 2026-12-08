@@ -24,6 +24,8 @@
 
 ---
 
+> **朋友服专属篇 · 开发候选**：`v0.0.6-special-friend` 在独立分支开发，未作为正式版发布。它在现有城镇剧情之后加入镇民供货、旅店试卖、夜市轮换和可选 AE2 团队仓。[从哪里开始](docs/guides/playing.md#服务器专属篇开发候选) · [安装与当前验收状态](docs/development/v0.0.6-special-friend-followup-6.md)
+
 ## 来看看 910
 
 ![从空中俯瞰 910 菜市场的街区、工坊、农田与樱花绿地](docs/repairs/r3-media/civic-aerial.webp)
