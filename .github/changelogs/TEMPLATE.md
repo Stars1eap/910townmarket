@@ -1,34 +1,21 @@
-# vX.Y.Z · Release title — YYYY-MM-DD
+> **[正式版 / 归档预发布] · Minecraft X / NeoForge X / Java X**
 
-## Summary
+# 这次更新的主题
 
-Describe the user-visible outcome in two or three sentences.
+一两句话说明玩家最先能体会到的变化。
 
-## Changes
+## 下载与兼容性
 
-- List every behavior, persistence, compatibility, UI, data, and build change.
+- 在 **Assets** 选择 `townmarket910-neoforge-X.Y.Z.jar`；修整用 `townmarket910-neoforge-X.Y.Z-rN.jar`。写明客户端/服务端要求、升级前备份，以及旧世界是否要新生成布局。
+- 只发布说明时，不重新发布同名文件，也不移动已公开标签。
 
-## Migration
+## 本版玩法与修复
 
-- State whether existing worlds continue working.
-- State which generated configuration files move or are recreated.
-- State whether a new world is required for world-generation changes.
+- 按玩家体验描述新增玩法、修复内容和可选功能的开启条件。
+- 如流程依赖随机生成、时间、版本或前置条件，在这里说明，不暗示所有种子或旧档都可使用。
 
-## Verification
+## 验收与边界
 
-- Gradle build:
-- Release audit:
-- Structure/template audit:
-- JSON/resource validation:
-- Runtime smoke test:
+写实际通过的构建、自动化和实机路线，列出未覆盖情形；有截图或复现记录就链接到 `docs/repairs/`。
 
-## Artifact
-
-- JAR:
-- SHA-256:
-- GitHub tag:
-- Test instance:
-
-## Known limitations
-
-- List anything not tested or intentionally deferred.
+链接到仓库的 `CHANGELOG.md`、版本归档和开发记录。GitHub Release 里用完整链接，避免相对路径找不到当前分支。

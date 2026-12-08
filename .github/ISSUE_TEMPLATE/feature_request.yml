@@ -1,0 +1,16 @@
+name: 玩法与内容提议
+description: 提议镇民故事、建筑、团队经营、文档或可选联动
+title: "[提议] "
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: 想改善的体验
+      description: 玩家现在在哪里遇到什么问题？你希望新增或调整什么？
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: 在游戏里怎样发生
+      description: 可描述参与的镇民、建筑、道具、触发条件、变化结果或其他模组的可选物品 ID。不必提供实现代码。

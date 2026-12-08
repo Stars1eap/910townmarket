@@ -1,6 +1,6 @@
-# Changelog
+# 更新日志
 
-本项目遵循语义化版本命名。日期使用本地开发时间。
+本页保留各阶段的用户可见更新与开发修订。真正可下载安装的版本见[版本归档](docs/releases/README.md)；复现方法、截图及验收边界见[开发记录](docs/development/README.md)。日期使用开发本地时间。
 
 ## 0.0.6 · 剧情更新「街巷有回声」— 2026-12-08
 
@@ -19,7 +19,7 @@
 ### 试玩与验收
 
 - 已找到城、备好材料并按自然昼夜推进时，第二章约 **1～1.5 小时**（估计）；第一章没有固定时长。见[试玩路线、截图与开发记录](docs/repairs/v0.0.6.md)，其中列有两份独立随机档的实机结果及尚未实机覆盖的情形。
-- 适用 Minecraft `26.3` / NeoForge `26.3.0.119` / Java `25`。[GitHub Release](https://github.com/Stars1eap/910townmarket/releases/tag/v0.0.6) 提供 `townmarket910-neoforge-0.0.6.jar`。
+- 适用 Minecraft `26.3` / NeoForge `26.3.0.119` / Java `25`。[GitHub Release](https://github.com/Stars1eap/townmarket910/releases/tag/v0.0.6) 提供 `townmarket910-neoforge-0.0.6.jar`。
 
 ## 0.0.5-r3 · 城镇生成修整 — 2026-12-08
 
