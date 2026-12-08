@@ -64,7 +64,39 @@ public final class ServerStoryTest {
             check(story.completedRotation("team:a", period.id()).equals(night), "order receipt saved");
         }
         check(NightMarket.current(10, 18, 2).id().equals("4/fish_soup"), "theme repeats but order ID does not");
-        check(story.progress("team:a") == 40 && story.recentRotations("team:a", 8).size() == 4 && isolated.opening() == null,
+        var marketFile = root.resolve("data/townmarket910/teams.json");
+        var teams = TeamStore.load(marketFile);
+        var team = new MarketState();
+        teams.teams.put("a", team);
+        team.setBalanceCents(500);
+        check(teams.save(marketFile), "baseline balance saved");
+        var paid = story.reserveRotation("team:a", "4/fish_soup", player, 18,
+                java.util.Map.of("minecraft:cooked_cod", 4), 125, 20L);
+        var blockedPath = marketFile.resolveSibling("teams.json.tmp");
+        Files.createDirectory(blockedPath);
+        try {
+            check(!teams.creditStory(marketFile, paid, false, 20), "failed market write keeps receipt pending");
+            check(team.balanceCents() == 500 && team.tradePrice("minecraft:cooked_cod", false).soldToday == 0,
+                    "failed market write restores balance and quota");
+        } finally { Files.delete(blockedPath); }
+        check(teams.creditStory(marketFile, paid, false, 20), "retry pays the original team");
+        teams = TeamStore.load(marketFile);
+        check(teams.creditStory(marketFile, paid, false, 20), "credit replay is idempotent");
+        team = teams.teams.get("a");
+        check(team.balanceCents() == 625 && team.tradePrice("minecraft:cooked_cod", false).soldToday == 4,
+                "balance and shared quota are committed exactly once");
+        story = ServerStoryLedger.open(root);
+        story.resolve(paid, true);
+        check(story.completedRotation("team:a", paid.order()).marketDay().equals(20L), "paid receipt retains the quota day");
+        var late = story.reserveRotation("team:a", "5/tree_baking", player, 20,
+                java.util.Map.of("minecraft:egg", 2), 100, 20L);
+        check(teams.creditStory(marketFile, late, false, 21), "late recovery pays original quote");
+        check(team.balanceCents() == 725 && team.tradePrice("minecraft:egg", false).soldToday == 0,
+                "late recovery leaves the new day's quota alone");
+        var secondWorldTeams = TeamStore.load(root.resolve("other-save/data/townmarket910/teams.json"));
+        check(!secondWorldTeams.storySettlements.containsKey(paid.id().toString()), "payments stay in the original world");
+
+        check(story.progress("team:a") == 40 && story.recentRotations("team:a", 8).size() == 5 && isolated.opening() == null,
                 "night receipts don't mutate chapter progress or another world");
         System.out.println("ServerStoryTest passed: 40 steps, personal evidence, trial change, first opening and four rotating receipts");
     }

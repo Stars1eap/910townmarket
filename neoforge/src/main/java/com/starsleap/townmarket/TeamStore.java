@@ -95,6 +95,35 @@ public final class TeamStore {
         return ajiuStock;
     }
 
+    boolean creditStory(Path file, ServerStoryLedger.Receipt receipt, boolean procurementEnabled, long marketDay) {
+        if (file == null || receipt.cents() <= 0 || !receipt.account().startsWith("team:")) return false;
+        if (storySettlements == null) storySettlements = new LinkedHashMap<>();
+        String key = receipt.id().toString();
+        Long prior = storySettlements.get(key);
+        if (prior != null) return prior == receipt.cents();
+        MarketState market = teams.get(receipt.account().substring(5));
+        if (market == null || receipt.cents() > market.balanceRoomCents()) return false;
+
+        long previousBalance = market.balanceCents();
+        long previousRevision = revision;
+        Map<MarketState.PriceData, Long> previousSales = new LinkedHashMap<>();
+        if (receipt.marketDay() != null && receipt.marketDay() == marketDay) {
+            receipt.goods().forEach((id, count) -> {
+                var price = market.tradePrice(id, procurementEnabled);
+                previousSales.put(price, price.soldToday);
+                market.recordSale(id, count, procurementEnabled);
+            });
+        }
+        market.setBalanceCents(previousBalance + receipt.cents());
+        storySettlements.put(key, receipt.cents());
+        if (save(file)) return true;
+        storySettlements.remove(key);
+        market.setBalanceCents(previousBalance);
+        previousSales.forEach((price, count) -> price.soldToday = count);
+        revision = previousRevision;
+        return false;
+    }
+
     public boolean save(Path file) {
         if (file == null) {
             TownMarketMod.LOGGER.error("Cannot save 910 team data before a server world is loaded");

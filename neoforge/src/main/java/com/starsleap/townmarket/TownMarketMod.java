@@ -2202,7 +2202,7 @@ public final class TownMarketMod {
 
     static void rollDay(ServerPlayer player) {
         MarketState market = marketFor(player);
-        long day = player.level().getServer().overworld().getGameTime() / 24000L;
+        long day = marketDay(player);
         if (rollTeamDay(market, day)) {
             save();
         }
@@ -2361,22 +2361,36 @@ public final class TownMarketMod {
         return store.storySettlements != null && store.storySettlements.containsKey(receipt.toString());
     }
 
-    static boolean creditStorySettlement(String account, java.util.UUID receipt, long cents) {
-        if (cents <= 0 || !account.startsWith("team:") || teamFile == null) return false;
-        if (store.storySettlements == null) store.storySettlements = new java.util.LinkedHashMap<>();
-        String key = receipt.toString();
-        Long prior = store.storySettlements.get(key);
-        if (prior != null) return prior == cents;
-        MarketState market = store.teams.get(account.substring(5));
-        if (market == null) return false;
-        if (cents > market.balanceRoomCents()) return false;
-        long previous = market.balanceCents();
-        market.setBalanceCents(previous + cents);
-        store.storySettlements.put(key, cents);
-        if (store.save(teamFile)) return true;
-        store.storySettlements.remove(key);
-        market.setBalanceCents(previous);
-        return false;
+    static long marketDay(ServerPlayer player) {
+        return player.level().getServer().overworld().getGameTime() / 24000L;
+    }
+
+    static boolean creditStorySettlement(ServerPlayer player, ServerStoryLedger.Receipt receipt) {
+        long day = marketDay(player);
+        if (receipt.account().startsWith("team:")) {
+            MarketState original = store.teams.get(receipt.account().substring(5));
+            if (original != null) rollTeamDay(original, day);
+        }
+        return store.creditStory(teamFile, receipt, procurementEnabled(), day);
+    }
+
+    static long nightMarketLineCents(ServerPlayer player, String itemId, int maxStackSize, int count) {
+        MarketState market = marketFor(player);
+        long regular = Math.round(sellValue(player, market, itemId, maxStackSize, count) * 100);
+        boolean listed = isTradableId(itemId);
+        long value = listed && dailyMarketLimit(itemId, false) > 0 ? regular : Math.min(regular > 0 ? regular : 25L * count, 25L * count);
+        if (!economyConfig().freeBuyChannel(itemId).isBlank()) return 0;
+        if (listed && dailyMarketLimit(itemId, true) > 0) {
+            double buy = procurementEnabled() ? procurementQuote(market, itemId, true, count, true)
+                    : market.buyCost(itemId, maxStackSize, count);
+            value = Math.min(value, Math.round(buy * 50));
+        }
+        return Math.max(0, value);
+    }
+
+    static long remainingNightMarketLimit(ServerPlayer player, String itemId) {
+        if (isTradableId(itemId) && dailyMarketLimit(itemId, false) > 0) return remainingDailySellLimit(player, itemId);
+        return Math.max(0, 16 - marketFor(player).tradePrice(itemId, procurementEnabled()).soldToday);
     }
 
     static MarketState marketFor(ServerPlayer player) {
@@ -2969,7 +2983,8 @@ public final class TownMarketMod {
 
     static long remainingDailySellLimit(ServerPlayer player, String itemId) {
         MarketState.PriceData price = marketFor(player).tradePrice(itemId, procurementEnabled());
-        return Math.max(0L, dailyMarketLimit(itemId, false) - price.soldToday);
+        return Math.max(0L, dailyMarketLimit(itemId, false) - price.soldToday
+                - ServerStory.pendingMarketCount(player, itemId));
     }
 
     static boolean isItemMarketUnlocked(ServerPlayer player, String itemId) {

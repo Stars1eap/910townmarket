@@ -47,9 +47,8 @@ final class ServerStory {
             "xu_yang", "许秧", "qiu_li", "邱砾", "zhu_xin", "祝炘", "ji_huizhou", "纪回舟");
 
     record Offer(String account, int task, String stall, Map<String, Integer> goods, long cents, long expiresAt) {}
-    record NightOffer(String account, NightMarket.Period period, List<ServerStoryPlan.Need> first,
-                      List<ServerStoryPlan.Need> second, Map<String, Integer> firstGoods,
-                      Map<String, Integer> secondGoods, long expiresAt) {}
+    record NightOffer(String account, NightMarket.Period period, NightRoute first, NightRoute second, long expiresAt) {}
+    record NightRoute(List<ServerStoryPlan.Need> needs, Map<String, Integer> goods, long cents, String unavailable) {}
     private record Take(int slot, int amount) {}
     private record Basket(List<Take> slots, Map<String, Integer> goods, long cents) {}
     private record Post(String role, BlockPos pos) {}
@@ -236,32 +235,64 @@ final class ServerStory {
                 || p.distanceToSqr(origin.getX() + 0.5, origin.getY(), origin.getZ() + 0.5) > 10 * 10) return null;
         String account = SpecialFriend.team(p);
         var theme = period.theme();
-        var first = basket(p, theme.first(), false);
-        var second = basket(p, theme.alternate(), false);
-        return new NightOffer(account, period, theme.first(), theme.alternate(), first == null ? Map.of() : first.goods(),
-                second == null ? Map.of() : second.goods(), p.level().getGameTime() + 600);
+        TownMarketMod.rollDay(p);
+        return new NightOffer(account, period, nightRoute(p, theme.first()), nightRoute(p, theme.alternate()),
+                p.level().getGameTime() + 600);
+    }
+
+    private static NightRoute nightRoute(ServerPlayer p, List<ServerStoryPlan.Need> needs) {
+        var basket = basket(p, needs, false);
+        if (!TownMarketMod.teamStore().hasTeam(p.getUUID())) return new NightRoute(needs, Map.of(), 0, "先加入采购队伍");
+        if (basket == null) return new NightRoute(needs, Map.of(), 0, "背包材料不齐");
+        long cents = 0;
+        for (var entry : basket.goods().entrySet()) {
+            String id = entry.getKey();
+            int count = entry.getValue();
+            if (count > TownMarketMod.remainingNightMarketLimit(p, id))
+                return new NightRoute(needs, basket.goods(), 0, "今日团队交货额度不足 · " + id);
+            var item = BuiltInRegistries.ITEM.getValue(Identifier.parse(id));
+            cents += TownMarketMod.nightMarketLineCents(p, id, item.getDefaultMaxStackSize(), count);
+        }
+        cents = Math.min(cents, 1200);
+        if (cents <= 0) return new NightRoute(needs, basket.goods(), 0, "本批物资没有可结算报价");
+        if (cents > TownMarketMod.marketFor(p).balanceRoomCents())
+            return new NightRoute(needs, basket.goods(), 0, "团队余额已达上限");
+        return new NightRoute(needs, basket.goods(), cents, "");
     }
 
     static String nightRoute(NightOffer offer, boolean alternate) {
-        return needText(alternate ? offer.second() : offer.first());
+        var route = alternate ? offer.second() : offer.first();
+        return needText(route.needs()) + " · 来源：随身背包 · "
+                + (route.unavailable().isEmpty() ? "可用 " + route.goods() + " · 货款 " + money(route.cents())
+                        : route.unavailable()) + " · 报价有效 30 秒，第 " + offer.period().expiresDay() + " 日换轮";
+    }
+
+    static int pendingMarketCount(ServerPlayer player, String itemId) {
+        if (!loaded(player)) return 0;
+        var pending = ledger.pending(SpecialFriend.team(player));
+        return pending != null && pending.marketDay() != null && pending.marketDay() == TownMarketMod.marketDay(player)
+                && !TownMarketMod.hasStorySettlement(pending.id()) ? pending.goods().getOrDefault(itemId, 0) : 0;
     }
 
     static List<String> deliverNight(ServerPlayer p, String role, BlockPos origin, NightOffer shown, boolean alternate) {
+        if (!shown.account().equals(SpecialFriend.team(p))) return List.of("队伍已变化，请重新打开对话。");
         var live = nightOffer(p, role, origin);
-        if (live == null || p.level().getGameTime() >= shown.expiresAt() || !shown.account().equals(live.account())
-                || !shown.period().equals(live.period()) || !shown.first().equals(live.first()) || !shown.second().equals(live.second())
-                || !(alternate ? shown.secondGoods().equals(live.secondGoods()) : shown.firstGoods().equals(live.firstGoods())))
-            return List.of("委托、报价或库存有变化，请重新打开对话。");
+        if (live == null || !shown.period().equals(live.period())) return List.of("委托已经换轮或收货岗不可用。");
         String order = live.period().id();
         var past = ledger.completedRotation(live.account(), order);
         if (past != null) return reply(past);
+        if (p.level().getGameTime() >= shown.expiresAt()) return List.of("报价已过期，请重新打开对话。");
         var pending = ledger.pending(live.account());
         if (pending != null) return List.of("本队已有待核对的交货，请交货人重新登录。", "待核对收据 " + pending.id());
-        var needs = alternate ? live.second() : live.first();
-        var basket = basket(p, needs, false);
-        if (basket == null) return List.of("材料未齐，没有扣料。", needText(needs));
+        var previous = alternate ? shown.second() : shown.first();
+        var route = alternate ? live.second() : live.first();
+        if (!route.unavailable().isEmpty()) return List.of(route.unavailable() + "，没有扣料。", needText(route.needs()));
+        if (!route.equals(previous)) return List.of("库存或货款有变化，请重新打开对话确认新报价。");
+        var basket = basket(p, route.needs(), false);
+        if (basket == null) return List.of("材料未齐，没有扣料。", needText(route.needs()));
         try {
-            var receipt = ledger.reserveRotation(live.account(), order, p.getUUID(), TownChapter.today(p.level()), basket.goods(), 0);
+            var receipt = ledger.reserveRotation(live.account(), order, p.getUUID(), TownChapter.today(p.level()),
+                    basket.goods(), route.cents(), TownMarketMod.marketDay(p));
             if (receipt == null) return List.of("本期委托已经结单，请查看镇志收据。");
             debit(p, basket, receipt);
             return reply(receipt);
@@ -271,17 +302,21 @@ final class ServerStory {
         }
     }
 
+    private static String money(long cents) {
+        return java.math.BigDecimal.valueOf(cents, 2).toPlainString();
+    }
+
     private static boolean canReturnBottle(ServerPlayer p, Basket basket) {
         if (p.getInventory().getFreeSlot() >= 0) return true;
         return basket.slots().stream().anyMatch(take -> p.getInventory().getItem(take.slot()).getCount() == take.amount());
     }
     private static List<String> reply(ServerStoryLedger.Receipt r) {
-        return List.of("已收货：" + r.goods(), "货款：" + r.cents() / 100.0 + " · 收据 " + r.id(),
-                r.repeating() ? NightMarket.title(r.order()) + "已计入公告板供货记录。" : tasks.get(r.task() - 1).hint());
+        return List.of("已收货：" + r.goods(), "货款：" + money(r.cents()) + " · 收据 " + r.id(),
+                r.repeating() ? NightMarket.result(r.order()) : tasks.get(r.task() - 1).hint());
     }
     private static void finish(ServerPlayer p, ServerStoryLedger.Receipt r, boolean verify) throws IOException {
         if (verify) SpecialFriend.saveAndVerify(p, WITNESS, r.id());
-        if (r.cents() > 0 && !TownMarketMod.creditStorySettlement(r.account(), r.id(), r.cents()))
+        if (r.cents() > 0 && !TownMarketMod.creditStorySettlement(p, r))
             throw new IOException("Market settlement could not be committed");
         ledger.resolve(r, true);
     }
@@ -514,10 +549,10 @@ final class ServerStory {
                 if (receipt == null) {
                     out.add("路线一 · " + needText(theme.first()));
                     out.add("路线二 · " + needText(theme.alternate()));
-                    out.add("两条任选其一；结单后登记到镇志，无货款。");
+                    out.add("两条任选其一；到收货岗查看背包来源报价，货款记入团队余额。");
                 } else out.add(theme.result());
                 for (var past : ledger.recentRotations(account, 8))
-                    out.add("游戏日 " + past.day() + " · " + NightMarket.title(past.order()) + " · " + past.goods() + " · " + past.id());
+                    out.add("游戏日 " + past.day() + " · " + NightMarket.title(past.order()) + " · " + past.goods() + " · 货款 " + money(past.cents()) + " · " + past.id() + " · " + NightMarket.result(past.order()));
             }
             for (int i = ledger.progress(account); i > 0; i--) {
                 var receipt = ledger.completed(account, i);

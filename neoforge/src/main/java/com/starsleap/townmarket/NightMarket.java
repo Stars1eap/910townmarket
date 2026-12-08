@@ -46,6 +46,11 @@ final class NightMarket {
                 .map(Theme::title).orElse(order);
     }
 
+    static String result(String order) {
+        return THEMES.stream().filter(theme -> order.endsWith("/" + theme.id())).findFirst()
+                .map(Theme::result).orElse("交货已记入夜市账页。");
+    }
+
     private static ServerStoryPlan.Need need(String item, int count) {
         return new ServerStoryPlan.Need(item, count);
     }

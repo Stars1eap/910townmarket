@@ -14,7 +14,7 @@ import java.util.UUID;
 final class ServerStoryLedger {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     record Receipt(UUID id, String account, int task, UUID actor, long day, Map<String, Integer> goods, long cents,
-                   String order) {
+                   String order, Long marketDay) {
         boolean repeating() { return order != null; }
     }
     record Opening(String account, String stall, long day, int periodDays) {
@@ -125,13 +125,18 @@ final class ServerStoryLedger {
 
     Receipt reserve(String account, int task, UUID actor, long day, Map<String, Integer> goods, long cents) throws IOException {
         if (task != progress(account) + 1 || task >= 40 || pending(account) != null) return null;
-        return reserve(new Receipt(UUID.randomUUID(), account, task, actor, day, Map.copyOf(goods), cents, null));
+        return reserve(new Receipt(UUID.randomUUID(), account, task, actor, day, Map.copyOf(goods), cents, null, null));
     }
 
     Receipt reserveRotation(String account, String order, UUID actor, long day, Map<String, Integer> goods, long cents)
             throws IOException {
+        return reserveRotation(account, order, actor, day, goods, cents, null);
+    }
+
+    Receipt reserveRotation(String account, String order, UUID actor, long day, Map<String, Integer> goods, long cents,
+                            Long marketDay) throws IOException {
         if (opening() == null || pending(account) != null || completedRotation(account, order) != null) return null;
-        return reserve(new Receipt(UUID.randomUUID(), account, 0, actor, day, Map.copyOf(goods), cents, order));
+        return reserve(new Receipt(UUID.randomUUID(), account, 0, actor, day, Map.copyOf(goods), cents, order, marketDay));
     }
 
     private Receipt reserve(Receipt receipt) throws IOException {
