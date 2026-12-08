@@ -13,10 +13,10 @@ final class TeamWarehouse {
         String receiptSource() { return "ae2/" + marker + " @ " + location(); }
     }
     record Deposit(UUID id, UUID actor, Anchor anchor, String item, int requested, int attempted, int applied) {}
-    record View(Anchor anchor, String error, long available, long otherVariants, UUID device, Object network) {
+    record View(Anchor anchor, String error, long available, long otherVariants, boolean craftable, UUID device, Object network) {
         boolean ready() { return anchor != null && error.isEmpty(); }
         String describe() {
-            return ready() ? "终端 AE 仓 · " + anchor.location() + " · 精确组件键 " + available + " · 其他版本 " + otherVariants
+            return ready() ? "终端 AE 仓 · " + anchor.location() + " · 精确组件键 " + available + " · 其他版本 " + otherVariants + (craftable ? " · 当网样板可制作（非库存）" : "")
                     : error;
         }
     }

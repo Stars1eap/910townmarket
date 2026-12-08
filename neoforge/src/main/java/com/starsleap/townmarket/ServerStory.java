@@ -130,8 +130,8 @@ final class ServerStory {
         var post = post(p, task.speaker());
         if (post == null || (!post.role().equals(role) && !proxyRole(p, task.speaker(), role)) || origin.distSqr(TownNpcLoader.currentPosts(p.level()).getOrDefault(role, post.pos())) > 32 * 32
                 || p.distanceToSqr(origin.getX() + 0.5, origin.getY(), origin.getZ() + 0.5) > 10 * 10) return null;
-        var basket = basket(p, requirements(account, task));
-        if (basket != null && basket.cents() > TownMarketMod.marketFor(p).balanceRoomCents()) return null;
+        var basket = basket(p, requirements(p, account, task));
+        if (task.number() != 23 && basket != null && basket.cents() > TownMarketMod.marketFor(p).balanceRoomCents()) return null;
         return new Offer(account, task.number(), ledger.trial(account), basket == null ? Map.of() : basket.goods(),
                 basket == null || task.number() == 23 ? 0 : basket.cents(), p.level().getGameTime() + 600);
     }
@@ -182,7 +182,7 @@ final class ServerStory {
                 }
                 return List.of("订单收据正在核对。请原交货人重新登录后查询，不要再次交料。");
             }
-            var needs = requirements(account, task);
+            var needs = requirements(p, account, task);
             if (!needs.isEmpty()) {
                 var basket = basket(p, needs);
                 if (basket == null) return List.of("材料未齐，没有扣料。", needText(needs));
@@ -192,6 +192,10 @@ final class ServerStory {
                 if (receipt == null) return List.of("本单已被处理，请重开手册。");
                 debit(p, basket, receipt);
                 return reply(receipt);
+            }
+            if (task.number() == 14 && !evidence(p, account, task) && holds(p, "minecraft:bread", 3)) {
+                if (!note(p, account, "neighbor_contract", "许秧检查邻里口粮 · 普通面包 ×3（未扣料）"))
+                    return List.of("邻里口粮无法记账，请稍后重试。");
             }
             if (choice(shown)) {
                 if (!ledger.pick(account, task.number() == 39, choice)) return List.of("请选择暖汤或果点。");
@@ -386,6 +390,13 @@ final class ServerStory {
     private static List<ServerStoryPlan.Need> requirements(String account, ServerStoryPlan.Task t) {
         return t.number() == 35 ? List.of(new ServerStoryPlan.Need(trialItem(account), 3)) : t.supplies();
     }
+    private static List<ServerStoryPlan.Need> requirements(ServerPlayer p, String account, ServerStoryPlan.Task t) {
+        var standard = requirements(account, t);
+        if (t.number() != 27 || basket(p, standard, false) != null) return standard;
+        String fish = detail(p, account, "lava_catch");
+        if (fish.isEmpty() || fish.equals("minecraft:magma_cream") || !holds(p, fish, 1)) return standard;
+        return List.of(new ServerStoryPlan.Need("minecraft:basalt", 4), new ServerStoryPlan.Need(fish, 1));
+    }
     private static String trialItem(String account) {
         return "pastry".equals(ledger.trial(account)) ? "townmarket910:night_market_pastry" : "townmarket910:inn_riverfish_meal";
     }
@@ -442,10 +453,15 @@ final class ServerStory {
             case "talk" -> true;
             case "first_supply" -> SpecialFriend.hasCompletedSupply(p);
             case "fish" -> holds(p, "#townmarket910:special_friend_cooked_fish", 1);
-            case "harvest" -> p.getStats().getValue(Stats.BLOCK_MINED.get(Blocks.CARROTS)) > 0
-                    && holds(p, "minecraft:carrot", 1);
-            case "village" -> townEvidence(p, account, "village");
-            case "craft" -> crafted(p, ModItems.ORCHARD_PRESERVES.get());
+            case "harvest" -> townEvidence(p, account, "harvest") && holds(p, "minecraft:carrot", 1);
+            case "village" -> townEvidence(p, account, "neighbor_contract") || townEvidence(p, account, "village") || completedAdvancement(p, "village_bounties:local_hero")
+                    || p.getStats().getValue(Stats.CUSTOM.get(Stats.TRADED_WITH_VILLAGER)) > 0
+                    || townEvidence(p, account, "village_trade");
+            case "craft" -> (crafted(p, ModItems.ORCHARD_PRESERVES.get()) || holds(p, TeamWarehouse.PRESERVES, 1))
+                    && townEvidence(p, account, "orchard") && townEvidence(p, account, "apiary");
+            case "kiln" -> townEvidence(p, account, "kiln");
+            case "travel_kit" -> holdsFood(p) && (holds(p, "minecraft:torch", 1) || !travelGear(p).isEmpty());
+            case "trial_view" -> townEvidence(p, account, "trial_view") && ledger.progress(account) >= 35;
             case "bridge_sample" -> sampleStillPlaced(p, account);
             case "aquarium" -> townEvidence(p, account, "aquarium");
             case "mining" -> holds(p, "minecraft:copper_ingot", 1);
@@ -453,11 +469,11 @@ final class ServerStory {
             case "public_warehouse" -> gate(p, "opening910_works_signoff");
             case "lookup" -> townEvidence(p, account, LOOKUP_EVIDENCE) || ledger.knows(p.getUUID(), LOOKUP_EVIDENCE);
             case "receipt" -> ledger.completed(account, 23) != null;
-            case "nether" -> visited(p, "minecraft:the_nether", "minecraft:nether/root");
+            case "nether" -> townEvidence(p, account, "nether_site") || visited(p, "minecraft:the_nether", "minecraft:nether/root");
             case "coast" -> townEvidence(p, account, "coast");
-            case "end" -> visited(p, "minecraft:the_end", "minecraft:end/root");
+            case "end" -> townEvidence(p, account, "end_site") || visited(p, "minecraft:the_end", "minecraft:end/root");
             case "trial_stock" -> holds(p, trialItem(account), 3);
-            case "outcomes" -> tasks.stream().filter(x -> !x.outcome().isEmpty()).allMatch(x -> ledger.progress(account) >= x.number());
+            case "outcomes" -> tasks.stream().filter(x -> !x.outcome().isEmpty()).allMatch(x -> outcomeReady(p, account, x));
             case "pack_ending" -> gate(p, "opening910_market_bell");
             default -> false;
         };
@@ -469,16 +485,21 @@ final class ServerStory {
     private static String evidencePrefix(String account, String type) { return "work/" + account + "/" + type + "/"; }
     private static boolean townEvidence(ServerPlayer p, String account, String type) {
         String key = evidencePrefix(account, type);
-        return ledger.evidence(p.getUUID()).stream().anyMatch(v -> v.startsWith(key));
+        return ledger.evidence(p.getUUID()).stream().anyMatch(v -> v.startsWith(key))
+                || ledger.evidence(teamWitness(account)).stream().anyMatch(v -> v.startsWith(key));
     }
     private static String detail(ServerPlayer p, String account, String type) {
         String key = evidencePrefix(account, type);
-        return ledger.evidence(p.getUUID()).stream().filter(v -> v.startsWith(key)).findFirst()
-                .map(v -> v.substring(key.length())).orElse("");
+        return java.util.stream.Stream.concat(ledger.evidence(p.getUUID()).stream(), ledger.evidence(teamWitness(account)).stream())
+                .filter(v -> v.startsWith(key)).findFirst().map(v -> v.substring(key.length())).orElse("");
+    }
+    private static UUID teamWitness(String account) {
+        return UUID.nameUUIDFromBytes(("townmarket910/work/" + account).getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
     private static boolean note(ServerPlayer p, String account, String type, String value) {
         try {
-            ledger.setEvidence(p.getUUID(), evidencePrefix(account, type), value);
+            ledger.setEvidence(java.util.Set.of("intake", "travel_kit", "lava_catch", "trim").contains(type) ? p.getUUID() : teamWitness(account),
+                    evidencePrefix(account, type), value);
             return true;
         } catch (IOException e) {
             TownMarketMod.LOGGER.warn("Could not save worksite evidence {}", type, e);
@@ -516,47 +537,233 @@ final class ServerStory {
             p.sendSystemMessage(net.minecraft.network.chat.Component.literal("许秧已登记桥件样品：" + coordinates(event.getPos()) + "。请保留样品并回岗验收。"));
     }
 
+    private static boolean fieldPlayer(ServerPlayer p) {
+        return enabled(p) && SpecialFriend.fieldEligible(p) && !p.isCreative() && !p.isSpectator();
+    }
+
+    private static void observe(ServerPlayer p, String account, String key, String description) {
+        if (!townEvidence(p, account, key) && note(p, account, key, description))
+            p.sendSystemMessage(net.minecraft.network.chat.Component.literal("镇志已登记 · " + description));
+    }
+
+    static void inspectHarvest(net.neoforged.neoforge.event.level.BlockDropsEvent event) {
+        if (!(event.getBreaker() instanceof ServerPlayer p) || event.isCanceled() || event.getDrops().isEmpty()) return;
+        var state = event.getState();
+        if (state.is(Blocks.CARROTS) && state.getBlock() instanceof net.minecraft.world.level.block.CropBlock crop
+                && crop.isMaxAge(state) && atStep(p, 8))
+            observe(p, SpecialFriend.team(p), "harvest", "成熟胡萝卜 · " + coordinates(event.getPos()));
+        if ((state.is(Blocks.COPPER_ORE) || state.is(Blocks.DEEPSLATE_COPPER_ORE) || state.is(Blocks.IRON_ORE)
+                || state.is(Blocks.DEEPSLATE_IRON_ORE)) && (atStep(p, 16) || atStep(p, 17)))
+            observe(p, SpecialFriend.team(p), "ore_sample", "矿样来源 · " + StoryCompat.id(state) + " · " + coordinates(event.getPos()));
+    }
+
+    static void inspectAnimal(PlayerInteractEvent.EntityInteract event) {
+        if (!(event.getEntity() instanceof ServerPlayer p) || !atStep(p, 9) || event.isCanceled()) return;
+        if (event.getTarget() instanceof net.minecraft.world.entity.animal.Animal animal && animal.isFood(event.getItemStack()))
+            observe(p, SpecialFriend.team(p), "pasture", "牧场饲喂观察 · " + BuiltInRegistries.ENTITY_TYPE.getKey(animal.getType()));
+    }
+
+    static void inspectCatch(ServerPlayer p, net.neoforged.neoforge.event.entity.player.ItemFishedEvent event) {
+        if (!fieldPlayer(p) || event.isCanceled() || event.getDrops().isEmpty()) return;
+        String account = SpecialFriend.team(p);
+        int done = ledger.progress(account);
+        var hook = event.getHookEntity();
+        if (done >= 4 && done <= 7 && p.level().dimension().equals(Level.OVERWORLD)) {
+            for (var stack : event.getDrops()) if (stack.is(net.minecraft.tags.ItemTags.FISHES)) {
+                observe(p, account, "catch", "真实鱼获 · " + StoryCompat.id(stack) + " · " + coordinates(hook.blockPosition()));
+                break;
+            }
+        }
+        // The addon changes where Aquaculture can fish, not which namespace owns the loot.
+        if (done != 26 || !ModList.get().isLoaded("aq2lava") || !p.level().dimension().equals(Level.NETHER)
+                || !(hook.isInLava() || p.level().getFluidState(hook.blockPosition()).is(net.minecraft.tags.FluidTags.LAVA)
+                || p.level().getFluidState(hook.blockPosition().below()).is(net.minecraft.tags.FluidTags.LAVA))) return;
+        for (var stack : event.getDrops()) if (!stack.isEmpty() && stack.getComponentsPatch().isEmpty()
+                && (stack.is(net.minecraft.tags.ItemTags.FISHES) || StoryCompat.id(stack).toString().equals("minecraft:magma_cream"))) {
+            var id = StoryCompat.id(stack).toString();
+            if (!detail(p, account, "lava_catch").equals(id)) note(p, account, "lava_catch", id);
+            p.sendSystemMessage(net.minecraft.network.chat.Component.literal("祝炘可验收这份岩浆渔获：" + id + "。保留一份并带两块玄武岩回镇。"));
+            break;
+        }
+    }
+
+    static void inspectWorksite(PlayerInteractEvent.RightClickBlock event) {
+        if (!(event.getEntity() instanceof ServerPlayer p) || event.isCanceled()
+                || event.getHand() != InteractionHand.MAIN_HAND || !fieldPlayer(p) || !p.level().dimension().equals(Level.OVERWORLD)) return;
+        String account = SpecialFriend.team(p);
+        int done = ledger.progress(account);
+        var pos = event.getPos();
+        var level = p.level();
+        var state = level.getBlockState(pos);
+        var id = StoryCompat.id(state).toString();
+        if (done == 8 && state.is(Blocks.CARROTS) && state.getBlock() instanceof net.minecraft.world.level.block.CropBlock crop
+                && crop.isMaxAge(state) && holds(p, "minecraft:carrot", 1))
+            observe(p, account, "harvest", "成熟胡萝卜现场 · " + coordinates(pos));
+        if (done == 7 && near(p, "cen_ting", pos, 32)) {
+            int fish = StoryCompat.tankFish(state, level.getBlockEntity(pos));
+            if (fish > 0) observe(p, account, "aquarium", "Better Fishtanks · " + fish + " 尾 · " + coordinates(pos));
+        }
+        if (done == 9 && id.equals("animal_feeding_trough:feeding_trough") && near(p, "lu_he", pos, 48)
+                && StoryCompat.troughStocked(level.getBlockEntity(pos)))
+            observe(p, account, "pasture", "有饲料的饲槽 · " + coordinates(pos));
+        if (done >= 10 && done <= 11) {
+            if (StoryCompat.orchard(state)) observe(p, account, "orchard", "苗圃 · " + id + " · " + coordinates(pos));
+            if (StoryCompat.honeyReady(state)) observe(p, account, "apiary", "成熟蜂箱 · " + id + " · " + coordinates(pos));
+        }
+        if (done >= 10 && done <= 12 && StoryCompat.kitchen(id) && near(p, "innkeeper", pos, 48))
+            observe(p, account, "kitchen", "厨房工位 · " + id + " · " + coordinates(pos));
+        if (done >= 12 && done <= 13 && id.equals("easy_villagers:trader"))
+            observe(p, account, "neighbor_worksite", "邻里交易工位 · " + id + " · " + coordinates(pos));
+        if (done >= 12 && done <= 13 && StoryCompat.waypoint(id))
+            observe(p, account, "waypoint", "商路站点 · " + id + " · " + coordinates(pos));
+        if (done >= 35 && near(p, "innkeeper", pos, 32) && level.getBlockEntity(pos) instanceof net.minecraft.world.level.block.entity.SignBlockEntity) {
+            String sample = StoryCompat.signSample(level.getBlockEntity(pos));
+            if (!sample.isEmpty()) observe(p, account, "stall_sign", "商品标牌 · " + sample + " · " + coordinates(pos));
+        }
+        if (done == 27 && near(p, "zhu_xin", pos, 36)
+                && state.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.LIT)
+                && state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.LIT)
+                && (state.is(Blocks.FURNACE) || state.is(Blocks.BLAST_FURNACE) || state.is(Blocks.CAMPFIRE)
+                    || state.is(Blocks.SOUL_CAMPFIRE) || state.is(Blocks.SMOKER)))
+            observe(p, account, "kiln", "试炉已点火 · " + coordinates(pos));
+    }
+
+    record Exhibit(net.minecraft.world.item.Item item, String title, List<String> lines) {}
+
+    static Exhibit exhibit(ServerPlayer p) {
+        if (!enabled(p)) return null;
+        String account = SpecialFriend.team(p);
+        var opening = ledger.opening();
+        var sale = ledger.completed(account, 35);
+        if (sale == null && opening == null && ledger.progress(account) < 35) return null;
+        boolean inTrialReview = ledger.progress(account) == 35 && sale != null;
+        String stall = opening == null || inTrialReview ? ledger.trial(account) : opening.stall();
+        var lines = new ArrayList<String>();
+        lines.add(opening == null || inTrialReview ? "本队试卖 · 已供货三份" : "公共首摊 · 游戏日 " + opening.day());
+        if (sale != null) lines.add("本队试卖收据 " + sale.id());
+        var period = period(p);
+        if (period != null) {
+            lines.add("本轮：" + period.theme().title());
+            var receipt = ledger.completedRotation(account, period.id());
+            lines.add(receipt == null ? "本队尚未供货 · 第 " + period.expiresDay() + " 日换轮"
+                    : "本队已供货 · " + receipt.id());
+        }
+        return new Exhibit("soup".equals(stall) ? ModItems.INN_RIVERFISH_MEAL.get() : ModItems.NIGHT_MARKET_PASTRY.get(),
+                stallName(stall), List.copyOf(lines));
+    }
+
+    static boolean viewExhibit(ServerPlayer p, BlockPos origin) {
+        if (!enabled(p) || !SpecialFriend.eligible(p)
+                || !near(p, "innkeeper", origin, 32) || p.distanceToSqr(origin.getX() + 0.5, origin.getY(), origin.getZ() + 0.5) > 100 || exhibit(p) == null) return false;
+        if (atStep(p, 35)) {
+            String account = SpecialFriend.team(p);
+            var receipt = ledger.completed(account, 35);
+            if (receipt != null) observe(p, account, "trial_view", "旅店展台 · " + stallName(ledger.trial(account)) + " · " + receipt.id());
+            else if (ledger.progress(account) >= 35) observe(p, account, "trial_view", "旅店展台 · 旧版试卖已归档");
+        }
+        return true;
+    }
+
+    private static boolean completedAdvancement(ServerPlayer p, String id) {
+        var adv = owner.getAdvancements().get(Identifier.parse(id));
+        return adv != null && p.getAdvancements().getOrStartProgress(adv).isDone();
+    }
+
+    private static String travelGear(ServerPlayer p) {
+        for (int slot = 0; slot < Inventory.INVENTORY_SIZE; slot++) {
+            var stack = p.getInventory().getItem(slot);
+            if (!stack.isEmpty() && StoryCompat.travelGear(stack)) return StoryCompat.id(stack).toString();
+        }
+        return StoryCompat.equipped(p, StoryCompat::travelGear);
+    }
+
+    private static boolean holdsFood(ServerPlayer p) {
+        for (int slot = 0; slot < Inventory.INVENTORY_SIZE; slot++)
+            if (p.getInventory().getItem(slot).has(DataComponents.FOOD)) return true;
+        return false;
+    }
+
     static void survey(ServerPlayer p) {
-        if (!enabled(p) || !SpecialFriend.eligible(p) || p.isCreative() || p.isSpectator()) return;
+        if (!fieldPlayer(p)) return;
         String account = SpecialFriend.team(p);
         var pos = p.blockPosition();
         var level = p.level();
         if (level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) == null) return;
         int done = ledger.progress(account);
+        if (level.dimension().equals(Level.NETHER)) {
+            if (done >= 25 && done <= 27 && !townEvidence(p, account, "nether_site")) {
+                var site = StoryCompat.site(level, pos, StoryCompat::nether);
+                if (!site.isEmpty()) observe(p, account, "nether_site", "下界实勘 · " + site + " · " + coordinates(pos));
+            }
+            return;
+        }
+        if (level.dimension().equals(Level.END)) {
+            if (done >= 29 && done <= 31 && !townEvidence(p, account, "end_site")) {
+                var site = StoryCompat.site(level, pos, StoryCompat::end);
+                if (!site.isEmpty()) observe(p, account, "end_site", "末地实勘 · " + site + " · " + coordinates(pos));
+            }
+            return;
+        }
+        if (!level.dimension().equals(Level.OVERWORLD)) return;
         if (done == 7 && !townEvidence(p, account, "aquarium") && near(p, "cen_ting", pos, 24)) {
             var fish = level.getEntities(p, p.getBoundingBox().inflate(6), e -> e.isAlive()
-                    && (e instanceof net.minecraft.world.entity.animal.fish.AbstractFish
-                    || BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getNamespace().equals("aquaculture"))
-                    && e.isInWater());
-            if (!fish.isEmpty()) note(p, account, "aquarium", "展示水池 · " + coordinates(fish.getFirst().blockPosition()));
+                    && e instanceof net.minecraft.world.entity.animal.fish.AbstractFish && e.isInWater());
+            if (!fish.isEmpty()) observe(p, account, "aquarium", "展示水池 · " + coordinates(fish.getFirst().blockPosition()));
         }
-        if (done == 13 && !townEvidence(p, account, "village") && TownNpcLoader.visitorPosts(p).isEmpty()
-                && level.structureManager().getStructureWithPieceAt(pos, net.minecraft.tags.StructureTags.VILLAGE).isValid())
-            note(p, account, "village", "邻村到访 · " + coordinates(pos));
+        if (done == 13 && p.getStats().getValue(Stats.CUSTOM.get(Stats.TRADED_WITH_VILLAGER)) > 0)
+            observe(p, account, "village_trade", "完成过村民交易 · " + p.getGameProfile().name());
+        if (done == 13 && !townEvidence(p, account, "village") && TownNpcLoader.visitorPosts(p).isEmpty()) {
+            var village = StoryCompat.site(level, pos, StoryCompat::village);
+            if (!village.isEmpty()) observe(p, account, "village", "邻村到访 · " + village + " · " + coordinates(pos));
+        }
+        if (done == 28 && near(p, "ji_huizhou", pos, 32) && !townEvidence(p, account, "travel_kit")) {
+            String gear = travelGear(p);
+            if (!gear.isEmpty() && holdsFood(p)) observe(p, account, "travel_kit", "行囊替代 · " + gear);
+        }
+        if (done >= 35 && near(p, "innkeeper", pos, 32)) {
+            if (!townEvidence(p, account, "music")) {
+                String music = StoryCompat.usedMelody(p.getMainHandItem());
+                if (music.isEmpty()) music = StoryCompat.usedMelody(p.getOffhandItem());
+                if (!music.isEmpty()) observe(p, account, "music", "旅店表演 · " + music);
+            }
+            if (!townEvidence(p, account, "player_shop") && completedAdvancement(p, "ketket_shops:sp_adv_2"))
+                observe(p, account, "player_shop", "商铺实绩 · 已在 Player Shops 领取一次营业收入（独立账）");
+        }
+        if (done >= 39 && near(p, "vendor", pos, 36) && !townEvidence(p, account, "trim")) {
+            String trim = StoryCompat.equipped(p, StoryCompat::jewelry);
+            if (!trim.isEmpty()) observe(p, account, "trim", "开市饰品 · " + trim);
+        }
         if (done != 29 || townEvidence(p, account, "coast")) return;
         var terrain = MarketOutpostWorldgen.compactTerrain(level);
         var home = MarketOutpostWorldgen.resolvedOrigin(level);
         if (home == null) return;
-        boolean water = p.isInWater() && (level.getBiome(pos).is(net.minecraft.tags.BiomeTags.IS_OCEAN)
+        var site = StoryCompat.site(level, pos, StoryCompat::roadside);
+        if (!site.isEmpty() && (StoryCompat.coastal(site) || TownNpcLoader.visitorPosts(p).isEmpty())) {
+            observe(p, account, "coast", "实地航记 · " + site + " · " + coordinates(pos));
+            return;
+        }
+        boolean afloat = p.isInWater() || p.getVehicle() instanceof net.minecraft.world.entity.vehicle.boat.AbstractBoat;
+        boolean water = afloat && (level.getBiome(pos).is(net.minecraft.tags.BiomeTags.IS_OCEAN)
                 || level.getBiome(pos).is(net.minecraft.tags.BiomeTags.IS_RIVER));
         boolean dock = terrain != null && terrain.harbor() != null
-                && pos.distSqr(new BlockPos(terrain.harbor().x(), terrain.harbor().waterY(), terrain.harbor().z())) <= 48 * 48
-                && p.isInWater();
-        int outside = (terrain == null ? 1050 : terrain.extent()) + 96;
+                && pos.distSqr(new BlockPos(terrain.harbor().x(), terrain.harbor().waterY(), terrain.harbor().z())) <= 48 * 48 && afloat;
+        int extent = terrain == null ? 1050 : terrain.extent();
         boolean inland = (terrain == null || terrain.harbor() == null) && p.onGround()
-                && (Math.abs((long) pos.getX() - home.getX()) >= outside || Math.abs((long) pos.getZ() - home.getZ()) >= outside);
-        if (water || dock || inland) note(p, account, "coast", (inland ? "内陆巡路" : "水路实勘") + " · " + coordinates(pos));
+                && TownTerritory.distanceTo(home.getX(), home.getZ(), extent, pos.getX(), pos.getZ()) >= 32;
+        if (water || dock || inland) observe(p, account, "coast", (inland ? "内陆巡路" : "水路实勘") + " · " + coordinates(pos));
     }
 
     static void inspectDeliveryBox(PlayerInteractEvent.RightClickBlock event) {
         if (event.getHand() != InteractionHand.MAIN_HAND || !(event.getEntity() instanceof ServerPlayer p)
-                || !atStep(p, 18)) return;
+                || event.isCanceled() || !atStep(p, 18)) return;
         String account = SpecialFriend.team(p);
         if (townEvidence(p, account, BOX_EVIDENCE)) return;
         var position = event.getPos();
         if (!near(p, "qiu_li", position, 24)) return;
         var block = p.level().getBlockEntity(position);
-        if (!(block instanceof Container box) || block instanceof HopperBlockEntity) return;
+        if (!(block instanceof Container box) || block instanceof HopperBlockEntity
+                || BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(block.getType()).getNamespace().equals("lootr")
+                || block instanceof net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity random && random.getLootTable() != null) return;
         long copper = 0;
         for (int slot = 0; slot < box.getContainerSize(); slot++) {
             var stack = box.getItem(slot);
@@ -644,6 +851,17 @@ final class ServerStory {
         }
     }
 
+    private static boolean outcomeReady(ServerPlayer p, String account, ServerStoryPlan.Task milestone) {
+        if (ledger.progress(account) < milestone.number()) return false;
+        int receiptTask = switch (milestone.outcome()) {
+            case "河埠" -> 7; case "田牧" -> 10; case "蜂果" -> 11; case "邻里" -> 15;
+            case "工坊" -> 18; case "仓储" -> 23; case "下界" -> 27;
+            default -> 0;
+        };
+        // Existing finished nodes are authoritative migration proof for older candidates.
+        return receiptTask == 0 || ledger.completed(account, receiptTask) != null;
+    }
+
     private static boolean visited(ServerPlayer p, String dimension, String advancement) {
         var milestone = owner.getAdvancements().get(Identifier.parse(advancement));
         return TownMarketMod.teamStore().hasTeam(p.getUUID()) && TownMarketMod.marketFor(p).visitedDimensions.contains(dimension)
@@ -680,9 +898,14 @@ final class ServerStory {
         out.add("专属篇 · 已归档 " + ledger.progress(account) + " / 40");
         if (task != null) {
             out.add(task.label() + "：" + task.hint());
+            if (task.number() >= 9 && task.number() <= 12) out.add(StoryCompat.season(p.level()));
             var post = post(p, task.speaker());
             if (post != null) out.add((post.role().equals(task.speaker()) ? "岗位：" : "代理岗位：") + TownStory.destination(p, post.role()));
-            if (page == 17 && !requirements(account, task).isEmpty()) out.add("材料：" + needText(requirements(account, task)));
+            if (page == 17 && !requirements(account, task).isEmpty()) {
+                out.add("材料：" + needText(requirements(account, task)));
+                if (task.number() == 27 && !detail(p, account, "lava_catch").isEmpty())
+                    out.add("可选原料：本人的岩浆竿鱼获 " + detail(p, account, "lava_catch") + " ×1，替代岩浆膏。");
+            }
         }
         if (page == 18) NAMES.forEach((role, name) -> {
             var resident = post(p, role);
@@ -702,7 +925,7 @@ final class ServerStory {
                     + " · " + outcomeUse(milestone.outcome()));
         }
         if (page == 17) {
-            for (String evidence : List.of("aquarium", "village", BOX_EVIDENCE, "coast")) {
+            for (String evidence : List.of("catch", "aquarium", "harvest", "pasture", "orchard", "apiary", "kitchen", "village", "village_trade", "neighbor_contract", "neighbor_worksite", "waypoint", "ore_sample", BOX_EVIDENCE, LOOKUP_EVIDENCE, "nether_site", "kiln", "travel_kit", "coast", "end_site", "trial_view", "stall_sign", "player_shop", "music", "trim")) {
                 String proof = detail(p, account, evidence);
                 if (!proof.isEmpty()) out.add("实地记录 · " + proof);
             }

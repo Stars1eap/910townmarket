@@ -70,11 +70,16 @@ final class SpecialFriend {
     }
 
     static boolean eligible(ServerPlayer player) {
-        if (!active(player) || !player.level().dimension().equals(Level.OVERWORLD) || !TownVisits.registered(player)) return false;
-        var post = receivingPost(player);
+        return player.level().dimension().equals(Level.OVERWORLD) && fieldEligible(player);
+    }
+
+    static boolean fieldEligible(ServerPlayer player) {
+        if (!active(player) || !TownVisits.registered(player)) return false;
+        var world = player.level().getServer().overworld();
+        var post = receivingPost(world);
         if (post == null) return false;
-        if (!hasChapterTwo(player)) return TownVisits.profile(player).knows(post.role());
-        return TownChapter.personal(player).beat() == TownChapterRules.Beat.DONE && worksDone(player) == 2;
+        if (!hasChapterTwo(world)) return TownVisits.profile(player).knows(post.role());
+        return TownChapter.personal(player).beat() == TownChapterRules.Beat.DONE && worksDone(world) == 2;
     }
 
     private record Post(String role, BlockPos pos) {
@@ -85,25 +90,37 @@ final class SpecialFriend {
     }
 
     private static boolean hasChapterTwo(ServerPlayer player) {
-        var terrain = MarketOutpostWorldgen.compactTerrain(player.level());
+        return hasChapterTwo(player.level());
+    }
+
+    private static boolean hasChapterTwo(net.minecraft.server.level.ServerLevel level) {
+        var terrain = MarketOutpostWorldgen.compactTerrain(level);
         return terrain != null && terrain.chapterTwoLayout();
     }
 
     private static int worksDone(ServerPlayer player) {
+        return worksDone(player.level());
+    }
+
+    private static int worksDone(net.minecraft.server.level.ServerLevel level) {
         int count = 0;
         for (var project : List.of(TownChapterRules.Project.BRIDGE, TownChapterRules.Project.LAMPS)) {
-            if (TownChapter.works(player.level(), project).phase() == TownChapterRules.Phase.DONE) count++;
+            if (TownChapter.works(level, project).phase() == TownChapterRules.Phase.DONE) count++;
         }
         return count;
     }
 
     private static Post receivingPost(ServerPlayer player) {
         if (!player.level().dimension().equals(Level.OVERWORLD)) return null;
-        var posts = TownNpcLoader.currentPosts(player.level());
+        return receivingPost(player.level());
+    }
+
+    private static Post receivingPost(net.minecraft.server.level.ServerLevel level) {
+        var posts = TownNpcLoader.currentPosts(level);
         var inn = posts.get("innkeeper");
         if (inn != null) return new Post("innkeeper", inn);
         var hall = posts.get("vendor");
-        return hall == null || hasChapterTwo(player) ? null : new Post("vendor", hall);
+        return hall == null || hasChapterTwo(level) ? null : new Post("vendor", hall);
     }
 
     static boolean atPost(ServerPlayer player, String role, BlockPos home) {

@@ -126,7 +126,10 @@ public final class TownMarketMod {
         NeoForge.EVENT_BUS.addListener(TownMarketMod::onPlayerLogin);
         NeoForge.EVENT_BUS.addListener(SpecialFriend::copyDebitWitnesses);
         NeoForge.EVENT_BUS.addListener(ServerStory::copyWitnesses);
-        NeoForge.EVENT_BUS.addListener(ServerStory::inspectDeliveryBox);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, ServerStory::inspectDeliveryBox);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, ServerStory::inspectWorksite);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, ServerStory::inspectHarvest);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, ServerStory::inspectAnimal);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, ServerStory::inspectPlacement);
         NeoForge.EVENT_BUS.addListener(TownMarketMod::onPlayerLogout);
         NeoForge.EVENT_BUS.addListener(TownMarketMod::onChangedDimension);
@@ -136,7 +139,7 @@ public final class TownMarketMod {
         NeoForge.EVENT_BUS.addListener(VillageMarketEvents::onEntityInteract);
         NeoForge.EVENT_BUS.addListener(TownMarketMod::onAdvancement);
         NeoForge.EVENT_BUS.addListener(TownMarketMod::onItemPickup);
-        NeoForge.EVENT_BUS.addListener(TownMarketMod::onItemFished);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, TownMarketMod::onItemFished);
         NeoForge.EVENT_BUS.addListener(TownMarketMod::onItemCrafted);
         NeoForge.EVENT_BUS.addListener(SkinAutoMapper::onLogin);
         NeoForge.EVENT_BUS.addListener(SkinAutoMapper::onServerTick);
@@ -1185,6 +1188,7 @@ public final class TownMarketMod {
         if (!(event.getEntity() instanceof ServerPlayer player)) {
             return;
         }
+        ServerStory.inspectCatch(player, event);
         for (ItemStack stack : event.getDrops()) {
             recordAcquisition(player, stack, stack.getCount());
         }

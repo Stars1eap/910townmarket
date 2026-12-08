@@ -89,6 +89,8 @@ final class TownJournalMenu extends TownMarketMenu {
             if (TownMarketMod.aeAvailable()) entry(20, Items.SPYGLASS, "查 AE 仓", "按注册 ID 与精确组件查询背包及终端连接的 AE 仓");
             entry(22, Items.CHEST, "查背包", "不访问 AE 网络 · 纯 910 与未连接 AE 的玩家都可用");
         }
+        var exhibit = page == 17 ? ServerStory.exhibit(player) : null;
+        if (exhibit != null) entry(13, exhibit.item(), "展台 · " + exhibit.title(), exhibit.lines().toArray(String[]::new));
         if (page == 17 && ServerStory.canClaimOpening(player)) entry(21, Items.PAPER, "领开市纪念货签", "每位玩家领取一次");
         display.setChanged();
         broadcastChanges();

@@ -19,7 +19,7 @@ final class ServerStoryPlan {
     static final Set<String> OUTCOMES = Set.of("灶间", "河埠", "田牧", "蜂果", "邻里", "工坊", "仓储", "下界", "航记");
     private static final Set<String> EVIDENCE = Set.of("talk", "first_supply", "fish", "harvest", "village",
             "craft", "bridge_sample", "aquarium", "mining", "stock", "public_warehouse", "lookup", "receipt", "nether", "coast", "end",
-            "trial_choice", "trial_stock", "trial_delivery", "outcomes", "pack_ending", "opening_choice", "opening");
+            "kiln", "travel_kit", "trial_view", "trial_choice", "trial_stock", "trial_delivery", "outcomes", "pack_ending", "opening_choice", "opening");
 
     static List<Task> load() throws IOException {
         try (var input = ServerStoryPlan.class.getResourceAsStream("/townmarket910/server-story.json")) {

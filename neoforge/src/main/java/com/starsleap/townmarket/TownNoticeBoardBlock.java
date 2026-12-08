@@ -49,6 +49,7 @@ final class TownNoticeBoardBlock extends Block {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (player instanceof ServerPlayer serverPlayer) {
+            ServerStory.viewExhibit(serverPlayer, pos);
             if (SpecialFriend.hasNotice(serverPlayer)) TownJournalMenu.open(serverPlayer, 17);
             else TownJournalMenu.open(serverPlayer);
         }

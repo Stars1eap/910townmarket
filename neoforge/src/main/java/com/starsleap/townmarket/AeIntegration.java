@@ -280,9 +280,9 @@ public final class AeIntegration {
         boolean hand = raw.equals("hand");
         var id = hand ? BuiltInRegistries.ITEM.getKey(p.getMainHandItem().getItem()) : Identifier.tryParse(raw);
         if (id == null || !BuiltInRegistries.ITEM.containsKey(id) || BuiltInRegistries.ITEM.getValue(id) == Items.AIR)
-            return new TeamWarehouse.View(null, "未知物品 ID 或主手为空 · " + raw, 0, 0, null, null);
+            return new TeamWarehouse.View(null, "未知物品 ID 或主手为空 · " + raw, 0, 0, false, null, null);
         var access = access(p);
-        if (access.terminal == null) return new TeamWarehouse.View(access.anchor, access.error, 0, 0, null, null);
+        if (access.terminal == null) return new TeamWarehouse.View(access.anchor, access.error, 0, 0, false, null, null);
         var key = AEItemKey.of(hand ? p.getMainHandItem() : BuiltInRegistries.ITEM.getValue(id).getDefaultInstance());
         var inventory = access.terminal.storage;
         long count = inventory.extract(key, Long.MAX_VALUE, Actionable.SIMULATE, new PlayerSource(p));
@@ -293,7 +293,7 @@ public final class AeIntegration {
                 other += Math.min(Long.MAX_VALUE - other, n);
             }
         }
-        return new TeamWarehouse.View(access.anchor, "", count, other, access.terminal.device, access.terminal.grid);
+        return new TeamWarehouse.View(access.anchor, "", count, other, access.terminal.grid.getCraftingService().isCraftable(key), access.terminal.device, access.terminal.grid);
     }
 
     private static String prepareDeposit(ServerPlayer p, int requested) {

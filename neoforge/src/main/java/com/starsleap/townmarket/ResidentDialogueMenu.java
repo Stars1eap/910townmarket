@@ -128,6 +128,8 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
                 if (ServerStory.canRevise(storyOffer)) option(22, Items.PAPER, "改选试卖品", "重新验收试卖备货，改选时不会扣料。");
             }
         }
+        var exhibit = special && role.equals("innkeeper") ? ServerStory.exhibit(player) : null;
+        if (exhibit != null) option(26, exhibit.item(), "查看旅店展台 · " + exhibit.title(), "只读查看签收商品和开市轮次，不会扣料或发货。");
         warehouseOffer = ServerStory.warehouseOffer(player, storyOffer);
         if (warehouseOffer != null) option(25, Items.BARREL, "从终端连接的 AE 仓提交果箱单", ServerStory.warehouseDetail(warehouseOffer));
         nightOffer = special ? ServerStory.nightOffer(player, role, resident.blockPosition()) : null;
@@ -218,6 +220,10 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
         } else if (slotId == 18 && !replied && special) {
             showReply(Items.WRITABLE_BOOK, TownChapterDialogue.TITLE,
                     TownChapterDialogue.talk(player, role, resident.getStringUUID()));
+        } else if (slotId == 26 && !replied && special && role.equals("innkeeper")) {
+            var exhibit = ServerStory.exhibit(player);
+            if (exhibit != null && ServerStory.viewExhibit(player, resident.blockPosition()))
+                showReply(exhibit.item(), exhibit.title(), exhibit.lines());
         } else if (slotId == 25 && !replied && warehouseOffer != null) {
             showReply(Items.BARREL, "果箱单 · 终端 AE 仓", ServerStory.fulfillWarehouse(player, role, resident.blockPosition(), warehouseOffer));
         } else if ((slotId == 23 || slotId == 24) && !replied && nightOffer != null) {
