@@ -8,7 +8,7 @@
   "plannedArtifact": "townmarket910-neoforge-0.0.6-special-friend.jar",
   "worldConfig": "<world>/data/townmarket910/config/",
   "buildOutput": "neoforge/build/libs/townmarket910-neoforge-0.0.6-special-friend.jar",
-  "sha256": "384A02412EDA893DF80209FDC8E42B3067A2D68205162104CD321F2854F71048",
-  "sourceCommit": "a05956a2aa0ac1ae1c68659eee352254985421ef56af527a694997e91f8130b3",
-  "validation": "compile, assemble, package entries, install SHA-256; no Minecraft launch or test execution"
+  "sha256": "597EAAECDABB72D85470F7748F8EDADC4221C874E1B20DC06ECF05230B0C872F",
+  "sourceCommit": "d4539daefa4a996d9032bb9d136bd08101d0f85ef4a771f567009483bb2e6a17",
+  "validation": "check + build; two zero-player full-pack server starts and clean stops; installed SHA matches; human acceptance pending"
 }
