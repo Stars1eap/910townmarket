@@ -5,7 +5,7 @@
   "ingredients": [
     "#townmarket910:special_friend_cooked_fish",
     {
-      "type": "neoforge:components",
+      "neoforge:ingredient_type": "neoforge:components",
       "items": "minecraft:poisonous_potato",
       "components": {
         "minecraft:item_model": "cnk:rice",
