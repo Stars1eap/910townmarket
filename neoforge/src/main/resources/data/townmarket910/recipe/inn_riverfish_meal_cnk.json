@@ -1,0 +1,39 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "group": "townmarket910:inn_riverfish_meal",
+  "ingredients": [
+    "#townmarket910:special_friend_cooked_fish",
+    {
+      "type": "neoforge:components",
+      "items": "minecraft:poisonous_potato",
+      "components": {
+        "minecraft:item_model": "cnk:rice",
+        "minecraft:custom_data": {
+          "cnk": {
+            "ingredient": {
+              "type": "rice"
+            }
+          },
+          "smithed": {
+            "ignore": {
+              "functionality": true,
+              "crafting": true
+            }
+          }
+        }
+      }
+    },
+    "minecraft:carrot"
+  ],
+  "result": {
+    "id": "townmarket910:inn_riverfish_meal",
+    "count": 1
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "mr_crop_andkettle"
+    }
+  ]
+}

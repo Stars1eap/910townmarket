@@ -132,3 +132,21 @@ def townChapterTest = tasks.register('townChapterTest', JavaExec) {
     mainClass = 'com.starsleap.townmarket.TownChapterTest'
 }
 tasks.named('check') { dependsOn townChapterTest }
+
+
+def specialFriendTest = tasks.register('specialFriendTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.starsleap.townmarket.SpecialFriendTest'
+}
+tasks.named('check') { dependsOn specialFriendTest }
+
+// Keep Minecraft/client libraries (including ICU) off this classpath deliberately.
+def pinyinDedicatedTest = tasks.register('pinyinDedicatedTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    classpath = sourceSets.test.output + sourceSets.main.output
+    mainClass = 'com.starsleap.townmarket.PinyinDedicatedTest'
+}
+tasks.named('check') { dependsOn pinyinDedicatedTest }

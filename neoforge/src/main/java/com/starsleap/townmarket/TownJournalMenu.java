@@ -53,6 +53,9 @@ final class TownJournalMenu extends TownMarketMenu {
             }
             case 14 -> entry(4, Items.BOOK, "初识 910", TownChapter.introduction(player).toArray(String[]::new));
             case 15 -> entry(4, Items.WRITABLE_BOOK, TownChapterDialogue.TITLE, TownChapter.journal(player).toArray(String[]::new));
+            case 16 -> entry(4, Items.BOOK, SpecialFriend.STORY_TAB, SpecialFriend.page(player, page).toArray(String[]::new));
+            case 17 -> entry(4, ModItems.INN_RIVERFISH_MEAL.get(), SpecialFriend.ORDERS_TAB, SpecialFriend.page(player, page).toArray(String[]::new));
+            case 18 -> entry(4, Items.NAME_TAG, SpecialFriend.PEOPLE_TAB, SpecialFriend.page(player, page).toArray(String[]::new));
             default -> {
                 String hint = TownStory.hint(player);
                 entry(4, ModItems.NORTH_GATE_LANTERN.get(), TownStory.TITLE,
@@ -65,6 +68,9 @@ final class TownJournalMenu extends TownMarketMenu {
         entry(13, Items.COMPASS, "镇内去处");
         entry(14, Items.BOOK, "初识 910");
         entry(15, Items.WRITABLE_BOOK, TownChapterDialogue.TITLE);
+        entry(16, Items.BOOK, SpecialFriend.STORY_TAB);
+        entry(17, ModItems.INN_RIVERFISH_MEAL.get(), SpecialFriend.ORDERS_TAB);
+        entry(18, Items.NAME_TAG, SpecialFriend.PEOPLE_TAB);
         display.setChanged();
         broadcastChanges();
     }
@@ -88,7 +94,7 @@ final class TownJournalMenu extends TownMarketMenu {
             player.closeContainer();
             return true;
         }
-        if (id < 10 || id > 15) {
+        if (id < 10 || id > 18) {
             return false;
         }
         showPage(id);

@@ -77,7 +77,7 @@ public final class MarketOutpostStructure extends Structure {
                 context.chunkGenerator().getSeaLevel(), source.getMinBlockZ() + 8);
         return Optional.of(new GenerationStub(
                 sample,
-                builder -> builder.addPiece(new MarketOutpostPiece(origin, heights, bounds))
+                builder -> builder.addPiece(new MarketOutpostPiece(origin, heights, bounds, MarketTownPlacement.protectsOtherStructures(context.randomState())))
         ));
     }
 

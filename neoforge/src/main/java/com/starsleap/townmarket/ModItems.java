@@ -34,6 +34,10 @@ public final class ModItems {
     public static final DeferredItem<Item> TOWN_JOURNAL = ITEMS.registerItem(
             "town_journal", TownJournalItem::new, properties -> properties.stacksTo(1)
     );
+    public static final DeferredItem<Item> INN_RIVERFISH_MEAL = ITEMS.registerItem(
+            SpecialFriend.MEAL, Item::new, properties -> properties.stacksTo(16)
+                    .food(new net.minecraft.world.food.FoodProperties.Builder().nutrition(7).saturationModifier(0.6F).build())
+    );
     public static final DeferredItem<Item> TOWN_TOKEN = ITEMS.registerItem(
             "town_token", Item::new, properties -> properties.stacksTo(1).rarity(Rarity.UNCOMMON)
     );
@@ -100,6 +104,7 @@ public final class ModItems {
                                 output.accept(MARKET_TERMINAL.get());
                                 output.accept(GUIDE_BOOK.get());
                                 output.accept(TOWN_JOURNAL.get());
+                                output.accept(INN_RIVERFISH_MEAL.get());
                                 output.accept(TOWN_TOKEN.get());
                                 output.accept(TERMINAL_CORE.get());
                                 output.accept(EMERALD_BUNDLE.get());

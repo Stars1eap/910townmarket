@@ -25,6 +25,7 @@ final class MarketTownPlacement implements StructurePlacement {
     private static final String CONTOURED_LAYOUT = "10";
     private static final String CHAPTER_TWO_LAYOUT = "11";
     private static final String CONTOUR_STREETS_LAYOUT = "12";
+    private static final String STRUCTURE_SAFE_LAYOUT = "13";
     private static final String REPAIR_LAYOUT = "8";
     private static final String TOWN_HALL_LAYOUT = "7";
     private static final String CIVIC_LAYOUT = "6";
@@ -67,7 +68,7 @@ final class MarketTownPlacement implements StructurePlacement {
     }
 
     static void writeAdaptiveLayout(Path world, MarketOutpostStructure.LandscapeSite survey) throws IOException {
-        String contents = CONTOUR_STREETS_LAYOUT + "\n";
+        String contents = STRUCTURE_SAFE_LAYOUT + "\n";
         if (survey != null) {
             BlockPos pos = survey.origin();
             contents += pos.getX() + " " + pos.getY() + " " + pos.getZ() + "\n" + survey.extent() + "\n";
@@ -183,12 +184,17 @@ final class MarketTownPlacement implements StructurePlacement {
     }
 
     private static boolean hasChapterTwo(String version) {
-        return CHAPTER_TWO_LAYOUT.equals(version) || CONTOUR_STREETS_LAYOUT.equals(version);
+        return CHAPTER_TWO_LAYOUT.equals(version) || CONTOUR_STREETS_LAYOUT.equals(version) || STRUCTURE_SAFE_LAYOUT.equals(version);
     }
 
     static boolean usesContourStreets(RandomState state) {
         Layout layout = TILED_WORLDS.get(state);
-        return layout != null && CONTOUR_STREETS_LAYOUT.equals(layout.version());
+        return layout != null && (CONTOUR_STREETS_LAYOUT.equals(layout.version()) || STRUCTURE_SAFE_LAYOUT.equals(layout.version()));
+    }
+
+    static boolean protectsOtherStructures(RandomState state) {
+        var layout = TILED_WORLDS.get(state);
+        return layout != null && STRUCTURE_SAFE_LAYOUT.equals(layout.version());
     }
 
     static int landscapeExtent(RandomState state) {

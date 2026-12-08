@@ -122,6 +122,7 @@ public final class TownMarketMod {
         NeoForge.EVENT_BUS.addListener(TownDefense::protectResident);
         NeoForge.EVENT_BUS.addListener(TownDefense::checkGuardArrow);
         NeoForge.EVENT_BUS.addListener(TownMarketMod::onPlayerLogin);
+        NeoForge.EVENT_BUS.addListener(SpecialFriend::copyDebitWitnesses);
         NeoForge.EVENT_BUS.addListener(TownMarketMod::onPlayerLogout);
         NeoForge.EVENT_BUS.addListener(TownMarketMod::onChangedDimension);
         NeoForge.EVENT_BUS.addListener(TownMarketMod::onServerTick);
@@ -1027,6 +1028,7 @@ public final class TownMarketMod {
 
     private static void onPlayerLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
+            SpecialFriend.onLogin(player);
             TownVisits.sync(player, TownVisitPayload.SYNC_ONLY);
             MarketState team = store.teamFor(player.getUUID());
             boolean firstEntry = store.guideDeliveredPlayers.add(player.getUUID().toString());
@@ -1062,6 +1064,7 @@ public final class TownMarketMod {
     private static void onServerStarted(ServerStartedEvent event) {
         loadWorldData(event.getServer());
         TownChapter.load(event.getServer());
+        SpecialFriend.load(event.getServer());
         try {
             if (!procurementEnabled()) {
                 initializeLegacyCatalog(event.getServer());
@@ -1128,6 +1131,7 @@ public final class TownMarketMod {
         MarketOutpostDecorations.discardCanopyCleanups(event.getServer());
         save();
         TownChapter.close();
+        SpecialFriend.reset();
     }
 
     private static void onAdvancement(AdvancementEvent.AdvancementEarnEvent event) {

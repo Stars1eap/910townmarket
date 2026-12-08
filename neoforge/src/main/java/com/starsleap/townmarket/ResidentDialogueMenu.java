@@ -111,6 +111,10 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
         if (chapter != null) {
             option(18, Items.WRITABLE_BOOK, chapter, TownChapterDialogue.description(player, role));
         }
+        if (specialFriendPost()) {
+            option(19, ModItems.INN_RIVERFISH_MEAL.get(), SpecialFriend.option(player), SpecialFriend.TITLE);
+            if (SpecialFriend.hasSecondReply(player)) option(20, Items.BOOK, "问问送餐以后", "送餐回访 · 记入手册");
+        }
         if (special) {
             option(14, roleIcon(), TownNpcServices.optionLabel(role), TownNpcServices.description(role));
             if (TownMarketMod.procurementEnabled() && TownCounter.hasShop(role)) {
@@ -189,6 +193,10 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
         } else if (slotId == 18 && !replied && special) {
             showReply(Items.WRITABLE_BOOK, TownChapterDialogue.TITLE,
                     TownChapterDialogue.talk(player, role, resident.getStringUUID()));
+        } else if (slotId == 19 && !replied && specialFriendPost()) {
+            showReply(ModItems.INN_RIVERFISH_MEAL.get(), SpecialFriend.TITLE, SpecialFriend.talk(player, role));
+        } else if (slotId == 20 && !replied && specialFriendPost() && SpecialFriend.hasSecondReply(player)) {
+            showReply(Items.BOOK, "送餐后记", SpecialFriend.secondReply(player, role));
         } else if (slotId == 14 && !replied) {
             if (special) performService();
             else if (!TownNpcLoader.visitorPosts(player).isEmpty()) TownJournalMenu.open(player, 13);
@@ -198,6 +206,11 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
         } else if (slotId == 13 || slotId == 53) {
             player.closeContainer();
         }
+    }
+
+    private boolean specialFriendPost() {
+        if (!special || !(role.equals("innkeeper") || role.equals("vendor"))) return false;
+        return SpecialFriend.atPost(player, role, resident.blockPosition());
     }
 
     private void performService() {

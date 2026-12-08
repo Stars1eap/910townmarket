@@ -21,23 +21,26 @@ final class TownJournalScreen extends AbstractContainerScreen<TownMarketMenu> {
     private static final int HEIGHT = 272;
     private static final int HEADER_HEIGHT = 39;
     private static final int FIRST_PAGE = 10;
-    private static final int LAST_PAGE = 15;
+    private static final int LAST_PAGE = 18;
     private static final int CLOSE_X = WIDTH - 66;
     private static final int CLOSE_Y = 8;
     private static final int CLOSE_WIDTH = 54;
     private static final int CLOSE_HEIGHT = 24;
     private static final int PAGE_X = 12;
     private static final int PAGE_RIGHT = WIDTH - 12;
-    private static final int PAGE_TOP = 83;
+    private static final int PAGE_TOP = 117;
     private static final int PAGE_BOTTOM = HEIGHT - 12;
     private static final int NAV_Y = 51;
     private static final int NAV_GAP = 6;
     private static final int NAV_HEIGHT = 32;
-    private static final int NAV_WIDTH = (PAGE_RIGHT - PAGE_X - (LAST_PAGE - FIRST_PAGE) * NAV_GAP)
-            / (LAST_PAGE - FIRST_PAGE + 1);
+    private static final int NAV_COLUMNS = 6;
+    private static final int NAV_WIDTH = (PAGE_RIGHT - PAGE_X - (NAV_COLUMNS - 1) * NAV_GAP) / NAV_COLUMNS;
+    private static int buttonY(int slot) {
+        return NAV_Y + (slot - FIRST_PAGE) / NAV_COLUMNS * (NAV_HEIGHT + 1);
+    }
     private static final int TEXT_LEFT = PAGE_X + 24;
     private static final int TEXT_RIGHT = PAGE_RIGHT - 19;
-    private static final int TEXT_TOP = 137;
+    private static final int TEXT_TOP = 161;
     private static final int TEXT_BOTTOM = PAGE_BOTTOM - 12;
     private static final int TEXT_HEIGHT = TEXT_BOTTOM - TEXT_TOP;
     private static final int LINE_PITCH = 13;
@@ -108,27 +111,28 @@ final class TownJournalScreen extends AbstractContainerScreen<TownMarketMenu> {
                 continue;
             }
             int x = buttonX(slot);
+            int y = buttonY(slot);
             boolean selected = slot == activePage;
             boolean hover = slot == hoveredPage && closedAt == 0;
             int background = selected ? TownUi.PAPER_LIGHT : TownUi.INDIGO;
             if (hover && !selected) {
                 background = UiMotion.blend(background, TownUi.INDIGO_HOVER, hoverProgress);
             }
-            TownUi.card(graphics, x, NAV_Y, NAV_WIDTH, NAV_HEIGHT, background,
+            TownUi.card(graphics, x, y, NAV_WIDTH, NAV_HEIGHT, background,
                     selected || hover ? TownUi.COPPER : TownUi.DARK_LINE);
             if (selected) {
                 float reveal = UiMotion.fadeIn(pageChangedAt, 175L);
-                graphics.fill(x + 2, NAV_Y + 1, x + 2 + Math.round((NAV_WIDTH - 4) * reveal), NAV_Y + 3,
+                graphics.fill(x + 2, y + 1, x + 2 + Math.round((NAV_WIDTH - 4) * reveal), y + 3,
                         TownUi.GOLD);
-                graphics.fill(x + 1, NAV_Y + NAV_HEIGHT - 1, x + NAV_WIDTH - 1, NAV_Y + NAV_HEIGHT + 1,
+                graphics.fill(x + 1, y + NAV_HEIGHT - 1, x + NAV_WIDTH - 1, y + NAV_HEIGHT + 1,
                         TownUi.PAPER_LIGHT);
             }
-            graphics.item(option, x + 6, NAV_Y + 8);
+            graphics.item(option, x + 6, y + 8);
             String label = option.getHoverName().getString();
             int textWidth = NAV_WIDTH - 31;
             List<FormattedCharSequence> lines = font.split(Component.literal(label), textWidth);
             int count = Math.min(2, lines.size());
-            int top = NAV_Y + (NAV_HEIGHT - count * LINE_PITCH) / 2 + 2;
+            int top = y + (NAV_HEIGHT - count * LINE_PITCH) / 2 + 2;
             for (int line = 0; line < count; line++) {
                 graphics.text(font, lines.get(line), x + 26, top + line * LINE_PITCH,
                         selected ? TownUi.INK : TownUi.TEXT, false);
@@ -298,7 +302,7 @@ final class TownJournalScreen extends AbstractContainerScreen<TownMarketMenu> {
 
     private static int tabAt(UiViewport viewport, double mouseX, double mouseY) {
         for (int slot = FIRST_PAGE; slot <= LAST_PAGE; slot++) {
-            if (viewport.inside(mouseX, mouseY, buttonX(slot), NAV_Y, NAV_WIDTH, NAV_HEIGHT)) {
+            if (viewport.inside(mouseX, mouseY, buttonX(slot), buttonY(slot), NAV_WIDTH, NAV_HEIGHT)) {
                 return slot;
             }
         }
@@ -306,7 +310,7 @@ final class TownJournalScreen extends AbstractContainerScreen<TownMarketMenu> {
     }
 
     private static int buttonX(int slot) {
-        return PAGE_X + (slot - FIRST_PAGE) * (NAV_WIDTH + NAV_GAP);
+        return PAGE_X + (slot - FIRST_PAGE) % NAV_COLUMNS * (NAV_WIDTH + NAV_GAP);
     }
 
     private UiViewport viewport() {

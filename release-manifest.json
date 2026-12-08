@@ -1,10 +1,12 @@
 {
   "version": "0.0.6-special-friend",
-  "status": "unreleased",
+  "status": "development-candidate",
   "branch": "feature/v0.0.6-special-friend",
   "baselineTag": "v0.0.6-r1",
   "baselineCommit": "40a713f0153cd38bf19a758cfb5d95132971000c5b1904297aa5593a99a2d6c2",
   "plannedTag": "v0.0.6-special-friend",
   "plannedArtifact": "townmarket910-neoforge-0.0.6-special-friend.jar",
-  "worldConfig": "<world>/data/townmarket910/config/"
+  "worldConfig": "<world>/data/townmarket910/config/",
+  "buildOutput": "neoforge/build/libs/townmarket910-neoforge-0.0.6-special-friend.jar",
+  "sha256": "486DA0AD669B382B58D1024684C524B57A268FD39769ACE4B3C696F37279087F"
 }
