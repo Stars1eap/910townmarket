@@ -1,14 +1,10 @@
 {
-  "version": "0.0.6",
-  "buildRevision": 2,
-  "builtAt": "2026-12-08T04:46:30.1165241Z",
-  "artifact": "townmarket910-neoforge-0.0.6-r1.jar",
-  "sha256": "202A8823E1EC4D6DD99BD2F046DBE7C140103BCADA301E65C9EC7663275A9B5E",
-  "buildOutput": "neoforge/build/libs/townmarket910-neoforge-0.0.6.jar",
-  "repositoryCopy": "dist/townmarket910-neoforge-0.0.6-r1.jar",
-  "testInstance": "C:\\Users\\Starsleap\\Desktop\\MC\\.minecraft\\versions\\910菜市场mod-test\\mods\\townmarket910-neoforge-0.0.6-r1.jar",
-  "backupDirectory": "deployment-backups/release-v0.0.6-r1-20261208-125349",
-  "releaseNote": ".github/changelogs/v0.0.6-r1.md",
-  "publishedTag": "v0.0.6-r1",
+  "version": "0.0.6-special-friend",
+  "status": "unreleased",
+  "branch": "feature/v0.0.6-special-friend",
+  "baselineTag": "v0.0.6-r1",
+  "baselineCommit": "40a713f0153cd38bf19a758cfb5d95132971000c5b1904297aa5593a99a2d6c2",
+  "plannedTag": "v0.0.6-special-friend",
+  "plannedArtifact": "townmarket910-neoforge-0.0.6-special-friend.jar",
   "worldConfig": "<world>/data/townmarket910/config/"
 }
