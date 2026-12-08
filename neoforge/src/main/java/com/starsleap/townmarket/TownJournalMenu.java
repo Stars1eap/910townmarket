@@ -19,6 +19,7 @@ import java.util.List;
 final class TownJournalMenu extends TownMarketMenu {
     private final ServerPlayer player;
     private int currentPage;
+    private String claimResult;
 
     private TownJournalMenu(int id, Inventory inventory, ServerPlayer player, int page) {
         super(id, inventory, new SimpleContainer(DISPLAY_SLOTS));
@@ -38,6 +39,10 @@ final class TownJournalMenu extends TownMarketMenu {
     private void showPage(int page) {
         currentPage = page;
         display.clearContent();
+        if (page >= 16 && page <= 18) {
+            showSpecial(page);
+            return;
+        }
         switch (page) {
             case 11 -> entry(4, Items.WRITABLE_BOOK, "委托 · 城内", TownErrands.journalLine(player, "innkeeper"),
                     TownErrands.journalLine(player, "blacksmith"), TownErrands.journalLine(player, "quartermaster"));
@@ -53,9 +58,6 @@ final class TownJournalMenu extends TownMarketMenu {
             }
             case 14 -> entry(4, Items.BOOK, "初识 910", TownChapter.introduction(player).toArray(String[]::new));
             case 15 -> entry(4, Items.WRITABLE_BOOK, TownChapterDialogue.TITLE, TownChapter.journal(player).toArray(String[]::new));
-            case 16 -> entry(4, Items.BOOK, SpecialFriend.STORY_TAB, SpecialFriend.page(player, page).toArray(String[]::new));
-            case 17 -> entry(4, ModItems.INN_RIVERFISH_MEAL.get(), SpecialFriend.ORDERS_TAB, SpecialFriend.page(player, page).toArray(String[]::new));
-            case 18 -> entry(4, Items.NAME_TAG, SpecialFriend.PEOPLE_TAB, SpecialFriend.page(player, page).toArray(String[]::new));
             default -> {
                 String hint = TownStory.hint(player);
                 entry(4, ModItems.NORTH_GATE_LANTERN.get(), TownStory.TITLE,
@@ -68,11 +70,33 @@ final class TownJournalMenu extends TownMarketMenu {
         entry(13, Items.COMPASS, "镇内去处");
         entry(14, Items.BOOK, "初识 910");
         entry(15, Items.WRITABLE_BOOK, TownChapterDialogue.TITLE);
-        entry(16, Items.BOOK, SpecialFriend.STORY_TAB);
-        entry(17, ModItems.INN_RIVERFISH_MEAL.get(), SpecialFriend.ORDERS_TAB);
-        entry(18, Items.NAME_TAG, SpecialFriend.PEOPLE_TAB);
+        entry(16, Items.BOOK, localized("entry"), List.of());
         display.setChanged();
         broadcastChanges();
+    }
+
+    private void showSpecial(int page) {
+        Item[] icons = {Items.BOOK, ModItems.INN_RIVERFISH_MEAL.get(), Items.NAME_TAG};
+        String[] keys = {"story", "orders", "people"};
+        var lines = new java.util.ArrayList<>(SpecialFriend.page(player, page));
+        if (claimResult != null) lines.add(0, Component.literal(claimResult));
+        entry(4, icons[page - 16], localized("page." + keys[page - 16]), lines);
+        entry(15, Items.COMPASS, localized("back"), List.of());
+        for (int i = 0; i < keys.length; i++) entry(16 + i, icons[i], localized("tab." + keys[i]), List.of());
+        if (SpecialFriend.hasPendingReward(player)) entry(19, Items.PAPER, localized("claim"), List.of());
+        display.setChanged();
+        broadcastChanges();
+    }
+
+    private static Component localized(String key) {
+        return Component.translatable("townmarket910.special.journal." + key);
+    }
+
+    private void entry(int slot, Item item, Component title, List<Component> details) {
+        ItemStack stack = new ItemStack(item);
+        stack.set(DataComponents.CUSTOM_NAME, title.copy().withStyle(ChatFormatting.GOLD));
+        stack.set(DataComponents.LORE, new ItemLore(details));
+        display.setItem(slot, stack);
     }
 
     private void entry(int slot, Item item, String title, String... lines) {
@@ -94,7 +118,28 @@ final class TownJournalMenu extends TownMarketMenu {
             player.closeContainer();
             return true;
         }
-        if (id < 10 || id > 18) {
+        boolean inSpecial = currentPage >= 16 && currentPage <= 18;
+        if (id == 19 && inSpecial && SpecialFriend.hasPendingReward(player)) {
+            claimResult = SpecialFriend.claimReward(player);
+            showPage(17);
+            return true;
+        }
+        if (inSpecial && id == 15) {
+            claimResult = null;
+            showPage(14);
+            return true;
+        }
+        if (id == 16 && !inSpecial) {
+            showPage(SpecialFriend.lastPage(player));
+            return true;
+        }
+        if (inSpecial && id >= 16 && id <= 18) {
+            claimResult = null;
+            SpecialFriend.rememberPage(player, id);
+            showPage(id);
+            return true;
+        }
+        if (inSpecial || id < 10 || id > 15) {
             return false;
         }
         showPage(id);

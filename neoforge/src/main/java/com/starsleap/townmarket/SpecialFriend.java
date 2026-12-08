@@ -1,29 +1,34 @@
 package com.starsleap.townmarket;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.LevelResource;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 /** P1: optional, world-scoped introductory supply order. Called only on the server thread. */
 final class SpecialFriend {
     static final String TITLE = "迟到的一锅鱼";
-    static final String STORY_TAB = "专属剧情";
-    static final String ORDERS_TAB = "专属任务";
-    static final String PEOPLE_TAB = "专属人物";
     static final String MEAL = "inn_riverfish_meal";
-    static final int COUNT = 3;
+    static final int COUNT = SpecialFriendStore.COUNT;
     private static final String DEBIT_KEY = "townmarket910_special_friend_debits";
+    private static final String REWARD_KEY = "townmarket910_special_friend_rewards";
     private static MinecraftServer server;
     private static SpecialFriendStore store;
     private static boolean enabled;
@@ -64,24 +69,46 @@ final class SpecialFriend {
 
     private static boolean eligible(ServerPlayer player) {
         if (!active(player) || !player.level().dimension().equals(Level.OVERWORLD) || !TownVisits.registered(player)) return false;
-        var posts = TownNpcLoader.visitorPosts(player);
-        if (posts.isEmpty()) return false;
+        var post = receivingPost(player);
+        if (post == null) return false;
+        if (!hasChapterTwo(player)) return TownVisits.profile(player).knows(post.role());
+        return TownChapter.personal(player).beat() == TownChapterRules.Beat.DONE && worksDone(player) == 2;
+    }
+
+    private record Post(String role, BlockPos pos) {
+        String direction() {
+            String name = role.equals("vendor") ? "市政厅 · 阿玖（旧城代收）" : "旅店 · 玛拉";
+            return name + "（X " + pos.getX() + " / Z " + pos.getZ() + "）";
+        }
+    }
+
+    private static boolean hasChapterTwo(ServerPlayer player) {
         var terrain = MarketOutpostWorldgen.compactTerrain(player.level());
-        // Only pre-chapter cities bypass chapter two, not a new city with a missing or broken plot.
-        if (terrain == null || !terrain.chapterTwoLayout()) return true;
-        return TownChapter.personal(player).beat() == TownChapterRules.Beat.DONE
-                && TownChapter.works(player.level(), TownChapterRules.Project.BRIDGE).phase() == TownChapterRules.Phase.DONE
-                && TownChapter.works(player.level(), TownChapterRules.Project.LAMPS).phase() == TownChapterRules.Phase.DONE;
+        return terrain != null && terrain.chapterTwoLayout();
+    }
+
+    private static int worksDone(ServerPlayer player) {
+        int count = 0;
+        for (var project : List.of(TownChapterRules.Project.BRIDGE, TownChapterRules.Project.LAMPS)) {
+            if (TownChapter.works(player.level(), project).phase() == TownChapterRules.Phase.DONE) count++;
+        }
+        return count;
+    }
+
+    private static Post receivingPost(ServerPlayer player) {
+        if (!player.level().dimension().equals(Level.OVERWORLD)) return null;
+        var posts = TownNpcLoader.currentPosts(player.level());
+        var inn = posts.get("innkeeper");
+        if (inn != null) return new Post("innkeeper", inn);
+        var hall = posts.get("vendor");
+        return hall == null || hasChapterTwo(player) ? null : new Post("vendor", hall);
     }
 
     static boolean atPost(ServerPlayer player, String role, BlockPos home) {
-        if (!eligible(player)) return false;
-        var posts = TownNpcLoader.visitorPosts(player);
-        BlockPos post = posts.get(role);
-        boolean responsible = role.equals("innkeeper") || role.equals("vendor") && !posts.containsKey("innkeeper");
-        return responsible && post != null && home != null && home.distSqr(post) <= 32 * 32;
+        if (!eligible(player) || TownNpcLoader.visitorPosts(player).isEmpty()) return false;
+        var post = receivingPost(player);
+        return post != null && post.role().equals(role) && home != null && home.distSqr(post.pos()) <= 32 * 32;
     }
-
     private static String team(ServerPlayer player) {
         // Unaffiliated visitors each have a solo order, not the shared market fallback account.
         return TownMarketMod.teamStore().hasTeam(player.getUUID())
@@ -103,10 +130,11 @@ final class SpecialFriend {
             if (!receipt.complete()) return "查询待确认的收据";
             return (store.readbacks(player.getUUID()) & 1) == 0 ? "问候夜巡的晚饭" : "再聊这顿热饭";
         }
-        return store.accepted(player.getUUID()) ? "交付三份旅店炖鱼" : "听听迟到的一锅鱼";
+        return store.accepted(player.getUUID()) ? "交付一份旅店炖鱼" : "听听迟到的一锅鱼";
     }
 
-    static List<String> talk(ServerPlayer player, String role) {
+    static List<String> talk(ServerPlayer player, String role, BlockPos home) {
+        if (!atPost(player, role, home)) return List.of("收货岗或交货条件已经变化，请查看手册。");
         UUID id = player.getUUID();
         String team = team(player);
         try {
@@ -116,7 +144,7 @@ final class SpecialFriend {
                     confirmSavedPlayer(player, team, receipt);
                 }
                 receipt = store.receipt(team);
-                if (!receipt.complete()) return List.of("这笔订单正在核对交货人的收据，暂不重复收料。", "请交货人重进世界后再查；写盘异常请联系服主。");
+                if (receipt != null && !receipt.complete()) return List.of("这笔订单正在核对交货人的收据，暂不重复收料。", "请交货人重进世界后再查；写盘异常请联系服主。");
             }
             if (receipt != null) {
                 boolean first = store.readBack(id, 1);
@@ -125,17 +153,18 @@ final class SpecialFriend {
                         first ? "手册已记下旅店回访。再聊一次可听送餐后的消息。" : "收据与食谱仍可在手册查阅。",
                         receiptLine(receipt));
             }
-            if (store.accept(id)) return List.of("夜巡的人今晚又要赶着吃饭。能给旅店备三碗鱼汤吗？",
+            if (store.accept(id)) return List.of("夜巡的人今晚又要赶着吃饭。能给旅店备一份炖鱼吗？",
                     "熟鱼、米或马铃薯，再加胡萝卜。做法见手册「专属任务」。",
-                    role.equals("vendor") ? "旧城的旅店没有常设收货岗，由市政厅代收。" : "带三份回来，我在旅店收货。");
+                    role.equals("vendor") ? "旧城的旅店没有常设收货岗，由市政厅代收。" : "带一份回来，我在旅店收货。");
             if (held(player) < COUNT) return List.of("现在带着 " + held(player) + " / " + COUNT + " 份。少一份也不收，带齐再来。",
                     "用熟鳕鱼或熟鲑鱼、马铃薯和胡萝卜即可制作；联动食材另见配方。没有扣除任何物品。");
             var intent = store.reserve(team, id, TownChapter.today(player.level()));
             if (intent == null) return List.of("队伍已在处理这笔订单，请查询收据。");
-            debit(player);
+            debit(player, intent.quantity());
             player.getPersistentData().putString(witnessKey(intent.id()), intent.id().toString());
             confirmSavedPlayer(player, team, intent);
-            return List.of("三份都收到了。锅里还有热气，我让伙计趁热送到值勤室。", "队伍收据已归档。",
+            String reward = claimReward(player, team, store.receipt(team));
+            return List.of("炖鱼收到了。我让伙计趁热送到值勤室。", reward,
                     "下次来可问问夜巡的晚饭；随后还能听一段送餐回访。", receiptLine(store.receipt(team)));
         } catch (IOException error) {
             TownMarketMod.LOGGER.warn("Could not commit special-friend order for {}", id, error);
@@ -164,6 +193,11 @@ final class SpecialFriend {
     static void onLogin(ServerPlayer player) {
         if (store == null || player.level().getServer() != server) return;
         store.receipts().forEach((team, receipt) -> {
+            if (receipt.rewardPending() && receipt.player().equals(player.getUUID())
+                    && hasWitness(player, REWARD_KEY, receipt.id())) {
+                try { store.finishReward(team, receipt, player.getUUID()); }
+                catch (IOException error) { TownMarketMod.LOGGER.warn("Could not recover special-friend reward {}", receipt.id(), error); }
+            }
             if (!receipt.complete() && receipt.player().equals(player.getUUID())) {
                 // Login has loaded the same snapshot that contains the inventory.
                 try { store.recover(team, receipt, witnessed(player, receipt.id())); }
@@ -176,13 +210,13 @@ final class SpecialFriend {
         var before = event.getOriginal().getPersistentData();
         var after = event.getEntity().getPersistentData();
         for (String key : before.keySet()) {
-            if (key.startsWith(DEBIT_KEY + ".")) before.getString(key).ifPresent(value -> after.putString(key, value));
+            if (key.startsWith(DEBIT_KEY + ".") || key.startsWith(REWARD_KEY + ".")) before.getString(key).ifPresent(value -> after.putString(key, value));
         }
     }
 
-    private static void debit(ServerPlayer player) {
+    private static void debit(ServerPlayer player, int quantity) {
         var inventory = player.getInventory();
-        int remaining = COUNT;
+        int remaining = quantity;
         for (int slot = 0; slot < Inventory.INVENTORY_SIZE && remaining > 0; slot++) {
             var stack = inventory.getItem(slot);
             if (stack.is(ModItems.INN_RIVERFISH_MEAL.get())) {
@@ -196,46 +230,116 @@ final class SpecialFriend {
     }
 
     private static void confirmSavedPlayer(ServerPlayer player, String team, SpecialFriendStore.Receipt receipt) throws IOException {
-        // The receipt only closes after the inventory and its witness are in the same, readable player snapshot.
+        saveAndVerify(player, DEBIT_KEY, receipt.id());
+        store.recover(team, receipt, true);
+    }
+
+    private static void saveAndVerify(ServerPlayer player, String witnessType, UUID receipt) throws IOException {
+        // Inventory and its witness must appear in the same readable player snapshot.
         var current = player.level().getServer();
         current.getPlayerList().getPlayerIo().save(player);
         Path file = current.getWorldPath(LevelResource.PLAYER_DATA_DIR).resolve(player.getStringUUID() + ".dat");
         var persisted = NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap());
-        if (!persisted.getCompound("NeoForgeData").map(tag -> receipt.id().toString().equals(
-                tag.getStringOr(witnessKey(receipt.id()), ""))).orElse(false)) {
-            throw new IOException("Inventory debit witness was not saved");
+        if (!persisted.getCompound("NeoForgeData").map(tag -> receipt.toString().equals(
+                tag.getStringOr(witnessType + "." + receipt, ""))).orElse(false)) {
+            throw new IOException("Inventory witness was not saved: " + witnessType);
         }
-        store.recover(team, receipt, true);
     }
 
     private static String witnessKey(UUID id) { return DEBIT_KEY + "." + id; }
-    private static boolean witnessed(ServerPlayer player, UUID id) {
-        return id.toString().equals(player.getPersistentData().getStringOr(witnessKey(id), ""));
+    private static boolean witnessed(ServerPlayer player, UUID id) { return hasWitness(player, DEBIT_KEY, id); }
+    private static boolean hasWitness(ServerPlayer player, String witnessType, UUID id) {
+        return id.toString().equals(player.getPersistentData().getStringOr(witnessType + "." + id, ""));
     }
 
-    static List<String> page(ServerPlayer player, int page) {
-        if (!active(player)) return List.of(store == null ? "专属记录暂不可用，请联系服主。" : "本世界没有启用专属玩法。原有章节不受影响。",
-                "设置位于本存档的 data/townmarket910/config/special-friend.properties，重启后读取。");
-        int memories = store.readbacks(player.getUUID());
+    private static Optional<Map.Entry<String, SpecialFriendStore.Receipt>> pendingReward(ServerPlayer player) {
+        var id = player.getUUID();
+        return store.receipts().entrySet().stream()
+                .filter(entry -> entry.getValue().rewardPending() && entry.getValue().player().equals(id))
+                .min(Comparator.<Map.Entry<String, SpecialFriendStore.Receipt>>comparingLong(entry -> entry.getValue().day())
+                        .thenComparing(entry -> entry.getValue().id()));
+    }
+
+    static boolean hasPendingReward(ServerPlayer player) {
+        return active(player) && pendingReward(player).isPresent();
+    }
+
+    static String claimReward(ServerPlayer player) {
+        if (!active(player)) return "专属记录暂不可用。";
+        var pending = pendingReward(player);
+        if (pending.isEmpty()) return "没有待领取的纪念物。";
+        var order = pending.get();
+        return claimReward(player, order.getKey(), order.getValue());
+    }
+
+    private static String claimReward(ServerPlayer player, String team, SpecialFriendStore.Receipt receipt) {
+        if (!receipt.rewardPending() || !receipt.player().equals(player.getUUID())) return "队伍收据已归档。";
+        UUID id = receipt.id();
+        if (!hasWitness(player, REWARD_KEY, id)) {
+            var inventory = player.getInventory();
+            int slot = inventory.getFreeSlot();
+            if (slot < 0) return "背包已满：给你留了一份首供纪念货签。腾出一格后可在手册领取。";
+            var keepsake = new ItemStack(Items.PAPER);
+            keepsake.set(DataComponents.CUSTOM_NAME,
+                    Component.translatable("item.townmarket910.inn_first_supply_keepsake"));
+            inventory.setItem(slot, keepsake);
+            inventory.setChanged();
+            player.getPersistentData().putString(REWARD_KEY + "." + id, id.toString());
+            player.inventoryMenu.broadcastChanges();
+        }
+        try {
+            saveAndVerify(player, REWARD_KEY, id);
+            store.finishReward(team, receipt, player.getUUID());
+            return "首供纪念货签已领。队伍收据已归档。";
+        } catch (IOException error) {
+            TownMarketMod.LOGGER.warn("Could not commit special-friend reward {}", id, error);
+            return "交货已结单，纪念物正在核对。可在手册重试或重新登录后查询。";
+        }
+    }
+    static int lastPage(ServerPlayer player) { return active(player) ? store.journalPage(player.getUUID()) : 16; }
+
+    static void rememberPage(ServerPlayer player, int page) {
+        if (!active(player)) return;
+        try { store.rememberPage(player.getUUID(), page); }
+        catch (IOException error) { TownMarketMod.LOGGER.warn("Could not remember special-friend journal page", error); }
+    }
+
+    static boolean hasNotice(ServerPlayer player) { return active(player) && !TownNpcLoader.visitorPosts(player).isEmpty(); }
+
+    static List<Component> page(ServerPlayer player, int page) {
+        if (!active(player)) return List.of(text(store == null ? "专属记录暂不可用，请联系服主。" : "本世界没有启用专属玩法。原有章节不受影响。"));
+        var id = player.getUUID();
+        int memories = store.readbacks(id);
         var receipt = store.receipt(team(player));
-        if (page == 16) return List.of("朋友服专属篇 · 迟到的一锅鱼",
-                "桥修好以后，玛拉终于能把热饭及时送到西市。她想请你在下一班夜巡开始前帮厨房备菜。",
-                "新城请登记并完成第二章后去旅店。没有第二章工程的旧城，登记后可从现有旅店或市政厅代收岗继续。",
-                "旅店晚饭：" + ((memories & 1) != 0 ? "已回访" : "未回访") + " · 送餐后记：" + ((memories & 2) != 0 ? "已记录" : "未记录"));
-        if (page == 18) return List.of("玛拉 · 旅店主人。担心的是晚饭凉，不是锅里的鱼太少。",
-                "阿玖 · 市政厅。仅在旧城没有旅店岗位时代理这笔供货。",
-                "请查看「镇内去处」的实际岗位；若尚未找到城镇，先按「初识 910」探索并登记。",
-                "完成首单的队员可以分别回访，不必重复交货。");
-        String status = receipt == null ? (store.accepted(player.getUUID()) ? "待交付" : eligible(player) ? "可接取" : "未开放")
+        var post = receivingPost(player);
+        String destination = post == null ? "暂无可用岗位。先按「初识 910」探索并登记；到城后再查本页。" : "收货：" + post.direction();
+        String prerequisite = post == null ? "需在主世界找到城镇并登记。"
+                : !TownVisits.registered(player) ? "先到南门或北门登记。"
+                : hasChapterTwo(player) ? (eligible(player) ? "第二章已归档，柜台已开放。"
+                    : "等西市木桥修好、东市暖灯亮起，并归档第二章。当前工程进度 " + worksDone(player) + "/2。")
+                : "旧城无第二章工程：登记后与实际收货人对话。";
+        if (page == 16) return List.of(intro("story"), text(destination), text(prerequisite),
+                text("旅店晚饭：" + ((memories & 1) != 0 ? "已回访" : "未回访") + " · 送餐后记：" + ((memories & 2) != 0 ? "已记录" : "未记录")));
+        if (page == 18) return List.of(intro("people"), text(destination), text(prerequisite),
+                text(receipt != null && receipt.complete() ? "你可以分别问候夜巡的晚饭、再听一段送餐后记，不必再次交货。"
+                        : "旅店的热饭赶不上夜巡出班。和现在负责收货的人聊聊，就能知道缘由。"));
+        String status = receipt == null ? (store.accepted(id) && eligible(player) ? "待交付" : eligible(player) ? "可接取" : "未开放")
                 : receipt.complete() ? receiptLine(receipt) : "收据核对中 · 不再重复收料";
-        return List.of("首单 · " + status,
-                "1 / 渔获：烹熟鳕鱼或鲑鱼。装有联动模组时可在配方中查看额外食材。",
-                "2 / 配料：一份熟鱼、一份马铃薯或适配的米、一份胡萝卜，合成一份旅店炖鱼。",
-                "3 / 交货：包中 " + held(player) + " / " + COUNT + " 份；到玛拉的对话菜单确认。",
-                "奖项：手册食谱、队伍收据和两段回访，不发采购贡献或货款。");
+        String reward = receipt == null || !receipt.complete() ? "实际交货者获一份首供纪念货签；满背包可稍后从手册领取。"
+                : receipt.quantity() != COUNT ? "旧收据有效：按当时实收份数保留，不补发实物。"
+                : !receipt.player().equals(id) ? "首供纪念货签只给实际交货者；你可以补读食谱和两段回访。"
+                : receipt.rewardClaimed() ? "首供纪念货签已领取。" : "你的纪念货签待领取，可点击此页的领取入口。";
+        return List.of(intro("orders"), text("迟到的一锅鱼 · " + status), text(destination), text(prerequisite),
+                text("食谱：1 份熟鳕鱼、熟鲑鱼或适配熟鱼片，1 份马铃薯或适配米，1 份胡萝卜 → 1 份旅店炖鱼。"),
+                text("包中 " + held(player) + " / " + COUNT + " 份。在收货人的对话菜单确认；沿河钓鱼即可备料，无需码头。"), text(reward));
     }
 
+    private static Component intro(String key) {
+        return Component.translatable("townmarket910.special.journal.intro." + key);
+    }
+
+    private static Component text(String line) { return Component.literal(line); }
     private static String receiptLine(SpecialFriendStore.Receipt receipt) {
-        return "已收三份 · 游戏日 " + receipt.day() + " · 收据 " + receipt.id().toString().substring(0, 8);
+        return "已收 " + receipt.quantity() + " 份 · 游戏日 " + receipt.day() + " · 收据 " + receipt.id().toString().substring(0, 8);
     }
 }

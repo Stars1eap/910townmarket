@@ -39,5 +39,18 @@
   "item.townmarket910.town_emblem.start": "已选定首角；再潜行右键选择对角。",
   "item.townmarket910.town_emblem.size": "标识板需要同一平面，宽、高均不能超过 %s 格。",
   "item.townmarket910.town_emblem.materials": "需要 %s 块同款标识板。",
-  "item.townmarket910.town_emblem.blocked": "选区被占用、没有实心背板、未加载，或无权在此放置。"
+  "item.townmarket910.town_emblem.blocked": "选区被占用、没有实心背板、未加载，或无权在此放置。",
+  "item.townmarket910.inn_first_supply_keepsake": "首供纪念货签",
+  "townmarket910.special.journal.entry": "服务器专属篇",
+  "townmarket910.special.journal.back": "手册目录",
+  "townmarket910.special.journal.claim": "领取纪念物",
+  "townmarket910.special.journal.page.story": "910菜市场 · 服务器专属剧情",
+  "townmarket910.special.journal.page.orders": "910菜市场 · 服务器专属任务",
+  "townmarket910.special.journal.page.people": "910菜市场 · 服务器专属人物",
+  "townmarket910.special.journal.tab.story": "剧情",
+  "townmarket910.special.journal.tab.orders": "任务",
+  "townmarket910.special.journal.tab.people": "人物",
+  "townmarket910.special.journal.intro.story": "桥通以后，阿玖从仓里找出一叠写着「9·10」的货签。旅店今晚正等一锅鱼，你可以先去找玛拉。从第一份送到柜台的货开始，我们把这本旧账接着写下去。",
+  "townmarket910.special.journal.intro.orders": "这张单会告诉你谁在等货、需要几份，以及送到哪里。可以先备齐再来，也可以跟队友分工。送过的货会留一张收据，方便知道东西最后去了哪。",
+  "townmarket910.special.journal.intro.people": "镇上的每个人都知道一点来往的门道。想问做饭、种地、运货还是外地的见闻，从这页找人。有人正在收货，也有人等你回来把上一段话说完。"
 }

@@ -22,6 +22,7 @@ final class TownJournalScreen extends AbstractContainerScreen<TownMarketMenu> {
     private static final int HEADER_HEIGHT = 39;
     private static final int FIRST_PAGE = 10;
     private static final int LAST_PAGE = 18;
+    private static final int CLAIM = 19;
     private static final int CLOSE_X = WIDTH - 66;
     private static final int CLOSE_Y = 8;
     private static final int CLOSE_WIDTH = 54;
@@ -105,7 +106,7 @@ final class TownJournalScreen extends AbstractContainerScreen<TownMarketMenu> {
 
     private void drawTabs(GuiGraphicsExtractor graphics, Font font, int activePage, int mouseX, int mouseY) {
         float hoverProgress = UiMotion.fadeIn(hoverChangedAt, 140L);
-        for (int slot = FIRST_PAGE; slot <= LAST_PAGE; slot++) {
+        for (int slot = FIRST_PAGE; slot <= CLAIM; slot++) {
             ItemStack option = menu.getSlot(slot).getItem();
             if (option.isEmpty()) {
                 continue;
@@ -244,11 +245,12 @@ final class TownJournalScreen extends AbstractContainerScreen<TownMarketMenu> {
             return true;
         }
         if (event.isLeft() || event.isUp()) {
-            return choosePage(focusedPage == FIRST_PAGE ? LAST_PAGE : focusedPage - 1);
+            return moveFocus(-1);
         }
         if (event.isRight() || event.isDown()) {
-            return choosePage(focusedPage == LAST_PAGE ? FIRST_PAGE : focusedPage + 1);
+            return moveFocus(1);
         }
+        if (focusedPage == 17 && event.isConfirmation() && choosePage(CLAIM)) return true;
         return switch (event.key()) {
             case InputConstants.KEY_PAGEUP -> scrollBy(-1);
             case InputConstants.KEY_PAGEDOWN -> scrollBy(1);
@@ -289,19 +291,38 @@ final class TownJournalScreen extends AbstractContainerScreen<TownMarketMenu> {
         return true;
     }
 
+    private boolean moveFocus(int step) {
+        int count = LAST_PAGE - FIRST_PAGE + 1;
+        for (int i = 1; i <= count; i++) {
+            int slot = FIRST_PAGE + Math.floorMod(focusedPage - FIRST_PAGE + i * step, count);
+            if (!menu.getSlot(slot).getItem().isEmpty()) return choosePage(slot);
+        }
+        return false;
+    }
     private int activePage(ItemStack page) {
         Component heading = page.getHoverName();
         for (int slot = FIRST_PAGE + 1; slot <= LAST_PAGE; slot++) {
             ItemStack option = menu.getSlot(slot).getItem();
-            if (!option.isEmpty() && heading.equals(option.getHoverName())) {
+            if (!option.isEmpty() && (heading.equals(option.getHoverName())
+                    || specialPageMatches(heading, slot))) {
                 return slot;
             }
         }
         return FIRST_PAGE;
     }
 
+    private static boolean specialPageMatches(Component heading, int slot) {
+        String key = switch (slot) {
+            case 16 -> "story";
+            case 17 -> "orders";
+            case 18 -> "people";
+            default -> null;
+        };
+        return key != null && heading.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents translated
+                && translated.getKey().equals("townmarket910.special.journal.page." + key);
+    }
     private static int tabAt(UiViewport viewport, double mouseX, double mouseY) {
-        for (int slot = FIRST_PAGE; slot <= LAST_PAGE; slot++) {
+        for (int slot = FIRST_PAGE; slot <= CLAIM; slot++) {
             if (viewport.inside(mouseX, mouseY, buttonX(slot), buttonY(slot), NAV_WIDTH, NAV_HEIGHT)) {
                 return slot;
             }

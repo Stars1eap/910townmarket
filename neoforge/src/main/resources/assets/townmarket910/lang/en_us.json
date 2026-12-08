@@ -39,5 +39,18 @@
   "item.townmarket910.town_emblem.start": "First corner selected. Sneak-use on the opposite corner.",
   "item.townmarket910.town_emblem.size": "Use one plane and a maximum of %s blocks on each side.",
   "item.townmarket910.town_emblem.materials": "This design needs %s matching emblem tiles.",
-  "item.townmarket910.town_emblem.blocked": "The space is blocked, unsupported, unloaded, or protected."
+  "item.townmarket910.town_emblem.blocked": "The space is blocked, unsupported, unloaded, or protected.",
+  "item.townmarket910.inn_first_supply_keepsake": "First Supply Keepsake",
+  "townmarket910.special.journal.entry": "Server Story",
+  "townmarket910.special.journal.back": "Journal Index",
+  "townmarket910.special.journal.claim": "Claim Keepsake",
+  "townmarket910.special.journal.page.story": "TownMarket910 · Server Story",
+  "townmarket910.special.journal.page.orders": "TownMarket910 · Server Orders",
+  "townmarket910.special.journal.page.people": "TownMarket910 · Server Residents",
+  "townmarket910.special.journal.tab.story": "Story",
+  "townmarket910.special.journal.tab.orders": "Orders",
+  "townmarket910.special.journal.tab.people": "Residents",
+  "townmarket910.special.journal.intro.story": "After the bridge reopened, Ajiu found a stack of shipping slips marked 9·10. The inn is waiting for stew. Find Mara and add the first delivery to the old ledger.",
+  "townmarket910.special.journal.intro.orders": "Check what to bring and where to go. Gather the supplies yourself or share the work with your team. A receipt records where the goods went.",
+  "townmarket910.special.journal.intro.people": "Find the people who know the local trades. Some are waiting on a delivery, and some are waiting to finish your last conversation."
 }

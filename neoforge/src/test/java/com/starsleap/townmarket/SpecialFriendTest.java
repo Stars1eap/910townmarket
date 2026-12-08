@@ -14,6 +14,7 @@ public final class SpecialFriendTest {
         check(!store.accept(player), "repeat acceptance");
         var reserved = store.reserve("team", player, 17);
         check(reserved != null && !reserved.complete(), "pending receipt");
+        check(Files.readString(first.resolve("data/townmarket910/special-friend.json")).contains("\"quantity\": 1"), "new intent records one portion");
         check(store.reserve("team", teammate, 17) == null, "same team cannot reserve again");
         store = SpecialFriendStore.open(first);
         check(store.accepted(player), "acceptance survives restart");
@@ -41,10 +42,57 @@ public final class SpecialFriendTest {
         } finally { Files.delete(temp); }
         store.recover("failure-test", reservedAgain, true);
         check(store.receipt("failure-test").complete(), "retry completes without a second reservation");
+        check(store.receipt("team").quantity() == 1, "one portion on completed receipt");
+        var pendingReward = store.receipt("team");
+        check(pendingReward.rewardPending(), "reward remains pending across restart without an inventory witness");
+        store.finishReward("team", pendingReward, player);
+        check(store.receipt("team").equals(pendingReward), "teammate or late joiner cannot take the deliverer's reward");
+        Files.createDirectory(temp);
+        try {
+            try { store.finishReward("team", pendingReward, teammate); throw new AssertionError("reward unexpectedly finalized"); }
+            catch (java.io.IOException expected) { /* verify retry against persisted pending state */ }
+            check(store.receipt("team").rewardPending(), "failed reward write keeps pending in memory");
+            check(SpecialFriendStore.open(first).receipt("team").rewardPending(), "failed reward write keeps pending on disk");
+        } finally { Files.delete(temp); }
+        store = SpecialFriendStore.open(first);
+        store.finishReward("team", pendingReward, teammate);
+        store.finishReward("team", pendingReward, teammate);
+        store = SpecialFriendStore.open(first);
+        check(store.receipt("team").rewardClaimed() && !store.receipt("team").rewardPending(), "reward witness finalizes once after restart");
+        check(store.readbacks(teammate) == 0 && store.readBack(teammate, 1), "teammate has independent first readback");
+        check(store.readbacks(player) == 3, "teammate readback does not overwrite first reader");
+        store.rememberPage(player, 18);
+        check(SpecialFriendStore.open(first).journalPage(player) == 18, "journal resumes last page after restart");
+        check(store.journalPage(teammate) == 16 && second.journalPage(player) == 16, "journal resume is personal and world-scoped");
+        verifyLegacy(root.resolve("legacy"), player);
         verifyStructureProtection();
         System.out.println("SpecialFriendTest passed");
     }
 
+    private static void verifyLegacy(java.nio.file.Path world, UUID player) throws Exception {
+        var file = world.resolve("data/townmarket910/special-friend.json");
+        UUID done = UUID.randomUUID();
+        UUID pending = UUID.randomUUID();
+        Files.createDirectories(file.getParent());
+        String schemaOne = """
+                {"schema":1,"people":{"%s":3},"receipts":{
+                  "old-complete":{"id":"%s","player":"%s","day":101,"complete":true},
+                  "old-pending":{"id":"%s","player":"%s","day":102,"complete":false}
+                }}
+                """.formatted(player, done, player, pending, player);
+        Files.writeString(file, schemaOne);
+        var legacy = SpecialFriendStore.open(world);
+        var complete = legacy.receipt("old-complete");
+        check(complete.complete() && complete.quantity() == 3 && complete.id().equals(done)
+                && complete.day() == 101 && !complete.rewardPending(), "legacy receipt is valid, not a new reward");
+        check(Files.readString(file).equals(schemaOne), "reading old worlds does not rewrite history");
+        check(legacy.reserve("old-complete", player, 110) == null, "legacy team stays completed");
+        legacy.recover("old-pending", legacy.receipt("old-pending"), true);
+        legacy = SpecialFriendStore.open(world);
+        check(legacy.receipt("old-pending").quantity() == 3 && !legacy.receipt("old-pending").rewardPending(), "old saved debit finalizes with original count");
+        check(legacy.receipt("old-complete").equals(complete) && legacy.readbacks(player) == 3, "conversion preserves completed receipt and personal reads");
+        check(legacy.reserve("new-order", player, 110).quantity() == 1, "new teams in upgraded worlds still debit one");
+    }
     private static void verifyStructureProtection() {
         var chunk = new net.minecraft.world.level.levelgen.structure.BoundingBox(0, -64, 0, 15, 319, 15);
         var marker = new net.minecraft.core.BlockPos(8, -64, 8);

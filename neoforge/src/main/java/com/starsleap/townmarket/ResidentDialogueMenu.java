@@ -194,7 +194,7 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
             showReply(Items.WRITABLE_BOOK, TownChapterDialogue.TITLE,
                     TownChapterDialogue.talk(player, role, resident.getStringUUID()));
         } else if (slotId == 19 && !replied && specialFriendPost()) {
-            showReply(ModItems.INN_RIVERFISH_MEAL.get(), SpecialFriend.TITLE, SpecialFriend.talk(player, role));
+            showReply(ModItems.INN_RIVERFISH_MEAL.get(), SpecialFriend.TITLE, SpecialFriend.talk(player, role, resident.blockPosition()));
         } else if (slotId == 20 && !replied && specialFriendPost() && SpecialFriend.hasSecondReply(player)) {
             showReply(Items.BOOK, "送餐后记", SpecialFriend.secondReply(player, role));
         } else if (slotId == 14 && !replied) {
