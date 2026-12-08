@@ -64,6 +64,11 @@ final class ServerStoryLedger {
     }
     private static String rotationKey(String account, String order) { return account + "/night/" + order; }
     Receipt completedRotation(String account, String order) { return state.receipts.get(rotationKey(account, order)); }
+    Receipt actorRotation(UUID actor, String order) {
+        for (var r : state.pending.values()) if (actor.equals(r.actor()) && order.equals(r.order())) return r;
+        for (var r : state.receipts.values()) if (actor.equals(r.actor()) && order.equals(r.order())) return r;
+        return null;
+    }
     java.util.List<Receipt> recentRotations(String account, int limit) {
         return state.receipts.values().stream().filter(r -> r.repeating() && r.account().equals(account))
                 .sorted(java.util.Comparator.comparingLong(Receipt::day).reversed().thenComparing(Receipt::order))
@@ -153,7 +158,8 @@ final class ServerStoryLedger {
 
     Receipt reserveRotation(String account, String order, UUID actor, long day, Map<String, Integer> goods, long cents,
                             Long marketDay) throws IOException {
-        if (opening() == null || pending(account) != null || completedRotation(account, order) != null) return null;
+        if (opening() == null || pending(account) != null || completedRotation(account, order) != null
+                || actorRotation(actor, order) != null) return null;
         return reserve(new Receipt(UUID.randomUUID(), account, 0, actor, day, Map.copyOf(goods), cents, order, marketDay, null));
     }
 

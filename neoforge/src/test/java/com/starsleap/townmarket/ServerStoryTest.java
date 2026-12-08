@@ -93,6 +93,26 @@ public final class ServerStoryTest {
         check(teams.creditStory(marketFile, late, false, 21), "late recovery pays original quote");
         check(team.balanceCents() == 725 && team.tradePrice("minecraft:egg", false).soldToday == 0,
                 "late recovery leaves the new day's quota alone");
+        var solo = UUID.randomUUID();
+        var solo2 = UUID.randomUUID();
+        var soloOrder = story.reserveRotation("solo:" + solo, "6/road_delivery", solo, 22,
+                java.util.Map.of("minecraft:lantern", 2), 87, 22L);
+        check(soloOrder != null, "solo order is available");
+        check(story.reserveRotation("team:a", soloOrder.order(), solo, 22, soloOrder.goods(), 87, 22L) == null,
+                "changing account cannot bypass pending rotation");
+        check(teams.creditStory(marketFile, soloOrder, false, 22), "solo paid into isolated market");
+        story.resolve(soloOrder, true);
+        check(story.reserveRotation("team:a", soloOrder.order(), solo, 22, soloOrder.goods(), 87, 22L) == null,
+                "changing account cannot claim a second time");
+        check(story.reserveRotation("solo:" + solo2, soloOrder.order(), solo2, 22, soloOrder.goods(), 87, 22L) != null,
+                "different solo visitor can still settle");
+        var reloaded = TeamStore.load(marketFile);
+        check(reloaded.creditStory(marketFile, soloOrder, false, 22), "solo retry after restart is idempotent");
+        check(reloaded.storyMarket(soloOrder.account()).balanceCents() == 87
+                && reloaded.storyMarket("solo:" + solo2).balanceCents() == 0 && reloaded.defaultTeam().balanceCents() == 0,
+                "players and default account have separate balances");
+        check(reloaded.storyMarket(soloOrder.account()).tradePrice("minecraft:lantern", false).soldToday == 2,
+                "solo replay did not double count quota");
         var secondWorldTeams = TeamStore.load(root.resolve("other-save/data/townmarket910/teams.json"));
         check(!secondWorldTeams.storySettlements.containsKey(paid.id().toString()), "payments stay in the original world");
 

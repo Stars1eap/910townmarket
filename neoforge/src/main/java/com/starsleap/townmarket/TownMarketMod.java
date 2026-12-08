@@ -2383,15 +2383,19 @@ public final class TownMarketMod {
 
     static boolean creditStorySettlement(ServerPlayer player, ServerStoryLedger.Receipt receipt) {
         long day = marketDay(player);
-        if (receipt.account().startsWith("team:")) {
-            MarketState original = store.teams.get(receipt.account().substring(5));
-            if (original != null) rollTeamDay(original, day);
-        }
+        MarketState original = store.storyMarket(receipt.account());
+        if (original != null) rollTeamDay(original, day);
         return store.creditStory(teamFile, receipt, procurementEnabled(), day);
     }
 
+    static MarketState nightMarketFor(ServerPlayer player) {
+        var market = store.storyMarket(SpecialFriend.team(player));
+        rollTeamDay(market, marketDay(player));
+        return market;
+    }
+
     static long nightMarketLineCents(ServerPlayer player, String itemId, int maxStackSize, int count) {
-        MarketState market = marketFor(player);
+        MarketState market = nightMarketFor(player);
         long regular = Math.round(sellValue(player, market, itemId, maxStackSize, count) * 100);
         boolean listed = isTradableId(itemId);
         long value = listed && dailyMarketLimit(itemId, false) > 0 ? regular : Math.min(regular > 0 ? regular : 25L * count, 25L * count);
@@ -2405,8 +2409,9 @@ public final class TownMarketMod {
     }
 
     static long remainingNightMarketLimit(ServerPlayer player, String itemId) {
-        if (isTradableId(itemId) && dailyMarketLimit(itemId, false) > 0) return remainingDailySellLimit(player, itemId);
-        return Math.max(0, 16 - marketFor(player).tradePrice(itemId, procurementEnabled()).soldToday);
+        long limit = isTradableId(itemId) && dailyMarketLimit(itemId, false) > 0 ? dailyMarketLimit(itemId, false) : 16L;
+        return Math.max(0, limit - nightMarketFor(player).tradePrice(itemId, procurementEnabled()).soldToday
+                - ServerStory.pendingMarketCount(player, itemId));
     }
 
     static MarketState marketFor(ServerPlayer player) {

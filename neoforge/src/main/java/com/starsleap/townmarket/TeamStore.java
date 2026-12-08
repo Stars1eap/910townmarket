@@ -28,6 +28,7 @@ public final class TeamStore {
 
     public long revision = 1L;
     public int progressionVersion = 0;
+    private Map<UUID, MarketState> soloStoryMarkets = new HashMap<>();
     Map<String, Long> storySettlements = new LinkedHashMap<>();
     Map<UUID, TeamWarehouse.Deposit> pendingAeDeposits = new HashMap<>();
     Map<UUID, TeamWarehouse.Deposit> lastAeDeposits = new HashMap<>();
@@ -97,13 +98,29 @@ public final class TeamStore {
         return ajiuStock;
     }
 
+    MarketState storyMarket(String account) {
+        if (account.startsWith("team:")) return teams.get(account.substring(5));
+        if (!account.startsWith("solo:")) return null;
+        UUID actor;
+        try { actor = UUID.fromString(account.substring(5)); }
+        catch (IllegalArgumentException e) { return null; }
+        if (soloStoryMarkets == null) soloStoryMarkets = new HashMap<>();
+        return soloStoryMarkets.computeIfAbsent(actor, id -> {
+            var market = new MarketState();
+            market.id = account;
+            market.name = "个人夜市";
+            market.setBalanceCents(0);
+            return market;
+        });
+    }
+
     boolean creditStory(Path file, ServerStoryLedger.Receipt receipt, boolean procurementEnabled, long marketDay) {
-        if (file == null || receipt.cents() <= 0 || !receipt.account().startsWith("team:")) return false;
+        if (file == null || receipt.cents() <= 0 || !(receipt.account().startsWith("team:") || receipt.repeating() && receipt.account().equals("solo:" + receipt.actor()))) return false;
         if (storySettlements == null) storySettlements = new LinkedHashMap<>();
         String key = receipt.id().toString();
         Long prior = storySettlements.get(key);
         if (prior != null) return prior == receipt.cents();
-        MarketState market = teams.get(receipt.account().substring(5));
+        MarketState market = storyMarket(receipt.account());
         if (market == null || receipt.cents() > market.balanceRoomCents()) return false;
 
         long previousBalance = market.balanceCents();
