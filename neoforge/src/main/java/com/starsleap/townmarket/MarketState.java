@@ -172,13 +172,17 @@ public final class MarketState {
         setBalanceCents(Double.isFinite(value) ? toCents(Math.clamp(value, 0.0, MAX_BALANCE)) : 0);
     }
 
-    private void setBalanceCents(long value) {
+    void setBalanceCents(long value) {
         balanceCents = Math.clamp(value, 0L, MAX_BALANCE_CENTS);
         balance = balanceCents / 100.0;
     }
 
     long balanceCents() {
         return balanceCents == null ? toCents(Math.clamp(balance, 0.0, MAX_BALANCE)) : balanceCents;
+    }
+
+    long balanceRoomCents() {
+        return MAX_BALANCE_CENTS - balanceCents();
     }
 
     private static long toCents(double value) {

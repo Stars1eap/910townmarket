@@ -3,7 +3,6 @@ package com.starsleap.townmarket;
 import appeng.api.config.Actionable;
 import appeng.api.networking.IGrid;
 import appeng.api.stacks.AEItemKey;
-import appeng.api.stacks.AEKey;
 import appeng.api.storage.MEStorage;
 import appeng.items.tools.powered.WirelessTerminalItem;
 import appeng.me.helpers.PlayerSource;
@@ -144,18 +143,15 @@ public final class AeIntegration {
                     .withStyle(ChatFormatting.RED));
             return false;
         }
-        StoredItem target = storedItems(player, terminal.storage).stream()
-                .filter(item -> item.id.equals(id.toString()))
-                .findFirst()
-                .orElse(null);
-        if (target == null || target.amount <= 0) {
-            player.sendSystemMessage(Component.literal("AE 网络中没有这个物品。")
-                    .withStyle(ChatFormatting.RED));
-            return false;
-        }
+        Item item = BuiltInRegistries.ITEM.getValue(id);
+        if (item == Items.AIR) return false;
+        ItemStack prototype = item.getDefaultInstance();
+        AEItemKey key = AEItemKey.of(prototype);
+        if (key == null) return false;
+        var source = new PlayerSource(player);
 
         TownMarketMod.rollDay(player);
-        long requested = Math.min(amount, target.amount);
+        long requested = amount;
         requested = Math.min(
                 requested,
                 TownMarketMod.remainingDailySellLimit(player, id.toString())
@@ -165,12 +161,12 @@ public final class AeIntegration {
                     .withStyle(ChatFormatting.RED));
             return false;
         }
-        long extracted = terminal.storage.extract(
-                target.key,
-                requested,
-                Actionable.MODULATE,
-                new PlayerSource(player)
-        );
+        long available = terminal.storage.extract(key, requested, Actionable.SIMULATE, source);
+        if (available <= 0) {
+            player.sendSystemMessage(Component.literal("AE 没有该物品的标准组件版本；改名、附魔及其他版本未被取出。"));
+            return false;
+        }
+        long extracted = terminal.storage.extract(key, Math.min(available, requested), Actionable.MODULATE, source);
         if (extracted <= 0) {
             player.sendSystemMessage(Component.literal("AE 网络未能取出物品，请检查网络连接。")
                     .withStyle(ChatFormatting.RED));
@@ -179,18 +175,18 @@ public final class AeIntegration {
         double value = TownMarketMod.sellValue(
                 player,
                 TownMarketMod.marketState(player),
-                target.id,
-                target.key.getReadOnlyStack().getMaxStackSize(),
+                id.toString(),
+                prototype.getMaxStackSize(),
                 (int) extracted
         );
         double balance = TownMarketMod.sellAeItems(
-                player, target.id, (int) extracted, value
+                player, id.toString(), (int) extracted, value
         );
         if (!TownMarketMod.economyConfig().freeAePower) {
             terminal.terminal.usePower(player, Math.max(10.0, extracted / 32.0), terminal.stack);
         }
         player.sendSystemMessage(Component.literal(
-                "已从 AE 出售 " + target.name + " ×" + extracted
+                "已从 AE 出售 " + prototype.getHoverName().getString() + " ×" + extracted
                         + "，获得 " + TownMarketMod.formatMoney(value)
                         + "，共享余额 " + TownMarketMod.formatMoney(balance)
         ).withStyle(ChatFormatting.GREEN));
@@ -237,10 +233,17 @@ public final class AeIntegration {
                     .withStyle(ChatFormatting.RED));
             return false;
         }
+        var source = new PlayerSource(player);
+        requested = (int) Math.min(requested, terminal.storage.insert(key, requested, Actionable.SIMULATE, source));
+        if (requested <= 0) {
+            player.sendSystemMessage(Component.literal("AE 网络已满，本次可接收 0，未扣款。").withStyle(ChatFormatting.RED));
+            return false;
+        }
         boolean preview = TownMarketMod.procurementEnabled();
         double unitCost = TownMarketMod.buyCost(player, itemId, prototype.getMaxStackSize(), 1);
         double fullCost = preview ? unitCost * requested
                 : TownMarketMod.buyCost(player, itemId, prototype.getMaxStackSize(), requested);
+        long previous = market.balanceCents();
         if (!market.spendBalance(fullCost)) {
             player.sendSystemMessage(Component.literal(
                     "共享余额不足：需要 " + TownMarketMod.formatMoney(fullCost)
@@ -253,10 +256,10 @@ public final class AeIntegration {
                 key,
                 requested,
                 Actionable.MODULATE,
-                new PlayerSource(player)
+                source
         );
         if (inserted <= 0) {
-            market.addBalance(fullCost);
+            market.setBalanceCents(previous);
             player.sendSystemMessage(Component.literal("AE 网络存储空间不足。")
                     .withStyle(ChatFormatting.RED));
             return false;
@@ -264,7 +267,10 @@ public final class AeIntegration {
 
         double cost = preview ? unitCost * inserted
                 : TownMarketMod.buyCost(player, itemId, prototype.getMaxStackSize(), (int) inserted);
-        market.addBalance(fullCost - cost);
+        if (inserted != requested) {
+            market.setBalanceCents(previous);
+            market.spendBalance(cost);
+        }
         market.recordPurchase(itemId, (int) inserted, preview);
         TownMarketMod.saveMarket();
         if (!TownMarketMod.economyConfig().freeAePower) {
@@ -328,7 +334,7 @@ public final class AeIntegration {
                 continue;
             }
             String id = key.getId().toString();
-            if (!TownMarketMod.canSellItem(player, id)) {
+            if (!key.matches(key.getItem().getDefaultInstance()) || !TownMarketMod.canSellItem(player, id)) {
                 continue;
             }
             result.add(new StoredItem(

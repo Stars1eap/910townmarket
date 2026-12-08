@@ -15,6 +15,8 @@ final class TownNpcServices {
     }
 
     static String title(String role) {
+        var profile = ServerStoryResidents.forRole(role);
+        if (profile != null) return profile.name() + " · " + profile.duty();
         return switch (role) {
             case "blacksmith" -> "铁匠";
             case "innkeeper" -> "酒馆老板娘";
@@ -37,6 +39,7 @@ final class TownNpcServices {
     }
 
     static String optionLabel(String role) {
+        if (ServerStoryResidents.forRole(role) != null) return "查看服务器专属手册";
         return switch (role) {
             case "blacksmith" -> "整理随身装备";
             case "innkeeper" -> "在旅店休息";
@@ -69,6 +72,7 @@ final class TownNpcServices {
     }
 
     static int journalPage(String role) {
+        if (ServerStoryResidents.forRole(role) != null) return 18;
         return switch (role) {
             case "quartermaster", "guildmaster" -> 11;
             case "clerk" -> 13;

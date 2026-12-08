@@ -95,6 +95,7 @@ final class MarketOutpostWorldgen {
     static void recover(MinecraftServer server) {
         ServerLevel level = server.overworld();
         locate(level).whenComplete((origin, error) -> server.execute(() -> {
+            if (!server.isRunning()) return;
             if (error != null) {
                 TownMarketMod.LOGGER.error("Failed to recover the 910 worldgen town", error);
                 return;

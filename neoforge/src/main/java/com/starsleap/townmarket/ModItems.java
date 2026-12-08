@@ -38,6 +38,12 @@ public final class ModItems {
             SpecialFriend.MEAL, Item::new, properties -> properties.stacksTo(16)
                     .food(new net.minecraft.world.food.FoodProperties.Builder().nutrition(7).saturationModifier(0.6F).build())
     );
+    public static final DeferredItem<Item> ORCHARD_PRESERVES = ITEMS.registerItem(
+            "orchard_preserves", Item::new, properties -> properties.stacksTo(16)
+                    .food(new net.minecraft.world.food.FoodProperties.Builder().nutrition(3).saturationModifier(0.5F).build()));
+    public static final DeferredItem<Item> NIGHT_MARKET_PASTRY = ITEMS.registerItem(
+            "night_market_pastry", Item::new, properties -> properties.stacksTo(16)
+                    .food(new net.minecraft.world.food.FoodProperties.Builder().nutrition(6).saturationModifier(0.65F).build()));
     public static final DeferredItem<Item> TOWN_TOKEN = ITEMS.registerItem(
             "town_token", Item::new, properties -> properties.stacksTo(1).rarity(Rarity.UNCOMMON)
     );
@@ -105,6 +111,8 @@ public final class ModItems {
                                 output.accept(GUIDE_BOOK.get());
                                 output.accept(TOWN_JOURNAL.get());
                                 output.accept(INN_RIVERFISH_MEAL.get());
+                                output.accept(ORCHARD_PRESERVES.get());
+                                output.accept(NIGHT_MARKET_PASTRY.get());
                                 output.accept(TOWN_TOKEN.get());
                                 output.accept(TERMINAL_CORE.get());
                                 output.accept(EMERALD_BUNDLE.get());

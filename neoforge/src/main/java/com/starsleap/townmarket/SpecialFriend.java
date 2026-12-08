@@ -63,11 +63,13 @@ final class SpecialFriend {
         TownMarketMod.LOGGER.error("Special Friend data unavailable; delivery disabled", error);
     }
 
-    private static boolean active(ServerPlayer player) {
+    static boolean enabledIn(MinecraftServer current) { return store != null && enabled && current == server; }
+
+    static boolean active(ServerPlayer player) {
         return store != null && enabled && player.level().getServer() == server;
     }
 
-    private static boolean eligible(ServerPlayer player) {
+    static boolean eligible(ServerPlayer player) {
         if (!active(player) || !player.level().dimension().equals(Level.OVERWORLD) || !TownVisits.registered(player)) return false;
         var post = receivingPost(player);
         if (post == null) return false;
@@ -109,7 +111,7 @@ final class SpecialFriend {
         var post = receivingPost(player);
         return post != null && post.role().equals(role) && home != null && home.distSqr(post.pos()) <= 32 * 32;
     }
-    private static String team(ServerPlayer player) {
+    static String team(ServerPlayer player) {
         // Unaffiliated visitors each have a solo order, not the shared market fallback account.
         return TownMarketMod.teamStore().hasTeam(player.getUUID())
                 ? "team:" + TownMarketMod.marketFor(player).id : "solo:" + player.getUUID();
@@ -170,6 +172,12 @@ final class SpecialFriend {
             TownMarketMod.LOGGER.warn("Could not commit special-friend order for {}", id, error);
             return List.of("账簿暂时写不进去。若已经提交，请查收据，不要再交一份。", "待确认订单可由交货人重新登录后恢复。");
         }
+    }
+
+    static boolean hasCompletedSupply(ServerPlayer player) {
+        if (!active(player)) return false;
+        var receipt = store.receipt(team(player));
+        return receipt != null && receipt.complete();
     }
 
     static boolean hasSecondReply(ServerPlayer player) {
@@ -234,7 +242,7 @@ final class SpecialFriend {
         store.recover(team, receipt, true);
     }
 
-    private static void saveAndVerify(ServerPlayer player, String witnessType, UUID receipt) throws IOException {
+    static void saveAndVerify(ServerPlayer player, String witnessType, UUID receipt) throws IOException {
         // Inventory and its witness must appear in the same readable player snapshot.
         var current = player.level().getServer();
         current.getPlayerList().getPlayerIo().save(player);
@@ -248,7 +256,7 @@ final class SpecialFriend {
 
     private static String witnessKey(UUID id) { return DEBIT_KEY + "." + id; }
     private static boolean witnessed(ServerPlayer player, UUID id) { return hasWitness(player, DEBIT_KEY, id); }
-    private static boolean hasWitness(ServerPlayer player, String witnessType, UUID id) {
+    static boolean hasWitness(ServerPlayer player, String witnessType, UUID id) {
         return id.toString().equals(player.getPersistentData().getStringOr(witnessType + "." + id, ""));
     }
 

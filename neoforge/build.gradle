@@ -150,3 +150,10 @@ def pinyinDedicatedTest = tasks.register('pinyinDedicatedTest', JavaExec) {
     mainClass = 'com.starsleap.townmarket.PinyinDedicatedTest'
 }
 tasks.named('check') { dependsOn pinyinDedicatedTest }
+
+def serverStoryTest = tasks.register('serverStoryTest', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.starsleap.townmarket.ServerStoryTest'
+}
+tasks.named('check') { dependsOn serverStoryTest }

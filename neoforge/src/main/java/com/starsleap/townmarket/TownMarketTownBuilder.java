@@ -9028,6 +9028,8 @@ final class TownMarketTownBuilder {
                 }
                 resident.addTag(task.tag());
                 resident.setNpcType(task.role());
+                var storyProfile = ServerStoryResidents.forRole(task.role());
+                if (storyProfile != null) resident.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(storyProfile.prop()));
                 if (task.role().equals("tavern_drinker")) {
                     resident.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.GLASS_BOTTLE));
                 }

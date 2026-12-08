@@ -1,0 +1,14 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:apple",
+    {
+      "id": "pantryforblockheads:peach",
+      "required": false
+    },
+    {
+      "id": "saros_fruit_trees_mod:pear",
+      "required": false
+    }
+  ]
+}

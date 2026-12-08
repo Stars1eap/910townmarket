@@ -123,6 +123,8 @@ public final class TownMarketMod {
         NeoForge.EVENT_BUS.addListener(TownDefense::checkGuardArrow);
         NeoForge.EVENT_BUS.addListener(TownMarketMod::onPlayerLogin);
         NeoForge.EVENT_BUS.addListener(SpecialFriend::copyDebitWitnesses);
+        NeoForge.EVENT_BUS.addListener(ServerStory::copyWitnesses);
+        NeoForge.EVENT_BUS.addListener(ServerStory::inspectDeliveryBox);
         NeoForge.EVENT_BUS.addListener(TownMarketMod::onPlayerLogout);
         NeoForge.EVENT_BUS.addListener(TownMarketMod::onChangedDimension);
         NeoForge.EVENT_BUS.addListener(TownMarketMod::onServerTick);
@@ -1029,6 +1031,7 @@ public final class TownMarketMod {
     private static void onPlayerLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             SpecialFriend.onLogin(player);
+            ServerStory.onLogin(player);
             TownVisits.sync(player, TownVisitPayload.SYNC_ONLY);
             MarketState team = store.teamFor(player.getUUID());
             boolean firstEntry = store.guideDeliveredPlayers.add(player.getUUID().toString());
@@ -1065,6 +1068,7 @@ public final class TownMarketMod {
         loadWorldData(event.getServer());
         TownChapter.load(event.getServer());
         SpecialFriend.load(event.getServer());
+        ServerStory.load(event.getServer());
         try {
             if (!procurementEnabled()) {
                 initializeLegacyCatalog(event.getServer());
@@ -1132,6 +1136,7 @@ public final class TownMarketMod {
         save();
         TownChapter.close();
         SpecialFriend.reset();
+        ServerStory.reset();
     }
 
     private static void onAdvancement(AdvancementEvent.AdvancementEarnEvent event) {
@@ -2350,6 +2355,28 @@ public final class TownMarketMod {
 
     static EconomyConfig economyConfig() {
         return economyConfig == null ? new EconomyConfig() : economyConfig.effective();
+    }
+
+    static boolean hasStorySettlement(java.util.UUID receipt) {
+        return store.storySettlements != null && store.storySettlements.containsKey(receipt.toString());
+    }
+
+    static boolean creditStorySettlement(String account, java.util.UUID receipt, long cents) {
+        if (cents <= 0 || !account.startsWith("team:") || teamFile == null) return false;
+        if (store.storySettlements == null) store.storySettlements = new java.util.LinkedHashMap<>();
+        String key = receipt.toString();
+        Long prior = store.storySettlements.get(key);
+        if (prior != null) return prior == cents;
+        MarketState market = store.teams.get(account.substring(5));
+        if (market == null) return false;
+        if (cents > market.balanceRoomCents()) return false;
+        long previous = market.balanceCents();
+        market.setBalanceCents(previous + cents);
+        store.storySettlements.put(key, cents);
+        if (store.save(teamFile)) return true;
+        store.storySettlements.remove(key);
+        market.setBalanceCents(previous);
+        return false;
     }
 
     static MarketState marketFor(ServerPlayer player) {

@@ -28,6 +28,7 @@ public final class TeamStore {
 
     public long revision = 1L;
     public int progressionVersion = 0;
+    Map<String, Long> storySettlements = new LinkedHashMap<>();
     public Map<String, MarketState> teams = new LinkedHashMap<>();
     public Map<String, String> playerTeams = new HashMap<>();
     public Map<String, String> pendingInvites = new HashMap<>();

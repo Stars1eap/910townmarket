@@ -23,6 +23,7 @@ final class TownJournalScreen extends AbstractContainerScreen<TownMarketMenu> {
     private static final int FIRST_PAGE = 10;
     private static final int LAST_PAGE = 18;
     private static final int CLAIM = 19;
+    private static final int LAST_ACTION = 21;
     private static final int CLOSE_X = WIDTH - 66;
     private static final int CLOSE_Y = 8;
     private static final int CLOSE_WIDTH = 54;
@@ -106,7 +107,7 @@ final class TownJournalScreen extends AbstractContainerScreen<TownMarketMenu> {
 
     private void drawTabs(GuiGraphicsExtractor graphics, Font font, int activePage, int mouseX, int mouseY) {
         float hoverProgress = UiMotion.fadeIn(hoverChangedAt, 140L);
-        for (int slot = FIRST_PAGE; slot <= CLAIM; slot++) {
+        for (int slot = FIRST_PAGE; slot <= LAST_ACTION; slot++) {
             ItemStack option = menu.getSlot(slot).getItem();
             if (option.isEmpty()) {
                 continue;
@@ -322,7 +323,7 @@ final class TownJournalScreen extends AbstractContainerScreen<TownMarketMenu> {
                 && translated.getKey().equals("townmarket910.special.journal.page." + key);
     }
     private static int tabAt(UiViewport viewport, double mouseX, double mouseY) {
-        for (int slot = FIRST_PAGE; slot <= CLAIM; slot++) {
+        for (int slot = FIRST_PAGE; slot <= LAST_ACTION; slot++) {
             if (viewport.inside(mouseX, mouseY, buttonX(slot), buttonY(slot), NAV_WIDTH, NAV_HEIGHT)) {
                 return slot;
             }

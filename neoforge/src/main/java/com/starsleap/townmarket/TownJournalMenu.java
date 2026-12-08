@@ -80,10 +80,13 @@ final class TownJournalMenu extends TownMarketMenu {
         String[] keys = {"story", "orders", "people"};
         var lines = new java.util.ArrayList<>(SpecialFriend.page(player, page));
         if (claimResult != null) lines.add(0, Component.literal(claimResult));
+        lines.addAll(ServerStory.journal(player, page).stream().map(Component::literal).toList());
         entry(4, icons[page - 16], localized("page." + keys[page - 16]), lines);
         entry(15, Items.COMPASS, localized("back"), List.of());
         for (int i = 0; i < keys.length; i++) entry(16 + i, icons[i], localized("tab." + keys[i]), List.of());
         if (SpecialFriend.hasPendingReward(player)) entry(19, Items.PAPER, localized("claim"), List.of());
+        if (page == 17 && ServerStory.canLookup(player)) entry(20, Items.SPYGLASS, "查保藏酱库存", "按注册 ID 查询背包库存");
+        if (page == 17 && ServerStory.canClaimOpening(player)) entry(21, Items.PAPER, "领开市纪念货签", "每位玩家领取一次");
         display.setChanged();
         broadcastChanges();
     }
@@ -119,6 +122,16 @@ final class TownJournalMenu extends TownMarketMenu {
             return true;
         }
         boolean inSpecial = currentPage >= 16 && currentPage <= 18;
+        if (id == 21 && currentPage == 17 && ServerStory.canClaimOpening(player)) {
+            claimResult = ServerStory.claimOpening(player);
+            showPage(17);
+            return true;
+        }
+        if (id == 20 && currentPage == 17 && ServerStory.canLookup(player)) {
+            claimResult = ServerStory.lookup(player);
+            showPage(17);
+            return true;
+        }
         if (id == 19 && inSpecial && SpecialFriend.hasPendingReward(player)) {
             claimResult = SpecialFriend.claimReward(player);
             showPage(17);
