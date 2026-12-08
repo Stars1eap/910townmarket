@@ -116,6 +116,8 @@ public final class TownMarketMod {
         defaultMarket = store.defaultTeam();
         market = defaultMarket;
         aePresent = ModList.get().isLoaded("ae2");
+        if (aePresent) modBus.addListener((net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent event) ->
+                event.enqueueWork(AeIntegration::registerDevices));
         NeoForge.EVENT_BUS.addListener(TownMarketMod::registerCommands);
         NeoForge.EVENT_BUS.addListener(TownDefense::checkSpawn);
         NeoForge.EVENT_BUS.addListener(TownDefense::checkMobPosition);
@@ -125,6 +127,7 @@ public final class TownMarketMod {
         NeoForge.EVENT_BUS.addListener(SpecialFriend::copyDebitWitnesses);
         NeoForge.EVENT_BUS.addListener(ServerStory::copyWitnesses);
         NeoForge.EVENT_BUS.addListener(ServerStory::inspectDeliveryBox);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, ServerStory::inspectPlacement);
         NeoForge.EVENT_BUS.addListener(TownMarketMod::onPlayerLogout);
         NeoForge.EVENT_BUS.addListener(TownMarketMod::onChangedDimension);
         NeoForge.EVENT_BUS.addListener(TownMarketMod::onServerTick);
@@ -1004,6 +1007,7 @@ public final class TownMarketMod {
     private static void onPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         PLAYERS_IN_TOWN.remove(event.getEntity().getUUID());
         TownVisits.forgetWarning(event.getEntity().getUUID());
+        if (aePresent && event.getEntity() instanceof ServerPlayer p) AeIntegration.closeWarehouseQuote(p);
     }
 
     private static void updateTownPresence(MinecraftServer server) {
@@ -1137,6 +1141,7 @@ public final class TownMarketMod {
         TownChapter.close();
         SpecialFriend.reset();
         ServerStory.reset();
+        if (aePresent) AeIntegration.resetWarehouseQuotes();
     }
 
     private static void onAdvancement(AdvancementEvent.AdvancementEarnEvent event) {
@@ -1232,6 +1237,9 @@ public final class TownMarketMod {
         TownChapter.tick(server);
         updateTownPresence(server);
         tickCounter++;
+        if (tickCounter % 20 == 0) {
+            for (ServerPlayer player : server.getPlayerList().getPlayers()) ServerStory.survey(player);
+        }
         if (procurementEnabled() && tickCounter % 20 == 0) {
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
                 MarketMenu.refreshAjiuDay(player);
@@ -2355,6 +2363,10 @@ public final class TownMarketMod {
 
     static EconomyConfig economyConfig() {
         return economyConfig == null ? new EconomyConfig() : economyConfig.effective();
+    }
+
+    static boolean saveWarehouse() {
+        return teamFile != null && store.save(teamFile);
     }
 
     static boolean hasStorySettlement(java.util.UUID receipt) {

@@ -23,7 +23,7 @@ final class TownJournalScreen extends AbstractContainerScreen<TownMarketMenu> {
     private static final int FIRST_PAGE = 10;
     private static final int LAST_PAGE = 18;
     private static final int CLAIM = 19;
-    private static final int LAST_ACTION = 21;
+    private static final int LAST_ACTION = 22;
     private static final int CLOSE_X = WIDTH - 66;
     private static final int CLOSE_Y = 8;
     private static final int CLOSE_WIDTH = 54;

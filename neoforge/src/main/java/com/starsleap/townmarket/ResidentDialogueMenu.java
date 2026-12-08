@@ -85,6 +85,7 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
     }
 
     private ServerStory.Offer storyOffer;
+    private ServerStory.WarehouseOffer warehouseOffer;
     private ServerStory.NightOffer nightOffer;
 
     private void rebuildRoot() {
@@ -127,6 +128,8 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
                 if (ServerStory.canRevise(storyOffer)) option(22, Items.PAPER, "改选试卖品", "重新验收试卖备货，改选时不会扣料。");
             }
         }
+        warehouseOffer = ServerStory.warehouseOffer(player, storyOffer);
+        if (warehouseOffer != null) option(25, Items.BARREL, "从终端连接的 AE 仓提交果箱单", ServerStory.warehouseDetail(warehouseOffer));
         nightOffer = special ? ServerStory.nightOffer(player, role, resident.blockPosition()) : null;
         if (nightOffer != null) {
             String theme = nightOffer.period().theme().title();
@@ -215,6 +218,8 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
         } else if (slotId == 18 && !replied && special) {
             showReply(Items.WRITABLE_BOOK, TownChapterDialogue.TITLE,
                     TownChapterDialogue.talk(player, role, resident.getStringUUID()));
+        } else if (slotId == 25 && !replied && warehouseOffer != null) {
+            showReply(Items.BARREL, "果箱单 · 终端 AE 仓", ServerStory.fulfillWarehouse(player, role, resident.blockPosition(), warehouseOffer));
         } else if ((slotId == 23 || slotId == 24) && !replied && nightOffer != null) {
             showReply(Items.LANTERN, nightOffer.period().theme().title(),
                     ServerStory.deliverNight(player, role, resident.blockPosition(), nightOffer, slotId == 24));

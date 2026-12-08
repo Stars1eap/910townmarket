@@ -85,7 +85,10 @@ final class TownJournalMenu extends TownMarketMenu {
         entry(15, Items.COMPASS, localized("back"), List.of());
         for (int i = 0; i < keys.length; i++) entry(16 + i, icons[i], localized("tab." + keys[i]), List.of());
         if (SpecialFriend.hasPendingReward(player)) entry(19, Items.PAPER, localized("claim"), List.of());
-        if (page == 17 && ServerStory.canLookup(player)) entry(20, Items.SPYGLASS, "查保藏酱库存", "按注册 ID 查询背包库存");
+        if (page == 17 && ServerStory.canLookup(player)) {
+            if (TownMarketMod.aeAvailable()) entry(20, Items.SPYGLASS, "查 AE 仓", "按注册 ID 与精确组件查询背包及终端连接的 AE 仓");
+            entry(22, Items.CHEST, "查背包", "不访问 AE 网络 · 纯 910 与未连接 AE 的玩家都可用");
+        }
         if (page == 17 && ServerStory.canClaimOpening(player)) entry(21, Items.PAPER, "领开市纪念货签", "每位玩家领取一次");
         display.setChanged();
         broadcastChanges();
@@ -127,8 +130,8 @@ final class TownJournalMenu extends TownMarketMenu {
             showPage(17);
             return true;
         }
-        if (id == 20 && currentPage == 17 && ServerStory.canLookup(player)) {
-            claimResult = ServerStory.lookup(player);
+        if ((id == 22 || id == 20 && TownMarketMod.aeAvailable()) && currentPage == 17 && ServerStory.canLookup(player)) {
+            claimResult = ServerStory.lookup(player, id == 22);
             showPage(17);
             return true;
         }

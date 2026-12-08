@@ -14,7 +14,7 @@ import java.util.UUID;
 final class ServerStoryLedger {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     record Receipt(UUID id, String account, int task, UUID actor, long day, Map<String, Integer> goods, long cents,
-                   String order, Long marketDay) {
+                   String order, Long marketDay, String source) {
         boolean repeating() { return order != null; }
     }
     record Opening(String account, String stall, long day, int periodDays) {
@@ -82,6 +82,18 @@ final class ServerStoryLedger {
         return state.personal.getOrDefault(player, Set.of()).contains(key);
     }
 
+    Set<String> evidence(UUID player) {
+        return state.personal.getOrDefault(player, Set.of());
+    }
+
+    void setEvidence(UUID player, String prefix, String value) throws IOException {
+        var evidence = new java.util.HashSet<>(evidence(player));
+        evidence.removeIf(key -> key.startsWith(prefix));
+        evidence.add(prefix + value);
+        save(new State(1, state.progress, state.pending, state.receipts, state.trials, state.stalls,
+                state.opening, put(state.personal, player, Set.copyOf(evidence))));
+    }
+
     void remember(UUID player, String key) throws IOException {
         if (knows(player, key)) return;
         var evidence = new java.util.HashSet<>(state.personal.getOrDefault(player, Set.of()));
@@ -125,7 +137,13 @@ final class ServerStoryLedger {
 
     Receipt reserve(String account, int task, UUID actor, long day, Map<String, Integer> goods, long cents) throws IOException {
         if (task != progress(account) + 1 || task >= 40 || pending(account) != null) return null;
-        return reserve(new Receipt(UUID.randomUUID(), account, task, actor, day, Map.copyOf(goods), cents, null, null));
+        return reserve(new Receipt(UUID.randomUUID(), account, task, actor, day, Map.copyOf(goods), cents, null, null, null));
+    }
+
+    Receipt reserveWarehouse(String account, UUID actor, long day, Map<String, Integer> goods, String source)
+            throws IOException {
+        if (progress(account) != 22 || pending(account) != null || source == null || !source.startsWith("ae2/")) return null;
+        return reserve(new Receipt(UUID.randomUUID(), account, 23, actor, day, Map.copyOf(goods), 0, null, null, source));
     }
 
     Receipt reserveRotation(String account, String order, UUID actor, long day, Map<String, Integer> goods, long cents)
@@ -136,7 +154,7 @@ final class ServerStoryLedger {
     Receipt reserveRotation(String account, String order, UUID actor, long day, Map<String, Integer> goods, long cents,
                             Long marketDay) throws IOException {
         if (opening() == null || pending(account) != null || completedRotation(account, order) != null) return null;
-        return reserve(new Receipt(UUID.randomUUID(), account, 0, actor, day, Map.copyOf(goods), cents, order, marketDay));
+        return reserve(new Receipt(UUID.randomUUID(), account, 0, actor, day, Map.copyOf(goods), cents, order, marketDay, null));
     }
 
     private Receipt reserve(Receipt receipt) throws IOException {

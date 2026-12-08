@@ -26,6 +26,8 @@ public final class ModItems {
             MarketTerminalItem::new,
             properties -> properties.stacksTo(1).rarity(Rarity.RARE)
     );
+    public static final DeferredItem<Item> AE_WAREHOUSE_LINK = ITEMS.registerItem(
+            "ae_warehouse_link", MarketTerminalItem::new, properties -> properties.stacksTo(1).rarity(Rarity.UNCOMMON));
     public static final DeferredItem<Item> GUIDE_BOOK = ITEMS.registerItem(
             "guide_book",
             GuideBookItem::new,
@@ -108,6 +110,7 @@ public final class ModItems {
                             .icon(() -> new ItemStack(MARKET_TERMINAL.get()))
                             .displayItems((parameters, output) -> {
                                 output.accept(MARKET_TERMINAL.get());
+                                if (TownMarketMod.aeAvailable()) output.accept(AE_WAREHOUSE_LINK.get());
                                 output.accept(GUIDE_BOOK.get());
                                 output.accept(TOWN_JOURNAL.get());
                                 output.accept(INN_RIVERFISH_MEAL.get());

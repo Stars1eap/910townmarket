@@ -29,6 +29,8 @@ public final class TeamStore {
     public long revision = 1L;
     public int progressionVersion = 0;
     Map<String, Long> storySettlements = new LinkedHashMap<>();
+    Map<UUID, TeamWarehouse.Deposit> pendingAeDeposits = new HashMap<>();
+    Map<UUID, TeamWarehouse.Deposit> lastAeDeposits = new HashMap<>();
     public Map<String, MarketState> teams = new LinkedHashMap<>();
     public Map<String, String> playerTeams = new HashMap<>();
     public Map<String, String> pendingInvites = new HashMap<>();
@@ -351,6 +353,8 @@ public final class TeamStore {
     }
 
     private void ensureLoaded() {
+        if (pendingAeDeposits == null) pendingAeDeposits = new HashMap<>();
+        if (lastAeDeposits == null) lastAeDeposits = new HashMap<>();
         if (teams == null) {
             teams = new LinkedHashMap<>();
         }
