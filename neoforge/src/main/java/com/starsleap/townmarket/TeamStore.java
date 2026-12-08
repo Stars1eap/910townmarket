@@ -30,6 +30,25 @@ public final class TeamStore {
     public int progressionVersion = 0;
     private Map<UUID, MarketState> soloStoryMarkets = new HashMap<>();
     Map<String, Long> storySettlements = new LinkedHashMap<>();
+    private Map<String, TeamWarehouse.Grant> warehouseGrants = new HashMap<>();
+    TeamWarehouse.Grant warehouseGrant(String team) {
+        return warehouseGrants == null ? null : warehouseGrants.get(team);
+    }
+    boolean setWarehouseGrant(Path file, UUID actor, TeamWarehouse.Grant grant) {
+        if (!hasTeam(actor)) return false;
+        var team = teamFor(actor);
+        if (file == null || !team.canManage(actor.toString())) return false;
+        if (warehouseGrants == null) warehouseGrants = new HashMap<>();
+        var old = warehouseGrant(team.id);
+        if (grant == null) warehouseGrants.remove(team.id);
+        else warehouseGrants.put(team.id, grant);
+        long oldRevision = revision;
+        if (save(file)) return true;
+        revision = oldRevision;
+        if (old == null) warehouseGrants.remove(team.id);
+        else warehouseGrants.put(team.id, old);
+        return false;
+    }
     Map<UUID, TeamWarehouse.Deposit> pendingAeDeposits = new HashMap<>();
     Map<UUID, TeamWarehouse.Deposit> lastAeDeposits = new HashMap<>();
     public Map<String, MarketState> teams = new LinkedHashMap<>();
@@ -140,6 +159,27 @@ public final class TeamStore {
         market.setBalanceCents(previousBalance);
         previousSales.forEach((price, count) -> price.soldToday = count);
         revision = previousRevision;
+        return false;
+    }
+
+    private Map<UUID, String> aeRecoveryAudit = new LinkedHashMap<>();
+    boolean reconcileDeposit(Path file, UUID id, int observed, String operator, String evidence) {
+        if (file == null || evidence.isBlank()) return false;
+        var intent = pendingAeDeposits.values().stream().filter(d -> d.id().equals(id)).findFirst().orElse(null);
+        if (intent == null || observed < 0 || observed > intent.attempted()
+                || intent.applied() >= 0 && intent.applied() != observed) return false;
+        if (aeRecoveryAudit == null) aeRecoveryAudit = new LinkedHashMap<>();
+        var audited = new TeamWarehouse.Deposit(id, intent.actor(), intent.anchor(), intent.item(), intent.requested(), intent.attempted(), observed);
+        long prevRevision = revision;
+        pendingAeDeposits.remove(intent.actor());
+        var previous = lastAeDeposits.put(intent.actor(), audited);
+        aeRecoveryAudit.put(id, operator + " · actor " + intent.actor() + " · " + intent.anchor().location()
+                + " · " + intent.item() + " · confirmed " + observed + " · " + evidence);
+        if (save(file)) return true;
+        revision = prevRevision;
+        aeRecoveryAudit.remove(id);
+        pendingAeDeposits.put(intent.actor(), intent);
+        if (previous == null) lastAeDeposits.remove(intent.actor()); else lastAeDeposits.put(intent.actor(), previous);
         return false;
     }
 

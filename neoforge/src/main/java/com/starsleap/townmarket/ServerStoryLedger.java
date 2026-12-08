@@ -43,12 +43,18 @@ final class ServerStoryLedger {
                     || state.pending.entrySet().stream().anyMatch(e -> !valid(e.getValue())
                         || !e.getKey().equals(e.getValue().account()) || !e.getValue().repeating()
                         && e.getValue().task() != state.progress.getOrDefault(e.getKey(), 0) + 1)
-                    || state.receipts.entrySet().stream().anyMatch(e -> !valid(e.getValue())
-                        || !e.getKey().equals(key(e.getValue()))
-                        || !e.getValue().repeating() && e.getValue().task() > state.progress.getOrDefault(e.getValue().account(), 0)))
+                    || state.receipts.entrySet().stream().anyMatch(e -> !valid(e.getValue()) || !savedReceipt(state, e.getKey(), e.getValue())))
                 throw new IOException("Invalid server story ledger " + file);
             return new ServerStoryLedger(file, state);
         } catch (RuntimeException e) { throw new IOException("Cannot read server story ledger " + file, e); }
+    }
+
+    private static String batchKey(Receipt receipt) { return key(receipt) + "/batch/" + receipt.id(); }
+    private static boolean savedReceipt(State state, String savedKey, Receipt r) {
+        int progress = state.progress.getOrDefault(r.account(), 0);
+        if (savedKey.equals(batchKey(r))) return r.task() == 23 && r.cents() == 0 && progress >= 22
+                && r.goods().equals(Map.of(TeamWarehouse.PRESERVES, 1));
+        return savedKey.equals(key(r)) && (r.repeating() || progress >= r.task());
     }
 
     private static boolean valid(Receipt r) {
@@ -78,6 +84,18 @@ final class ServerStoryLedger {
     boolean unlocked(int task) { return state.progress.values().stream().anyMatch(done -> done >= task); }
     Receipt pending(String account) { return state.pending.get(account); }
     Map<String, Receipt> pending() { return Map.copyOf(state.pending); }
+    java.util.List<Receipt> preservesBatches(String account) {
+        return state.receipts.values().stream().filter(r -> account.equals(r.account()) && r.task() == 23 && !r.repeating())
+                .distinct().sorted(java.util.Comparator.comparingLong(Receipt::day).thenComparing(Receipt::id)).toList();
+    }
+    int preservesDue(String account) {
+        if (completed(account, 23) != null) return 0;
+        return Math.max(0, 2 - preservesBatches(account).stream().mapToInt(r -> r.goods().getOrDefault(TeamWarehouse.PRESERVES, 0)).sum());
+    }
+    private boolean validPreserves(String account, Map<String, Integer> goods, long cents) {
+        int count = goods.getOrDefault(TeamWarehouse.PRESERVES, 0);
+        return goods.size() == 1 && count >= 1 && count <= preservesDue(account) && cents == 0;
+    }
     Receipt completed(String account, int task) { return state.receipts.get(key(account, task)); }
     String trial(String account) { return state.trials.get(account); }
     String stall(String account) { return state.stalls.get(account); }
@@ -141,13 +159,15 @@ final class ServerStoryLedger {
     }
 
     Receipt reserve(String account, int task, UUID actor, long day, Map<String, Integer> goods, long cents) throws IOException {
-        if (task != progress(account) + 1 || task >= 40 || pending(account) != null) return null;
+        if (task != progress(account) + 1 || task >= 40 || pending(account) != null
+                || task == 23 && !validPreserves(account, goods, cents)) return null;
         return reserve(new Receipt(UUID.randomUUID(), account, task, actor, day, Map.copyOf(goods), cents, null, null, null));
     }
 
     Receipt reserveWarehouse(String account, UUID actor, long day, Map<String, Integer> goods, String source)
             throws IOException {
-        if (progress(account) != 22 || pending(account) != null || source == null || !source.startsWith("ae2/")) return null;
+        if (!account.startsWith("team:") || progress(account) != 22 || pending(account) != null
+                || !validPreserves(account, goods, 0) || source == null || !source.startsWith("ae2/")) return null;
         return reserve(new Receipt(UUID.randomUUID(), account, 23, actor, day, Map.copyOf(goods), 0, null, null, source));
     }
 
@@ -170,13 +190,35 @@ final class ServerStoryLedger {
     }
 
     void resolve(Receipt receipt, boolean debited) throws IOException {
+        if (!receipt.equals(pending(receipt.account()))) return;
+        finish(receipt, debited, state.personal);
+    }
+
+    private static final UUID RECOVERY_AUDIT = UUID.nameUUIDFromBytes("townmarket910/recovery-audit".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    boolean reconcileWarehouse(UUID id, int actual, String operator, String evidence) throws IOException {
+        for (var receipt : state.pending.values()) {
+            if (!receipt.id().equals(id) || receipt.task() != 23 || receipt.source() == null || !receipt.source().startsWith("ae2/")) continue;
+            if (actual < 0 || actual > receipt.goods().getOrDefault(TeamWarehouse.PRESERVES, 0) || evidence.isBlank()) return false;
+            var adjusted = actual == 0 ? receipt : new Receipt(receipt.id(), receipt.account(), 23, receipt.actor(), receipt.day(),
+                    Map.of(TeamWarehouse.PRESERVES, actual), 0L, null, null, receipt.source());
+            var audit = new java.util.HashSet<>(state.personal.getOrDefault(RECOVERY_AUDIT, Set.of()));
+            audit.add(id + " · " + operator + " · actor " + receipt.actor() + " · " + receipt.source() + " · confirmed " + actual + " · " + evidence);
+            finish(adjusted, actual != 0, put(state.personal, RECOVERY_AUDIT, Set.copyOf(audit)));
+            return true;
+        }
+        return false;
+    }
+
+    private void finish(Receipt receipt, boolean debited, Map<UUID, Set<String>> personal) throws IOException {
         var account = receipt.account();
-        if (!receipt.equals(pending(account))) return;
         var pending = new HashMap<>(state.pending);
         pending.remove(account);
-        save(new State(1, debited && !receipt.repeating() ? put(state.progress, account, receipt.task()) : state.progress, pending,
-                debited ? put(state.receipts, key(receipt), receipt) : state.receipts,
-                state.trials, state.stalls, state.opening, state.personal));
+        boolean partial = receipt.task() == 23 && !receipt.repeating()
+                && receipt.goods().getOrDefault(TeamWarehouse.PRESERVES, 0) < preservesDue(account);
+        String receiptKey = partial ? batchKey(receipt) : key(receipt);
+        save(new State(1, debited && !receipt.repeating() && !partial ? put(state.progress, account, receipt.task()) : state.progress, pending,
+                debited ? put(state.receipts, receiptKey, receipt) : state.receipts,
+                state.trials, state.stalls, state.opening, personal));
     }
 
     private static <K,V> Map<K,V> put(Map<K,V> prior, K key, V value) {

@@ -110,7 +110,7 @@ public final class AeIntegration {
     private record Device(UUID id, TeamWarehouse.Anchor anchor) { }
     private record Access(TeamWarehouse.Anchor anchor, TerminalContext terminal, String error) { }
     private record DepositQuote(TeamWarehouse.Anchor anchor, IGrid grid, UUID device, String team, int slot,
-                                ItemStack stack, int count, int possible, long expires) { }
+                                ItemStack stack, int count, int possible, boolean shared, long expires) { }
 
     static void resetWarehouseQuotes() { DEPOSIT_QUOTES.clear(); ACTIVE_DEVICES.clear(); }
     static void closeWarehouseQuote(ServerPlayer player) {
@@ -121,6 +121,21 @@ public final class AeIntegration {
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> warehouseCommands() {
         return Commands.literal("warehouse")
                 .executes(c -> { openWarehouse(c.getSource().getPlayerOrException(), null); return 1; })
+                .then(Commands.literal("team")
+                        .executes(c -> publicWarehouse(c.getSource().getPlayerOrException(), "status"))
+                        .then(Commands.literal("grant").executes(c -> publicWarehouse(c.getSource().getPlayerOrException(), "grant")))
+                        .then(Commands.literal("revoke").executes(c -> publicWarehouse(c.getSource().getPlayerOrException(), "revoke")))
+                        .then(Commands.literal("query").then(Commands.argument("item", StringArgumentType.greedyString())
+                                .executes(c -> send(c.getSource().getPlayerOrException(), showShared(c.getSource().getPlayerOrException(), StringArgumentType.getString(c, "item"))))))
+                        .then(Commands.literal("deposit").then(Commands.argument("count", IntegerArgumentType.integer(1, 99))
+                                .executes(c -> send(c.getSource().getPlayerOrException(), prepareDeposit(c.getSource().getPlayerOrException(), IntegerArgumentType.getInteger(c, "count"), true))))))
+                .then(Commands.literal("reconcile")
+                        .requires(src -> src.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_ADMIN))
+                        .then(Commands.argument("receipt", StringArgumentType.word())
+                                .executes(c -> reconcile(c.getSource(), StringArgumentType.getString(c, "receipt"), -1, ""))
+                                .then(Commands.argument("observed", IntegerArgumentType.integer(0, 99))
+                                        .then(Commands.argument("evidence", StringArgumentType.greedyString())
+                                                .executes(c -> reconcile(c.getSource(), StringArgumentType.getString(c, "receipt"), IntegerArgumentType.getInteger(c, "observed"), StringArgumentType.getString(c, "evidence")))))))
                 .then(Commands.literal("status").executes(c -> say(c.getSource().getPlayerOrException(), false)))
                 .then(Commands.literal("query").then(Commands.argument("item", StringArgumentType.greedyString())
                         .executes(c -> {
@@ -131,10 +146,66 @@ public final class AeIntegration {
                 .then(Commands.literal("deposit").then(Commands.argument("count", IntegerArgumentType.integer(1, 99))
                         .executes(c -> {
                             var p = c.getSource().getPlayerOrException();
-                            p.sendSystemMessage(Component.literal(prepareDeposit(p, IntegerArgumentType.getInteger(c, "count"))));
+                            p.sendSystemMessage(Component.literal(prepareDeposit(p, IntegerArgumentType.getInteger(c, "count"), false)));
                             return 1;
                         })))
                 .then(Commands.literal("confirm").executes(c -> say(c.getSource().getPlayerOrException(), true)));
+    }
+
+    private static int reconcile(CommandSourceStack src, String raw, int observed, String evidence) {
+        UUID id;
+        try { id = UUID.fromString(raw); }
+        catch (IllegalArgumentException e) { src.sendFailure(Component.literal("凭证编号必须是 UUID。")); return 0; }
+        var deposit = TownMarketMod.teamStore().pendingAeDeposits.values().stream().filter(d -> d.id().equals(id)).findFirst().orElse(null);
+        if (observed < 0) {
+            String text = deposit == null ? ServerStory.pendingWarehouse(id)
+                    : "入库待对账 · " + deposit.id() + " · " + deposit.actor() + " · " + deposit.anchor().location()
+                      + " · " + deposit.item() + " · 请求 " + deposit.requested() + " · 尝试 " + deposit.attempted()
+                      + " · 实际 " + (deposit.applied() < 0 ? "需查快照" : deposit.applied()) + " · 货款 0";
+            src.sendSuccess(() -> Component.literal(text), false);
+            return 1;
+        }
+        if (evidence.isBlank() || evidence.length() > 300) { src.sendFailure(Component.literal("请填写不超过 300 字的库存快照/对账证据。")); return 0; }
+        try {
+            boolean result = deposit == null ? ServerStory.reconcileWarehouse(id, observed, src.getTextName(), evidence)
+                    : TownMarketMod.reconcileDeposit(id, observed, src.getTextName(), evidence);
+            if (result) {
+                src.sendSuccess(() -> Component.literal("已按实际数量记录恢复（未再移动库存） · " + id + " · " + observed), true);
+                return 1;
+            }
+        } catch (java.io.IOException e) { TownMarketMod.LOGGER.warn("Warehouse reconciliation not saved: {}", id, e); }
+        src.sendFailure(Component.literal("记录不存在、数量与证据冲突或写盘失败；未修改库存。"));
+        return 0;
+    }
+
+    private static int send(ServerPlayer player, String text) {
+        player.sendSystemMessage(Component.literal(text));
+        return 1;
+    }
+
+    static String showShared(ServerPlayer p, String item) {
+        return "团队授权仓 · " + queryWarehouse(p, item, true).describe();
+    }
+
+    private static int publicWarehouse(ServerPlayer p, String action) {
+        if (action.equals("status")) return send(p, showShared(p, TeamWarehouse.PRESERVES));
+        if (!TownMarketMod.teamStore().hasTeam(p.getUUID()) || !TownMarketMod.marketFor(p).canManage(p.getStringUUID()))
+            return send(p, "仅当前团队队长和管理员可登记、换绑或撤销公仓授权。");
+        if (action.equals("revoke")) return send(p, TownMarketMod.setWarehouseGrant(p, null) ? "团队公仓授权已撤销。" : "撤销未保存。");
+        var current = access(p);
+        if (current.terminal() == null) return send(p, current.error());
+        var grant = new TeamWarehouse.Grant(current.anchor(), UUID.randomUUID(), p.getUUID());
+        return send(p, TownMarketMod.setWarehouseGrant(p, grant) ? "团队公仓授权已更新 · " + grant.anchor().location() : "登记未保存。");
+    }
+
+    private static Access teamAccess(ServerPlayer p) {
+        var store = TownMarketMod.teamStore();
+        if (p.isSpectator() || !store.hasTeam(p.getUUID())) return new Access(null, null, "没有可用的采购队伍公仓。");
+        var team = store.teamFor(p.getUUID());
+        if (!team.memberRoles.containsKey(p.getStringUUID())) return new Access(null, null, "当前玩家并非授权队伍成员。");
+        var grant = store.warehouseGrant(team.id);
+        return grant == null ? new Access(null, null, "本队尚未登记公仓。请队长或管理员通过已绑定的设备登记。")
+                : access(p, new Device(grant.revision(), grant.anchor()));
     }
 
     private static int say(ServerPlayer p, boolean confirm) {
@@ -277,11 +348,15 @@ public final class AeIntegration {
     }
 
     static TeamWarehouse.View queryWarehouse(ServerPlayer p, String raw) {
+        return queryWarehouse(p, raw, false);
+    }
+
+    static TeamWarehouse.View queryWarehouse(ServerPlayer p, String raw, boolean shared) {
         boolean hand = raw.equals("hand");
         var id = hand ? BuiltInRegistries.ITEM.getKey(p.getMainHandItem().getItem()) : Identifier.tryParse(raw);
         if (id == null || !BuiltInRegistries.ITEM.containsKey(id) || BuiltInRegistries.ITEM.getValue(id) == Items.AIR)
             return new TeamWarehouse.View(null, "未知物品 ID 或主手为空 · " + raw, 0, 0, false, null, null);
-        var access = access(p);
+        var access = shared ? teamAccess(p) : access(p);
         if (access.terminal == null) return new TeamWarehouse.View(access.anchor, access.error, 0, 0, false, null, null);
         var key = AEItemKey.of(hand ? p.getMainHandItem() : BuiltInRegistries.ITEM.getValue(id).getDefaultInstance());
         var inventory = access.terminal.storage;
@@ -296,9 +371,9 @@ public final class AeIntegration {
         return new TeamWarehouse.View(access.anchor, "", count, other, access.terminal.grid.getCraftingService().isCraftable(key), access.terminal.device, access.terminal.grid);
     }
 
-    private static String prepareDeposit(ServerPlayer p, int requested) {
+    private static String prepareDeposit(ServerPlayer p, int requested, boolean shared) {
         DEPOSIT_QUOTES.remove(p.getUUID());
-        var access = access(p);
+        var access = shared ? teamAccess(p) : access(p);
         if (access.terminal == null) return access.error;
         if (hasPendingDeposit(p) || ServerStory.hasPendingWarehouse(p)) return "存在待对账的仓储变更。";
         var stack = p.getMainHandItem();
@@ -309,14 +384,14 @@ public final class AeIntegration {
         int possible = (int) access.terminal.storage.insert(AEItemKey.of(stack), requested, Actionable.SIMULATE, new PlayerSource(p));
         if (possible <= 0) return "当前 AE 仓已满或拒收此组件，没有扣料。";
         DEPOSIT_QUOTES.put(p.getUUID(), new DepositQuote(access.anchor, access.terminal.grid, access.terminal.device, SpecialFriend.team(p),
-                p.getInventory().getSelectedSlot(), stack.copy(), requested, possible, p.level().getGameTime() + 600));
+                p.getInventory().getSelectedSlot(), stack.copy(), requested, possible, shared, p.level().getGameTime() + 600));
         return "本次可入库 " + possible + "/" + requested + "，余量留在主手，货款 0。30 秒内执行 /910 townmarket ae warehouse confirm。";
     }
 
     private static String confirmDeposit(ServerPlayer p) {
         var quote = DEPOSIT_QUOTES.remove(p.getUUID());
         if (quote == null || p.level().getGameTime() >= quote.expires) return "无有效报价，请重新预览。";
-        var access = access(p);
+        var access = quote.shared() ? teamAccess(p) : access(p);
         if (access.terminal == null) return access.error;
         var orders = TownMarketMod.teamStore();
         var actor = p.getUUID();
@@ -363,7 +438,7 @@ public final class AeIntegration {
     }
 
     static int extractPreserves(ServerPlayer p, TeamWarehouse.View expected, int count, boolean simulate) {
-        var access = access(p);
+        var access = teamAccess(p);
         if (access.terminal == null || !access.anchor.equals(expected.anchor()) || !access.terminal.device.equals(expected.device())
                 || access.terminal.grid != expected.network() || hasPendingDeposit(p)) return 0;
         var key = AEItemKey.of(ModItems.ORCHARD_PRESERVES.get().getDefaultInstance());

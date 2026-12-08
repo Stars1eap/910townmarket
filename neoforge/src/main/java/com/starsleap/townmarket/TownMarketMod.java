@@ -2369,6 +2369,14 @@ public final class TownMarketMod {
         return economyConfig == null ? new EconomyConfig() : economyConfig.effective();
     }
 
+    static boolean setWarehouseGrant(ServerPlayer p, TeamWarehouse.Grant grant) {
+        return !p.isSpectator() && store.setWarehouseGrant(teamFile, p.getUUID(), grant);
+    }
+
+    static boolean reconcileDeposit(java.util.UUID id, int observed, String operator, String evidence) {
+        return store.reconcileDeposit(teamFile, id, observed, operator, evidence);
+    }
+
     static boolean saveWarehouse() {
         return teamFile != null && store.save(teamFile);
     }

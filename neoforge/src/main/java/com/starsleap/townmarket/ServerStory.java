@@ -139,6 +139,8 @@ final class ServerStory {
     static String label(Offer offer) { return tasks.get(offer.task() - 1).label(); }
     static String detail(Offer offer) {
         var task = tasks.get(offer.task() - 1);
+        if (task.number() == 23) return "已交 " + (2 - ledger.preservesDue(offer.account())) + "/2 · 本批 "
+                + offer.goods().getOrDefault(TeamWarehouse.PRESERVES, 0) + " · 保藏酱标准组件版，可分批";
         if (!requirements(offer.account(), task).isEmpty()) {
             return offer.goods().isEmpty() ? "材料还没备齐 · " + needText(requirements(offer.account(), task))
                     : "确认交付 · " + offer.goods() + " · " + (offer.cents() / 100.0) + " 货款";
@@ -205,7 +207,7 @@ final class ServerStory {
                 if (!evidence(p, account, task)) return List.of("这一项还不能验收。", task.hint());
                 if (!ledger.advance(account, task.number())) return List.of("账簿状态已变化，请重新查看。");
             }
-            if (task.number() == 24) return reply(ledger.completed(account, 23));
+            if (task.number() == 24) return preservesHistory(account);
             return List.of(task.hint(), ledger.progress(account) == 40 ? "九盏灯亮起来了。公共公告已经记下第一块摊牌。"
                     : "已归档。下一步：" + next(account).label());
         } catch (IOException | RuntimeException e) {
@@ -312,7 +314,19 @@ final class ServerStory {
         return java.math.BigDecimal.valueOf(cents, 2).toPlainString();
     }
 
-    record WarehouseOffer(String account, TeamWarehouse.View view, long expires) {}
+    record WarehouseOffer(String account, TeamWarehouse.View view, int count, int due, long expires) {}
+
+    static String pendingWarehouse(UUID id) {
+        if (ledger != null) for (var r : ledger.pending().values()) {
+            if (!r.id().equals(id) || r.source() == null) continue;
+            return "果箱扣货待对账 · " + id + " · " + r.actor() + " · " + r.source() + " · 请求 " + r.goods()
+                    + " · 实扣未知（需核对 AE 快照） · 货款 0";
+        }
+        return "没有匹配的果箱待对账记录。";
+    }
+    static boolean reconcileWarehouse(UUID id, int observed, String operator, String evidence) throws IOException {
+        return ledger != null && ledger.reconcileWarehouse(id, observed, operator, evidence);
+    }
 
     static boolean hasPendingWarehouse(ServerPlayer p) {
         if (!loaded(p)) return false;
@@ -322,11 +336,13 @@ final class ServerStory {
 
     static WarehouseOffer warehouseOffer(ServerPlayer p, Offer deskOffer) {
         if (deskOffer == null || deskOffer.task() != 23 || !TownMarketMod.aeAvailable()) return null;
-        return new WarehouseOffer(deskOffer.account(), AeIntegration.queryWarehouse(p, TeamWarehouse.PRESERVES), deskOffer.expiresAt());
+        var view = AeIntegration.queryWarehouse(p, TeamWarehouse.PRESERVES, true);
+        int due = ledger.preservesDue(deskOffer.account());
+        return new WarehouseOffer(deskOffer.account(), view, (int) Math.min(due, Math.max(0, view.available())), due, deskOffer.expiresAt());
     }
 
     static String warehouseDetail(WarehouseOffer shown) {
-        return shown.view().describe() + " · 整单 2 罐 · 货款 0（剧情验收） · 30 秒";
+        return shown.view().describe() + " · 本批 " + shown.count() + " · 还欠 " + shown.due() + " 罐 · 货款 0（剧情验收） · 30 秒";
     }
 
     static List<String> fulfillWarehouse(ServerPlayer p, String role, BlockPos origin, WarehouseOffer shown) {
@@ -337,20 +353,22 @@ final class ServerStory {
         var live = warehouseOffer(p, offer(p, role, origin));
         if (live == null) return List.of("订单或收货岗已变化。");
         if (!live.view().ready()) return List.of(live.view().describe());
-        if (!live.view().equals(shown.view())) return List.of("公仓或数量已变化，请重新查看报价。");
+        if (!live.view().equals(shown.view()) || live.count() != shown.count() || live.due() != shown.due()) return List.of("公仓或数量已变化，请重新查看报价。");
         if (ledger.pending(shown.account()) != null) return List.of("本队已有待核对的收据，不会重复扣料。");
         var anchor = shown.view().anchor();
-        if (AeIntegration.extractPreserves(p, shown.view(), 2, true) != 2) return List.of("需要公仓内两罐标准组件版本的保藏酱；没有扣料。");
+        int count = shown.count();
+        if (count == 0 || AeIntegration.extractPreserves(p, shown.view(), count, true) != count)
+            return List.of("授权公仓无足够的标准组件版保藏酱；没有扣料。");
         try {
             var receipt = ledger.reserveWarehouse(shown.account(), p.getUUID(), TownChapter.today(p.level()),
-                    Map.of(TeamWarehouse.PRESERVES, 2), anchor.receiptSource());
+                    Map.of(TeamWarehouse.PRESERVES, count), anchor.receiptSource());
             if (receipt == null) return List.of("本单已结或正在核对。");
-            int extracted = AeIntegration.extractPreserves(p, shown.view(), 2, false);
+            int extracted = AeIntegration.extractPreserves(p, shown.view(), count, false);
             if (extracted == 0) {
                 ledger.resolve(receipt, false);
                 return List.of("公仓未能取出货物，没有扣料。");
             }
-            if (extracted != 2) return List.of("AE 只取出 " + extracted + " 罐，待对账。收据 " + receipt.id());
+            if (extracted != count) return List.of("AE 只取出 " + extracted + " 罐，待对账。收据 " + receipt.id());
             if (!p.level().getServer().saveEverything(true, true, true)) throw new IOException("AE flush failed");
             ledger.resolve(receipt, true);
             return reply(receipt);
@@ -364,7 +382,17 @@ final class ServerStory {
         if (p.getInventory().getFreeSlot() >= 0) return true;
         return basket.slots().stream().anyMatch(take -> p.getInventory().getItem(take.slot()).getCount() == take.amount());
     }
+    private static List<String> preservesHistory(String account) {
+        var lines = new ArrayList<String>();
+        lines.add("果箱单 · 已收 " + (2 - ledger.preservesDue(account)) + "/2 · 还欠 " + ledger.preservesDue(account));
+        for (var batch : ledger.preservesBatches(account)) lines.add("批次 " + batch.goods().get(TeamWarehouse.PRESERVES)
+                + " · " + batch.actor() + " · " + (batch.source() == null ? "柜台" : batch.source()) + " · " + batch.id());
+        var complete = ledger.completed(account, 23);
+        if (complete != null) lines.add("结单（末批凭证） · " + complete.id());
+        return lines;
+    }
     private static List<String> reply(ServerStoryLedger.Receipt r) {
+        if (r.task() == 23) return preservesHistory(r.account());
         return List.of("已收货：" + r.goods(), "来源：" + (r.source() == null ? "背包柜台" : r.source()),
                 "货款：" + money(r.cents()) + " · 收据 " + r.id(),
                 r.repeating() ? NightMarket.result(r.order()) : tasks.get(r.task() - 1).hint());
@@ -392,6 +420,10 @@ final class ServerStory {
     }
     private static List<ServerStoryPlan.Need> requirements(ServerPlayer p, String account, ServerStoryPlan.Task t) {
         var standard = requirements(account, t);
+        if (t.number() == 23) {
+            int due = ledger.preservesDue(account);
+            return List.of(new ServerStoryPlan.Need(TeamWarehouse.PRESERVES, due > 1 && holds(p, TeamWarehouse.PRESERVES, 2) ? 2 : 1));
+        }
         if (t.number() != 27 || basket(p, standard, false) != null) return standard;
         String fish = detail(p, account, "lava_catch");
         if (fish.isEmpty() || fish.equals("minecraft:magma_cream") || !holds(p, fish, 1)) return standard;
@@ -834,8 +866,9 @@ final class ServerStory {
         }
         var view = !desk && TownMarketMod.aeAvailable() ? AeIntegration.queryWarehouse(p, id) : null;
         String pocket = id + " · 背包标准组件 " + quantity;
-        if (view != null && !view.ready()) return pocket + " · " + view.describe() + " · 未登记公仓查询；也可主动选柜台。";
-        String source = view == null ? "背包柜台（未读 AE 网络）" : view.describe();
+        String source = view == null ? "背包柜台（未读 AE 网络）"
+                : "个人设备：" + view.describe();
+        if (!desk && TownMarketMod.aeAvailable()) source += " · " + AeIntegration.showShared(p, id);
         if (!note(p, SpecialFriend.team(p), LOOKUP_EVIDENCE, pocket + " · " + source))
             return "目录已找到，但查库记录暂未写入，请稍后重试。";
         return pocket + " · " + source;
@@ -925,6 +958,7 @@ final class ServerStory {
                     + " · " + outcomeUse(milestone.outcome()));
         }
         if (page == 17) {
+            if (ledger.progress(account) >= 22) out.addAll(preservesHistory(account));
             for (String evidence : List.of("catch", "aquarium", "harvest", "pasture", "orchard", "apiary", "kitchen", "village", "village_trade", "neighbor_contract", "neighbor_worksite", "waypoint", "ore_sample", BOX_EVIDENCE, LOOKUP_EVIDENCE, "nether_site", "kiln", "travel_kit", "coast", "end_site", "trial_view", "stall_sign", "player_shop", "music", "trim")) {
                 String proof = detail(p, account, evidence);
                 if (!proof.isEmpty()) out.add("实地记录 · " + proof);

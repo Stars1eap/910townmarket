@@ -12,6 +12,7 @@ final class TeamWarehouse {
         }
         String receiptSource() { return "ae2/" + marker + " @ " + location(); }
     }
+    record Grant(Anchor anchor, UUID revision, UUID grantedBy) {}
     record Deposit(UUID id, UUID actor, Anchor anchor, String item, int requested, int attempted, int applied) {}
     record View(Anchor anchor, String error, long available, long otherVariants, boolean craftable, UUID device, Object network) {
         boolean ready() { return anchor != null && error.isEmpty(); }

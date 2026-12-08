@@ -118,7 +118,45 @@ public final class ServerStoryTest {
 
         check(story.progress("team:a") == 40 && story.recentRotations("team:a", 8).size() == 5 && isolated.opening() == null,
                 "night receipts don't mutate chapter progress or another world");
-        System.out.println("ServerStoryTest passed: 40 steps, personal evidence, trial change, first opening and four rotating receipts");
+        var leader = UUID.randomUUID();
+        var member = UUID.randomUUID();
+        var privateTeam = reloaded.createTeam(leader, "Public warehouse");
+        check(reloaded.joinTeam(member, privateTeam), "second member joins");
+        String account = "team:" + privateTeam.id;
+        var anchor = new TeamWarehouse.Anchor("minecraft:overworld", 123L, UUID.randomUUID());
+        var grant = new TeamWarehouse.Grant(anchor, UUID.randomUUID(), leader);
+        check(!reloaded.setWarehouseGrant(marketFile, member, grant), "ordinary member cannot grant");
+        check(reloaded.setWarehouseGrant(marketFile, leader, grant), "leader authorizes marked anchor");
+        reloaded = TeamStore.load(marketFile);
+        check(grant.equals(reloaded.warehouseGrant(privateTeam.id)) && secondWorldTeams.warehouseGrant(privateTeam.id) == null,
+                "grant survives reload and stays in world");
+        check(reloaded.setWarehouseGrant(marketFile, leader, null), "leader can revoke");
+        check(TeamStore.load(marketFile).warehouseGrant(privateTeam.id) == null, "revocation survives reload");
+        for (int i = 1; i <= 22; i++) check(story.advance(account, i), "advance separate account " + i);
+        var one = java.util.Map.of(TeamWarehouse.PRESERVES, 1);
+        var two = java.util.Map.of(TeamWarehouse.PRESERVES, 2);
+        var first = story.reserve(account, 23, leader, 23, one, 0);
+        story.resolve(first, true);
+        story = ServerStoryLedger.open(root);
+        check(story.progress(account) == 22 && story.preservesDue(account) == 1, "partial survives reload without unlocking 024");
+        check(story.reserve(account, 23, member, 24, two, 0) == null, "cannot deliver above amount due");
+        var last = story.reserveWarehouse(account, member, 24, one, anchor.receiptSource());
+        check(last != null && !story.reconcileWarehouse(last.id(), 2, "test", "observed"), "reject excess recovery");
+        check(story.reconcileWarehouse(last.id(), 1, "test", "verified AE deltas"), "observed AE recovery");
+        check(!story.reconcileWarehouse(last.id(), 1, "test", "same evidence"), "recovery is idempotent");
+        story = ServerStoryLedger.open(root);
+        check(story.progress(account) == 23 && story.preservesDue(account) == 0 && story.preservesBatches(account).size() == 2,
+                "one desk batch + one AE batch complete once");
+        var deposit = new TeamWarehouse.Deposit(UUID.randomUUID(), leader, anchor, TeamWarehouse.PRESERVES, 9, 3, -1);
+        reloaded.pendingAeDeposits.put(leader, deposit);
+        check(reloaded.save(marketFile), "persist ambiguous deposit");
+        reloaded = TeamStore.load(marketFile);
+        check(!reloaded.reconcileDeposit(marketFile, deposit.id(), 4, "test", "over the attempt"), "reject deposit over attempt");
+        check(reloaded.reconcileDeposit(marketFile, deposit.id(), 2, "test", "two in AE and two debit"), "partial deposit audit");
+        reloaded = TeamStore.load(marketFile);
+        check(reloaded.lastAeDeposits.get(leader).applied() == 2 && !reloaded.pendingAeDeposits.containsKey(leader)
+                && !reloaded.reconcileDeposit(marketFile, deposit.id(), 2, "test", "replay"), "deposit recovery persists once");
+        System.out.println("ServerStoryTest passed: 40 steps, personal evidence, trial change, first opening, four rotating receipts, grant persistence, split warehouse delivery and recovery");
     }
 
     private static void check(boolean condition, String description) {
