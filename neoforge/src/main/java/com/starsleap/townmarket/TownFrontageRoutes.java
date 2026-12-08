@@ -3,8 +3,10 @@ package com.starsleap.townmarket;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.PriorityQueue;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.ToIntFunction;
@@ -26,6 +28,67 @@ final class TownFrontageRoutes {
     record Step(Cell cell, int level) {}
     record Route(List<Step> steps) {}
     private record Visit(Cell cell, int distance, Visit previous) {}
+
+    private record Heading(Cell cell, Face inbound) {}
+    private record ContourVisit(Heading heading, int distance, int cost, long order, ContourVisit previous) {}
+
+    /** For district streets, a little extra distance is cheaper than a deep cut or a staircase. */
+    static Route followTerrain(Cell start, int level, int reach, Face entrance, Function<Cell, Integer> connectedRoad,
+                               Predicate<Cell> canPave, ToIntFunction<Cell> terrain, ToIntFunction<Cell> guideOffset) {
+        if (!canPave.test(start)) return null;
+        var targets = new HashMap<Cell, Integer>();
+        var clearance = new HashMap<Cell, Boolean>();
+        var elevation = new HashMap<Cell, Integer>();
+        var costByHeading = new HashMap<Heading, Integer>();
+        var queue = new PriorityQueue<>(Comparator.comparingInt(ContourVisit::cost).thenComparingLong(ContourVisit::order));
+        var source = new Heading(start, entrance);
+        costByHeading.put(source, 0);
+        queue.add(new ContourVisit(source, 0, 0, 0, null));
+        long ordinal = 0;
+        int expanded = 0;
+        while (!queue.isEmpty() && expanded < 18000) {
+            ContourVisit current = queue.remove();
+            if (current.cost != costByHeading.get(current.heading)) continue;
+            expanded++;
+            Cell cell = current.heading.cell;
+            int target = targets.computeIfAbsent(cell, c -> {
+                Integer road = connectedRoad.apply(c);
+                return road == null ? Integer.MIN_VALUE : road;
+            });
+            if (target != Integer.MIN_VALUE && current.distance > 0) {
+                if (Math.abs(target - level) <= current.distance) {
+                    var steps = new ArrayList<Step>();
+                    for (ContourVisit item = current; item != null; item = item.previous) {
+                        steps.add(new Step(item.heading.cell, TownRoadGrades.halfStepAt(level, target, item.distance, current.distance)));
+                    }
+                    Collections.reverse(steps);
+                    return new Route(List.copyOf(steps));
+                }
+                continue;
+            }
+            if (current.distance >= reach) continue;
+            int height = elevation.computeIfAbsent(cell, terrain::applyAsInt);
+            for (Face face : FACES) {
+                if (current.distance == 0 && entrance != null && face != entrance) continue;
+                Cell next = cell.toward(face);
+                int road = targets.computeIfAbsent(next, c -> {
+                    Integer existing = connectedRoad.apply(c);
+                    return existing == null ? Integer.MIN_VALUE : existing;
+                });
+                if (road == Integer.MIN_VALUE && !clearance.computeIfAbsent(next, canPave::test)) continue;
+                int nextHeight = road == Integer.MIN_VALUE ? elevation.computeIfAbsent(next, terrain::applyAsInt)
+                        : TownRoadGrades.pavementY(road);
+                int rise = Math.abs(nextHeight - height);
+                int turn = current.heading.inbound == null || current.heading.inbound == face ? 0 : 5;
+                int cost = current.cost + 9 + 10 * rise + rise * rise + guideOffset.applyAsInt(next) + turn;
+                var heading = new Heading(next, face);
+                if (cost >= costByHeading.getOrDefault(heading, Integer.MAX_VALUE)) continue;
+                costByHeading.put(heading, cost);
+                queue.add(new ContourVisit(heading, current.distance + 1, cost, ++ordinal, current));
+            }
+        }
+        return null;
+    }
 
     static List<Face> facesToward(Cell from, Cell road) {
         int dx = road.x - from.x, dz = road.z - from.z;

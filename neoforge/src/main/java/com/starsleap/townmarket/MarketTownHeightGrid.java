@@ -27,8 +27,19 @@ record MarketTownHeightGrid(
         boolean repairLayout,
         boolean adaptiveLayout,
         boolean contouredLayout,
-        boolean chapterTwoLayout
+        boolean chapterTwoLayout,
+        boolean contourStreets
 ) {
+    MarketTownHeightGrid(BlockPos origin, int step, int grid, int[] values, int[] ground, int extent,
+                         Harbor harbor, boolean farmApproaches, boolean gradedStreets, boolean finishedRoads,
+                         boolean connectedFrontages, boolean furnishedFrontages, boolean civicLayout,
+                         boolean townHallLayout, boolean repairLayout, boolean adaptiveLayout, boolean contouredLayout,
+                         boolean chapterTwoLayout) {
+        this(origin, step, grid, values, ground, extent, harbor, farmApproaches, gradedStreets, finishedRoads,
+                connectedFrontages, furnishedFrontages, civicLayout, townHallLayout, repairLayout, adaptiveLayout,
+                contouredLayout, chapterTwoLayout, false);
+    }
+
     // Keep callers constructing a legacy terrain sample on the unchanged layout.
     MarketTownHeightGrid(BlockPos origin, int step, int grid, int[] values, int[] ground, int extent,
                          Harbor harbor, boolean farmApproaches, boolean gradedStreets, boolean finishedRoads,

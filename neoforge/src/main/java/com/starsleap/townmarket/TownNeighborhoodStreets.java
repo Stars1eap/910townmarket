@@ -1,0 +1,37 @@
+package com.starsleap.townmarket;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.SplittableRandom;
+
+/** Seeded guides for the local streets, not mandatory centerlines. Terrain picks the actual route. */
+final class TownNeighborhoodStreets {
+    private TownNeighborhoodStreets() {}
+
+    record Corridor(int row, int reach, int bank, int shoulder, int end) {
+        int center(int outward) {
+            double t = Math.clamp(outward / (double) reach, 0, 1);
+            if (t < .36) return row + interpolate(0, bank, t / .36);
+            if (t < .72) return row + interpolate(bank, shoulder, (t - .36) / .36);
+            return row + interpolate(shoulder, end, (t - .72) / .28);
+        }
+
+        private static int interpolate(int a, int b, double t) {
+            return a + (int) Math.round((b - a) * t * t * (3 - 2 * t));
+        }
+    }
+
+    static List<Corridor> corridors(int extent, SplittableRandom random) {
+        var guides = new ArrayList<Corridor>();
+        int row = -extent + random.nextInt(31, 56);
+        while (row <= extent - 32) {
+            int reach = Math.round(extent * random.nextInt(51, 80) / 100.0f);
+            int end = random.nextBoolean() ? random.nextInt(11, 27) : -random.nextInt(11, 27);
+            int bank = end / 3 + random.nextInt(-9, 10);
+            int shoulder = 2 * end / 3 + random.nextInt(-7, 8);
+            guides.add(new Corridor(row, reach, bank, shoulder, end));
+            row += random.nextInt(37, 64);
+        }
+        return List.copyOf(guides);
+    }
+}

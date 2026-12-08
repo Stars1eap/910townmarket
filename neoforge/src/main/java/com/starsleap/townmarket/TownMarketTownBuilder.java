@@ -59,6 +59,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.SplittableRandom;
 import java.util.PriorityQueue;
 import java.util.function.IntUnaryOperator;
 
@@ -405,14 +406,16 @@ final class TownMarketTownBuilder {
                 }
             }
             buildHarbor(city);
-            if (city.terrain.adaptiveLayout()) buildDistrictCollectors(city);
+            if (city.terrain.contourStreets()) buildContourCollectors(city, random.fork());
+            else if (city.terrain.adaptiveLayout()) buildDistrictCollectors(city);
             buildDistrictCenter(city);
             if (city.terrain.chapterTwoLayout()) {
                 buildChapterFallbackStations(city);
                 buildChapterWorks(city);
             }
             if (city.landscaped()) placeSkyAirship(city);
-            if (city.terrain.adaptiveLayout()) buildAdaptiveNeighborhoods(city, random);
+            if (city.terrain.contourStreets()) buildContourNeighborhoods(city, random);
+            else if (city.terrain.adaptiveLayout()) buildAdaptiveNeighborhoods(city, random);
             else if (city.terrain.wide()) buildOuterNeighborhoods(city, random);
         } else if (city.planned) {
             buildCompactCenter(city, random);
@@ -636,8 +639,9 @@ final class TownMarketTownBuilder {
         double edge = 136 + 9 * Math.sin(z * 0.039 + terrain.origin().getX() * 0.11);
         double farms = Math.clamp((edge - Math.abs(x - center)) / 25, 0, 1)
                 * Math.clamp((fieldReach(terrain) + 16.0 - distance) / 22, 0, 1);
+        int featherEnd = terrain.contourStreets() ? outerRoadDistance(terrain, gate) + 31 : terrain.extent() - Math.abs(gate) - 1;
         double outerRoad = Math.clamp((39.0 - Math.abs(x - center)) / 17, 0, 1)
-                * Math.clamp((terrain.extent() - 1.0 - Math.abs(z)) / 13, 0, 1);
+                * Math.clamp((featherEnd - distance) / 13.0, 0, 1);
         return Math.max(inside, distance < 0 ? 0 : Math.max(farms, outerRoad));
     }
 
@@ -1327,29 +1331,99 @@ final class TownMarketTownBuilder {
                     if (!city.insideWallFootprint(outerX - 8, outerX + 8, outerZ - 8, outerZ + 8)) continue;
                     var route = city.planCollector(outerX, outerZ, bend);
                     if (route == null) continue;
-                    city.commitFrontage(route, 2, true);
-                    city.collectors.add(route);
-                    if (index++ % 2 == 0) {
-                        List<BlockPos> patrol = new ArrayList<>();
-                        int low = Math.min(8, route.steps().size() - 1);
-                        int high = Math.min(low + 37, route.steps().size() - 4);
-                        for (int i = low; i <= high; i += 4) {
-                            var step = route.steps().get(i);
-                            patrol.add(city.floor.offset(step.cell().x(), TownRoadGrades.pavementY(step.level()) + 1, step.cell().z()));
-                        }
-                        int count = patrol.size();
-                        for (int i = count - 2; i > 0; i--) patrol.add(patrol.get(i));
-                        if (count >= 4) city.setter.npcRoute("district_patrol:" + index, List.copyOf(patrol));
-                    }
+                    addCollector(city, route, index++);
                     break;
                 }
             }
         }
     }
 
+    private static void buildContourCollectors(Builder city, RandomSource random) {
+        int extent = Math.abs(city.gate(true));
+        var layout = new SplittableRandom(random.nextLong());
+        for (int side : new int[]{-1, 1}) {
+            for (var guide : TownNeighborhoodStreets.corridors(extent, layout.split())) {
+                // Shorten at rough ground instead of forcing the same town length on both flanks.
+                for (int retreat : new int[]{0, 19, 42, 64}) {
+                    int reach = guide.reach() - retreat;
+                    int outerX = side * reach;
+                    int outerZ = guide.center(reach);
+                    if (!city.insideWallFootprint(outerX - 8, outerX + 8, outerZ - 8, outerZ + 8)) continue;
+                    var route = city.planContourCollector(outerX, outerZ, guide);
+                    if (route != null) {
+                        addCollector(city, route, city.collectors.size());
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    private static void addCollector(Builder city, TownFrontageRoutes.Route route, int index) {
+        city.commitFrontage(route, serviceStreetHalfWidth(city), true);
+        city.collectors.add(route);
+        if (index % 2 != 0) return;
+        List<BlockPos> patrol = new ArrayList<>();
+        int low = Math.min(8, route.steps().size() - 1);
+        int high = Math.min(low + 37, route.steps().size() - 4);
+        for (int i = low; i <= high; i += 4) {
+            var step = route.steps().get(i);
+            patrol.add(city.floor.offset(step.cell().x(), TownRoadGrades.pavementY(step.level()) + 1, step.cell().z()));
+        }
+        int count = patrol.size();
+        for (int i = count - 2; i > 0; i--) patrol.add(patrol.get(i));
+        if (count >= 4) city.setter.npcRoute("district_patrol:" + (index + 1), List.copyOf(patrol));
+    }
+
+    private static final List<String> DISTRICT_HOUSES = List.of("cherry_farmhouse", "strawberry_cottage", "hearth_cottage",
+            "barrel_cabin", "farm_cottage_1", "farm_cottage_2");
+
+    private static void buildContourNeighborhoods(Builder city, RandomSource random) {
+        int parcel = 0;
+        for (var route : city.collectors) {
+            var steps = route.steps();
+            for (int side : new int[]{-1, 1}) {
+                for (int offset = 6 + random.nextInt(12); offset < steps.size() - 11;
+                     offset += 25 + random.nextInt(20), parcel++) {
+                    var row = steps.get(offset).cell();
+                    var from = steps.get(Math.max(0, offset - 5)).cell();
+                    var to = steps.get(Math.min(steps.size() - 1, offset + 5)).cell();
+                    var tangent = TownFrontageRoutes.facesToward(from, to);
+                    if (tangent.isEmpty()) continue;
+                    Direction direction = Direction.valueOf(tangent.getFirst().name());
+                    Direction front = side < 0 ? direction.getClockWise() : direction.getCounterClockWise();
+                    int setback = 8 + random.nextInt(9);
+                    if (random.nextInt(6) == 0 && placeOrientedCollectorLot(city, row, front, setback,
+                            random.nextBoolean() ? "earth_tree_statue" : "jungle_pavilion", "district_park:" + parcel)) continue;
+                    var variant = DISTRICT_HOUSES.get(random.nextInt(DISTRICT_HOUSES.size()));
+                    var role = "district_home:" + parcel;
+                    if (!placeOrientedCollectorLot(city, row, front, setback, variant, role) && !variant.equals("barrel_cabin")) {
+                        placeOrientedCollectorLot(city, row, front, setback, "barrel_cabin", role);
+                    }
+                }
+            }
+        }
+    }
+
+    private static boolean placeOrientedCollectorLot(Builder city, TownFrontageRoutes.Cell row, Direction front,
+                                                      int setback, String name, String role) {
+        Identifier id = templateId("imported/" + name);
+        Vec3i size = city.templatePlacer.size(id);
+        if (size == null) return false;
+        Rotation rotation = rotationBetween(roadDistrictFront(city, name), front);
+        boolean quarter = rotation == Rotation.CLOCKWISE_90 || rotation == Rotation.COUNTERCLOCKWISE_90;
+        int width = quarter ? size.getZ() : size.getX(), depth = quarter ? size.getX() : size.getZ();
+        int distance = (front.getAxis() == Direction.Axis.X ? width : depth) / 2 + setback;
+        Direction along = front.getClockWise();
+        for (int shift : new int[]{0, -6, 6}) {
+            int x = row.x() - distance * front.getStepX() + along.getStepX() * shift;
+            int z = row.z() - distance * front.getStepZ() + along.getStepZ() * shift;
+            if (placeDistrictLotAt(city, new DistrictLot(name, x, z, rotation, role), false, id, size, x, z, rotation)) return true;
+        }
+        return false;
+    }
+
     private static void buildAdaptiveNeighborhoods(Builder city, RandomSource random) {
-        List<String> houses = List.of("cherry_farmhouse", "strawberry_cottage", "hearth_cottage",
-                "barrel_cabin", "farm_cottage_1", "farm_cottage_2");
         for (int index = 0; index < city.collectors.size(); index++) {
             var steps = city.collectors.get(index).steps();
             for (int lane = 0; lane < 2; lane++) {
@@ -1365,7 +1439,7 @@ final class TownMarketTownBuilder {
                         if (placeCollectorLot(city, row, flank, "jungle_pavilion", "district_park:" + parcel)) continue;
                     }
                     String home = "district_home:" + parcel;
-                    String variant = houses.get(random.nextInt(houses.size()));
+                    String variant = DISTRICT_HOUSES.get(random.nextInt(DISTRICT_HOUSES.size()));
                     if (!placeCollectorLot(city, row, flank, variant, home)) {
                         placeCollectorLot(city, row, flank, "barrel_cabin", home);
                     }
@@ -2809,6 +2883,10 @@ final class TownMarketTownBuilder {
                 city.paveStreet(gateEdge, approachZ, city.gateGround(gate), approachY,
                         z -> city.approachCenter(gate, z), true, !city.landscaped());
             }
+            if (direction < 0) {
+                BlockPos terminal = city.pavedPost(landing.x(), approachZ, 0);
+                if (terminal != null) city.setter.northTrailhead(terminal);
+            }
         }
         int northStart = north + GATE_HALF_DEPTH;
         city.paveStreet(northStart, junctionZ, city.gateGround(north), junctionY,
@@ -2881,12 +2959,24 @@ final class TownMarketTownBuilder {
         return terrain.wide() ? 195 : OUTER_CHECKPOINT;
     }
 
+    private static int outerRoadDistance(MarketTownHeightGrid terrain, int gate) {
+        int variety = pathHash(terrain.origin().getX(), terrain.origin().getZ(), gate * 43) % 25;
+        return checkpointDistance(terrain) + (gate < 0 ? 55 : 43) + variety;
+    }
+
     private static int farmApproachX(MarketTownHeightGrid terrain, int gate, int z) {
         int direction = Integer.signum(gate);
         if (!terrain.landscaped()) return gradedFarmRoadX(direction, gate, z);
         int distance = Math.max(0, (z - gate) * direction);
         if (distance <= 14) return 0;
         double phase = (terrain.origin().getX() % 50 + terrain.origin().getZ() % 33) * 0.021;
+        if (terrain.contourStreets()) {
+            int side = Integer.signum(gate);
+            double drift = pathHash(terrain.origin().getX(), terrain.origin().getZ(), gate) % 25 - 12;
+            double bend = side * (15 * Math.sin(distance * (side < 0 ? .016 : .019) + phase)
+                    + 9 * Math.sin(distance * .009 - phase)) + drift;
+            return (int) Math.round(bend * Math.clamp((distance - 14) / 62.0, 0, 1));
+        }
         double curve = Math.sin(distance * 0.023 + phase) * 14;
         if (terrain.wide()) curve += Math.sin(distance * 0.013 + phase * 2) * 16;
         return (int) Math.round(curve * Math.clamp((distance - 14) / 53.0, 0, 1));
@@ -7179,7 +7269,7 @@ final class TownMarketTownBuilder {
             if (city.gradedStreets()) {
                 Integer pavement = city.pavedGrounds.get(ChunkPos.pack(x, z));
                 int interval = city.landscaped() ? 12 : 24;
-                if (pavement != null && distance % interval == 0) {
+                if (pavement != null && (distance % interval == 0 || city.terrain.contourStreets() && distance == end - 3)) {
                     lampStops.add(new BlockPos(x, pavement, z));
                 }
                 if (pavement != null && city.terrain.finishedRoads() && distance > checkpointDistance(city.terrain) + 12) {
@@ -9173,6 +9263,8 @@ final class TownMarketTownBuilder {
         default void clearAbove(int x, int y, int z) {
         }
 
+        default void northTrailhead(BlockPos pos) {}
+
         default void npcPost(String role, BlockPos pos) {
         }
 
@@ -9654,10 +9746,12 @@ final class TownMarketTownBuilder {
             return approachLandings.computeIfAbsent(gate, ignored -> {
                 int direction = Integer.signum(gate);
                 int limit = terrain.extent() - Math.abs(gate);
-                int end = limit - 3;
+                int end = terrain.contourStreets() ? outerRoadDistance(terrain, gate) : limit - 3;
+                int searchLimit = terrain.contourStreets() ? Math.min(limit - 2, end + 34) : limit - 2;
                 IntUnaryOperator center = distance -> farmApproachX(terrain, gate, gate + direction * distance);
                 if (!terrain.finishedRoads()) return new TownShoreLanding(center.applyAsInt(end), end);
-                return TownShoreLanding.find(checkpointDistance(terrain) + 9, end, limit - 2, center, (x, d) -> {
+                return TownShoreLanding.find(checkpointDistance(terrain) + (terrain.contourStreets() ? 32 : 9), end,
+                        searchLimit, center, (x, d) -> {
                     int z = gate + direction * d;
                     int ground = groundAt(x, z);
                     // The center, both shoulders, and one row past the road end must be dry.
@@ -10524,6 +10618,29 @@ final class TownMarketTownBuilder {
                             && side * next.x() <= side * x && !pavedGrounds.containsKey(ChunkPos.pack(next.x(), next.z()))
                             && wallDistance(next.x(), next.z()) < -10
                             && canFitFrontageWidth(next, start, null, 2, 1, 0, 1, 0), next -> groundAt(next.x(), next.z()));
+            return route != null && route.steps().size() >= 25 ? fitDistrictGrade(route, 8) : null;
+        }
+
+        private TownFrontageRoutes.Route planContourCollector(int x, int z, TownNeighborhoodStreets.Corridor guide) {
+            var start = new TownFrontageRoutes.Cell(x, z);
+            int side = Integer.signum(x);
+            var route = TownFrontageRoutes.followTerrain(start, 2 * (groundAt(x, z) + 1), Math.abs(x) + 69,
+                    side < 0 ? TownFrontageRoutes.Face.EAST : TownFrontageRoutes.Face.WEST,
+                    next -> {
+                        int outward = side * next.x();
+                        if (outward < 0 || Math.abs(next.z() - guide.center(outward)) > 11
+                                || !connectedPavement.contains(ChunkPos.pack(next.x(), next.z()))
+                                || waterDepth(next.x(), next.z()) != 0) return null;
+                        return roadLevel(next.x(), next.z());
+                    }, next -> {
+                        int outward = side * next.x();
+                        return outward >= 0 && outward <= Math.abs(x) + 3
+                                && Math.abs(next.z() - guide.center(outward)) <= 11
+                                && wallDistance(next.x(), next.z()) < -10
+                                && canFitFrontageWidth(next, start, null, 2, 1, 0, 1, 0)
+                                && !pavedGrounds.containsKey(ChunkPos.pack(next.x(), next.z()));
+                    }, next -> groundAt(next.x(), next.z()),
+                    next -> Math.abs(next.z() - guide.center(side * next.x())));
             return route != null && route.steps().size() >= 25 ? fitDistrictGrade(route, 8) : null;
         }
 

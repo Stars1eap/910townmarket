@@ -28,6 +28,7 @@ public final class MarketOutpostPiece extends StructurePiece {
     private static final String FURNISHED_FRONTAGES_KEY = "FurnishedFrontages";
     private static final String CIVIC_LAYOUT_KEY = "CivicLayout";
     private static final String TOWN_HALL_LAYOUT_KEY = "TownHallLayout";
+    private static final String CONTOUR_STREETS_KEY = "ContourStreets";
     private static final String CONTOURED_LAYOUT_KEY = "ContouredLayout";
     private static final String ADAPTIVE_LAYOUT_KEY = "AdaptiveLayout";
     private static final String REPAIR_LAYOUT_KEY = "RepairLayout";
@@ -85,7 +86,8 @@ public final class MarketOutpostPiece extends StructurePiece {
                 tag.getBooleanOr(REPAIR_LAYOUT_KEY, false),
                 tag.getBooleanOr(ADAPTIVE_LAYOUT_KEY, false),
                 tag.getBooleanOr(CONTOURED_LAYOUT_KEY, false),
-                tag.getBooleanOr(CHAPTER_TWO_KEY, false)
+                tag.getBooleanOr(CHAPTER_TWO_KEY, false),
+                tag.getBooleanOr(CONTOUR_STREETS_KEY, false)
         );
     }
 
@@ -146,6 +148,7 @@ public final class MarketOutpostPiece extends StructurePiece {
             if (heights.townHallLayout()) tag.putBoolean(TOWN_HALL_LAYOUT_KEY, true);
             if (heights.adaptiveLayout()) tag.putBoolean(ADAPTIVE_LAYOUT_KEY, true);
             if (heights.chapterTwoLayout()) tag.putBoolean(CHAPTER_TWO_KEY, true);
+            if (heights.contourStreets()) tag.putBoolean(CONTOUR_STREETS_KEY, true);
             if (heights.contouredLayout()) tag.putBoolean(CONTOURED_LAYOUT_KEY, true);
             if (heights.repairLayout()) tag.putBoolean(REPAIR_LAYOUT_KEY, true);
             if (heights.harbor() != null) {

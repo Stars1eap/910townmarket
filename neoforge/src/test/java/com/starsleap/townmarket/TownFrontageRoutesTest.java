@@ -9,6 +9,8 @@ public final class TownFrontageRoutesTest {
     public static void main(String[] args) {
         marketAislesJoinMainStreets();
         routeLeavesThroughTheFront();
+        collectorFollowsTheLowerContour();
+        districtsDoNotRepeatTheSameGrid();
         var start = new TownFrontageRoutes.Cell(3, 0);
         var near = new TownFrontageRoutes.Cell(0, 0);
         var far = new TownFrontageRoutes.Cell(0, 8);
@@ -42,6 +44,40 @@ public final class TownFrontageRoutesTest {
         var shared = TownFrontageRoutes.find(start, 0, 8, joined::get, c -> true, c -> 0);
         equal(stub, shared.steps().getLast().cell());
         equal(null, TownFrontageRoutes.find(start, 0, 8, c -> null, c -> true, c -> 0));
+    }
+
+    private static void collectorFollowsTheLowerContour() {
+        var start = new TownFrontageRoutes.Cell(42, 0);
+        var target = new TownFrontageRoutes.Cell(0, 0);
+        // The geometric shortcut cuts a tall transverse ridge. Four blocks to the side is a pass.
+        java.util.function.ToIntFunction<TownFrontageRoutes.Cell> ground = c ->
+                c.z() >= 4 ? 0 : Math.max(0, 14 - Math.abs(c.x() - 21) * 2);
+        var route = TownFrontageRoutes.followTerrain(start, 2, 65, TownFrontageRoutes.Face.WEST,
+                c -> c.equals(target) ? 2 : null,
+                c -> c.x() >= 0 && c.x() <= 42 && c.z() >= -5 && c.z() <= 7, ground, c -> Math.abs(c.z()));
+        if (route == null || route.steps().stream().anyMatch(step -> ground.applyAsInt(step.cell()) > 3)) {
+            throw new AssertionError("The district street took the straight shortcut through the ridge");
+        }
+        equal(target, route.steps().getLast().cell());
+    }
+
+    private static void districtsDoNotRepeatTheSameGrid() {
+        for (long seed : new long[]{9, -613, 5623338, Long.MIN_VALUE}) {
+            var west = TownNeighborhoodStreets.corridors(225, new java.util.SplittableRandom(seed));
+            equal(west, TownNeighborhoodStreets.corridors(225, new java.util.SplittableRandom(seed)));
+            var east = TownNeighborhoodStreets.corridors(225, new java.util.SplittableRandom(~seed));
+            if (west.equals(east)) throw new AssertionError("Districts use identical guides on opposite banks");
+            var gaps = new HashSet<Integer>();
+            var lengths = new HashSet<Integer>();
+            for (int i = 0; i < west.size(); i++) {
+                var guide = west.get(i);
+                equal(guide.row(), guide.center(0));
+                equal(guide.row() + guide.end(), guide.center(guide.reach()));
+                if (i > 0) gaps.add(guide.row() - west.get(i - 1).row());
+                lengths.add(guide.reach());
+            }
+            if (gaps.size() < 3 || lengths.size() < 3) throw new AssertionError("District uses a repeated parcel size");
+        }
     }
 
     private static void routeLeavesThroughTheFront() {

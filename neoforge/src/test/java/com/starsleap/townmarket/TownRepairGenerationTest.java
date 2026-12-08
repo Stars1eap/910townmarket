@@ -116,10 +116,15 @@ public final class TownRepairGenerationTest {
         MarketTownPlacement.writeAdaptiveLayout(a, flat);
         require(MarketTownPlacement.readLayout(b) == null, "layout", "a new world picked up another world's layout");
         MarketTownPlacement.writeAdaptiveLayout(b, coast);
-        require(MarketTownPlacement.readLayout(a).equals(new MarketTownPlacement.Layout("11", flat.origin(), flat.extent())),
+        require(MarketTownPlacement.readLayout(a).equals(new MarketTownPlacement.Layout("12", flat.origin(), flat.extent())),
                 "layout", "the reloaded flat world changed site or size");
-        require(MarketTownPlacement.readLayout(b).equals(new MarketTownPlacement.Layout("11", coast.origin(), coast.extent())),
+        require(MarketTownPlacement.readLayout(b).equals(new MarketTownPlacement.Layout("12", coast.origin(), coast.extent())),
                 "layout", "the coastal size did not survive independently");
+        Path chapterTwo = root.resolve("layout-11/data/townmarket910/compact-town-layout");
+        AtomicFiles.writeString(chapterTwo, "11\n5171 72 -225\n992\n", false);
+        require(MarketTownPlacement.readLayout(root.resolve("layout-11"))
+                        .equals(new MarketTownPlacement.Layout("11", flat.origin(), flat.extent())),
+                "layout", "original chapter two towns must keep their layout");
         Path r3 = root.resolve("layout-r3/data/townmarket910/compact-town-layout");
         AtomicFiles.writeString(r3, "10\n5171 72 -225\n992\n", false);
         require(MarketTownPlacement.readLayout(root.resolve("layout-r3"))
@@ -219,7 +224,7 @@ public final class TownRepairGenerationTest {
                     terrain, "a blocked gangway still qualified for a berth");
         }
         var fixture = new MarketTownHeightGrid(origin, step, grid, heights, ground, extent, harbor,
-                true, true, true, true, true, true, true, true, true, true, true);
+                true, true, true, true, true, true, true, true, true, true, true, true);
         var plan = TownGenerationPlan.get(templates, 1048912L + terrain.hashCode(), fixture);
         var posts = plan.npcPosts();
         var routes = plan.npcRoutes();
@@ -250,6 +255,7 @@ public final class TownRepairGenerationTest {
                     terrain, "district patrols did not scale with the street network");
         }
         var blocks = new TerrainSnapshot(plan, templates, fixture);
+        checkNorthTrailhead(fixture, blocks, plan.northTrailhead(), terrain);
         checkChapterSites(posts, blocks, terrain);
         if (terrain.equals("flat")) {
             var junction = origin.south(108);
@@ -343,6 +349,31 @@ public final class TownRepairGenerationTest {
 
     // Sparse, deterministic terrain plus the real rotated templates and final road pass.
     // It does not simulate lighting, entity AI, block entities, or water ticks.
+    private static void checkNorthTrailhead(MarketTownHeightGrid fixture, TerrainSnapshot blocks, BlockPos end, String terrain) {
+        int gate = fixture.origin().getZ() + TownMarketTownBuilder.landscapeGate(fixture, true);
+        require(end != null && gate - end.getZ() >= 228 && gate - end.getZ() <= 335,
+                terrain, "north trailhead should be within walking distance beyond the checkpoint: " + end);
+        blocks.placeAround(end, 14);
+        for (int dx = -4; dx <= 4; dx++) {
+            BlockPos floor = end.offset(dx, -1, 0);
+            require(roadSurface(blocks.at(floor)) && blocks.open(floor.above()), terrain, "unsafe trailhead width at " + floor);
+        }
+        for (int dz = 1; dz <= 5; dz++) {
+            boolean road = false;
+            for (int dy = -3; dy <= 3; dy++) road |= roadSurface(blocks.at(end.offset(0, dy, dz)));
+            require(road, terrain, "no north road behind its final row toward town");
+        }
+        for (int dz = -8; dz < 0; dz++) for (int dy = -4; dy <= 4; dy++) {
+            require(!roadSurface(blocks.at(end.offset(0, dy, dz))), terrain, "pavement extended north beyond its actual end");
+        }
+    }
+
+    private static boolean roadSurface(BlockState state) {
+        return state.is(Blocks.POLISHED_ANDESITE) || state.is(Blocks.STONE_BRICK_SLAB)
+                || state.is(Blocks.POLISHED_DEEPSLATE) || state.is(Blocks.SMOOTH_STONE)
+                || state.is(Blocks.CHISELED_STONE_BRICKS) || state.is(Blocks.SPRUCE_PLANKS) || state.is(Blocks.SPRUCE_SLAB);
+    }
+
     private static void checkChapterSites(Map<String, BlockPos> posts, TerrainSnapshot blocks, String terrain) {
         for (var beat : TownChapterRules.Beat.values()) {
             if (beat != TownChapterRules.Beat.DONE) require(posts.get(beat.speaker) != null, terrain, "missing story role " + beat.speaker);

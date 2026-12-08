@@ -71,7 +71,7 @@ public final class MarketGuideMenu extends TownMarketMenu {
                     List.of(
                             new Entry("info:vendor-find", "从世界原点附近寻找 910 城门与城墙；建筑、道路和城墙会贴合自然地形随区块生成", Items.LANTERN),
                             new Entry("info:vendor-worldgen", "城镇由世界生成创建；运行期间不会在脚下建房，也不会向旧存档补种建筑", Items.MAP),
-                            new Entry("info:vendor-admin", "管理员可在“910菜市场城镇”中读取世界生成结构并传送到北门内主街，不会手工建城", ModItems.GUIDE_BOOK.get()),
+                            new Entry("info:vendor-admin", "管理员可在“910菜市场城镇”中读取世界生成结构并传送到北门外道路，不会手工建城", ModItems.GUIDE_BOOK.get()),
                             new Entry("info:vendor-npc", "右键中央市场的掮客“阿玖”，打开贡献、货架和低价回收界面", ModItems.MARKET_CRATE.get()),
                             new Entry("info:vendor-shop", "上方货架出售第一阶段基础物资，使用团队余额按市场价购买", Items.EMERALD),
                             new Entry("info:vendor-price", "界面中的每件物品都按当前团队市场卖出价实时估价", Items.EMERALD),
@@ -502,7 +502,7 @@ public final class MarketGuideMenu extends TownMarketMenu {
                     adminEntry(
                             "admin:outposts:force-teleport-world-town",
                             "传送到主世界城镇",
-                            "传送到主世界北门外道路，自动寻找可站立的落点。",
+                            "传送到主世界北门外道路，新布局从路尽头向南步行至边检站。",
                             Items.ENDER_PEARL
                     ),
                     adminEntry(

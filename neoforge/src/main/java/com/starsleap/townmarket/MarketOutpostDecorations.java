@@ -78,7 +78,13 @@ final class MarketOutpostDecorations {
 
     static BlockPos northApproach(ServerLevel level, BlockPos origin) {
         MarketTownHeightGrid terrain = MarketOutpostWorldgen.compactTerrain(level);
-        if (terrain != null && terrain.landscaped()) return TownMarketTownBuilder.northGateApproach(terrain);
+        if (terrain != null && terrain.landscaped()) {
+            if (terrain.contourStreets()) {
+                var end = TownGenerationPlan.get(level.getStructureTemplateManager(), level.getSeed(), terrain).northTrailhead();
+                if (end != null) return end;
+            }
+            return TownMarketTownBuilder.northGateApproach(terrain);
+        }
         return origin.offset(0, 0, northGate(level) - (MarketOutpostWorldgen.isCompact(level) ? 21 : 42));
     }
 

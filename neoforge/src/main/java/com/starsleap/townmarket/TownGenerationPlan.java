@@ -48,6 +48,17 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
     private final Map<Identifier, List<BlockPos>> occupiedColumns = new HashMap<>();
     private final Map<Identifier, StructureTemplate> fittedTemplates = new HashMap<>();
     private final Map<Identifier, Vec3i> sizes = new HashMap<>();
+    private BlockPos northTrailhead;
+
+    @Override
+    public void northTrailhead(BlockPos pos) {
+        northTrailhead = pos.immutable();
+    }
+
+    BlockPos northTrailhead() {
+        return northTrailhead;
+    }
+
     private final int townX;
     private final boolean finishedRoads;
     private final boolean adaptiveLayout;
@@ -297,7 +308,7 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
         Key key = new Key(seed, heights.origin(), heights.extent(), heights.farmApproaches(),
                 heights.gradedStreets(), heights.finishedRoads(), heights.connectedFrontages(), heights.furnishedFrontages(),
                 heights.civicLayout(), heights.townHallLayout(), heights.repairLayout(), heights.adaptiveLayout(),
-                heights.contouredLayout(), heights.chapterTwoLayout());
+                heights.contouredLayout(), heights.chapterTwoLayout(), heights.contourStreets());
         return worldPlans.computeIfAbsent(key, ignored -> new TownGenerationPlan(templates, key.seed(), heights));
     }
 
@@ -531,7 +542,7 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
     private record Key(long seed, BlockPos origin, int extent, boolean farmApproaches, boolean gradedStreets,
                        boolean finishedRoads, boolean connectedFrontages, boolean furnishedFrontages,
                        boolean civicLayout, boolean townHallLayout, boolean repairLayout, boolean adaptiveLayout,
-                       boolean contouredLayout, boolean chapterTwoLayout) {
+                       boolean contouredLayout, boolean chapterTwoLayout, boolean contourStreets) {
     }
 
     private interface Placement {

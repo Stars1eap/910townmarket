@@ -132,7 +132,7 @@ public final class VillageMarketCommands {
         }
         BlockPos arrived = BlockPos.containing(target);
         player.sendSystemMessage(Component.literal((airborne ? "已抵达 910 城镇北门外道路上空（" : "已抵达 910 城镇北门外道路附近（")
-                + arrived.getX() + ", " + arrived.getZ() + "）。北门在南侧。")
+                + arrived.getX() + ", " + arrived.getZ() + "）。沿道路向南走，先到北境边检站登记，再进城。")
                 .withStyle(ChatFormatting.GREEN));
     }
 
@@ -213,7 +213,9 @@ public final class VillageMarketCommands {
         return state.is(Blocks.STONE_BRICK_SLAB) || state.is(Blocks.SPRUCE_SLAB)
                 || state.is(Blocks.STONE_BRICK_STAIRS) || state.is(Blocks.SPRUCE_STAIRS)
                 || state.is(Blocks.STONE_BRICKS) || state.is(Blocks.POLISHED_ANDESITE)
-                || state.is(Blocks.SPRUCE_PLANKS) || state.is(Blocks.DIRT_PATH);
+                || state.is(Blocks.SPRUCE_PLANKS) || state.is(Blocks.DIRT_PATH)
+                || state.is(Blocks.CHISELED_STONE_BRICKS) || state.is(Blocks.SMOOTH_STONE)
+                || state.is(Blocks.POLISHED_DEEPSLATE);
     }
 
     private static String directionTo(ServerPlayer player, BlockPos target) {
