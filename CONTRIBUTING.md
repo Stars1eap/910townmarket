@@ -37,6 +37,7 @@ Windows 使用 `./gradlew.bat :neoforge:build`。构建产物在 `neoforge/build
 
 1. 版本由维护者决定。正式版使用 `vX.Y.Z` 与 `townmarket910-neoforge-X.Y.Z.jar`，同版本修整沿用 `vX.Y.Z-rN` 与 `townmarket910-neoforge-X.Y.Z-rN.jar`。例如历史修整 `v0.0.5-r3`；不要给新包随意添加 `playtest` 后缀。原有归档文件不为对齐命名而重传。
 2. 同步 [CHANGELOG](CHANGELOG.md)、对应的 `.github/changelogs/<tag>.md` 和[开发记录](docs/development/README.md)。按照 [Release 模板](.github/changelogs/TEMPLATE.md) 分开写变化、安装与兼容性、实际验收和已知边界。
-3. 真正发布新包前构建、备份、校验构建与部署副本的 SHA-256。Release 的 tag、JAR 与清单对应；发布后既有标签和下载文件保持不动。仅更新 README、说明或 Release 排版时不升版本、不重建同名 JAR。
+3. 主包、附属包或联动版本有变动时，同步更新 [README 依赖速查表](README.md#主模组与附属模组依赖)和 [Friend 安装依赖表](docs/development/friend-addon.md#依赖与安装组合)。以双方 `neoforge.mods.toml` 和实际扩展 API 为准，注明模组 ID、版本范围、客户端/服务端、必装或可选、已验证组合及旧版替换规则；将经过验证的组合和仅能被加载器接受的范围分开写。
+4. 真正发布新包前构建、备份、校验构建与部署副本的 SHA-256。Release 的 tag、JAR 与清单对应；发布后既有标签和下载文件保持不动。仅更新 README、说明或 Release 排版时不升版本、不重建同名 JAR。
 
 项目许可证见 [CC0 1.0](LICENSE)。

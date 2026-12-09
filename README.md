@@ -24,7 +24,7 @@
 
 ---
 
-> **朋友服专属篇 · 开发候选**：`v0.0.6-special-friend` 在独立分支开发，未作为正式版发布。它在现有城镇剧情之后加入镇民供货、旅店试卖、夜市轮换和可选 AE2 团队仓。[从哪里开始](docs/guides/playing.md#服务器专属篇开发候选) · [安装与当前验收状态](docs/development/v0.0.6-special-friend-followup-6.md)
+> **朋友服专属篇 · 开发候选**：`v0.0.6-special-friend` 在独立分支开发，未作为正式版发布。它在现有城镇剧情之后加入镇民供货、旅店试卖、夜市轮换和可选 AE2 团队仓。[从哪里开始](docs/guides/playing.md#服务器专属篇开发候选) · [双包安装与依赖](docs/development/friend-addon.md) · [当前验收状态](docs/development/friend-addon-verification.md)
 
 ## 来看看 910
 
@@ -103,6 +103,18 @@
 3. 新建**随机种子、开启结构生成**的主世界。找到城后先去边境登记，再进城找阿玖；未登记闯入内城会先被警告，继续逗留会被城内卫兵视作敌对。
 
 > **从旧版升级？** 先备份存档。模组不会重铺旧城；想完整体验第二章，需要 v0.0.6 新布局生成的镇。旧世界的传统委托和「北门旧灯」仍保留。
+
+### 主模组与附属模组依赖
+
+以下是 **Friend 分支的双包候选**，与上面的正式版是不同安装方案。测试环境为 Minecraft **26.3**、NeoForge **26.3.0.119**、Java **25**。
+
+| 组件 | 何时安装 | 依赖 |
+| --- | --- | --- |
+| [910 菜市场兼容主包](https://github.com/Stars1eap/townmarket910/actions/runs/48324855380/artifacts/16295577695)（`townmarket910`，`0.0.6-r9-friendapi1`） | 基础城镇和市场；可以单独装 | Minecraft、NeoForge、Java；不需要 Friend 或 AE2 |
+| [Friend 附属包](https://github.com/Stars1eap/townmarket910/actions/runs/48324855380/artifacts/16296913691)（`townmarket910_friend`，`0.0.6-special-friend`） | 想玩朋友服剧情、委托和循环夜市时加装 | 上一行的兼容主包（Friend API 1）；不能单装 |
+| AE2 联动（可选） | 需要 AE2 仓储联动时再装 | 已启动验证：AE2 `26.3.2-alpha` + GuideME `26.3.7-alpha`；GuideME 是 AE2 的必装前置，不是 910 的前置 |
+
+多人游玩时，客户端与服务端安装同一套 JAR。`main` 的原版 r9 和旧整合版 Friend 都不能代替这张表里的兼容主包，也不能与它同时安装。详见[安装组合、版本范围和升级说明](docs/development/friend-addon.md)。
 
 ## 文档与开发
 
