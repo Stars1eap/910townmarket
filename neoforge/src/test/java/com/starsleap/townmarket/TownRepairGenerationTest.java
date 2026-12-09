@@ -13,6 +13,7 @@ import java.util.Set;
 import java.util.List;
 import java.util.Optional;
 
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -56,20 +57,24 @@ public final class TownRepairGenerationTest {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
         registerBlocks();
-        checkEmblemTiles();
-        checkAdaptiveExtent();
+        if (args.length > 1 || (args.length == 1 && !List.of("flat", "rolling", "bay", "two_rivers").contains(args[0]))) {
+            throw new IllegalArgumentException("Expected no argument (shared checks) or one terrain: flat, rolling, bay, two_rivers");
+        }
         Path directory = Files.createTempDirectory("910-repair-generation-");
         var location = new PackLocationInfo("town-repair-test", Component.literal("910 test"), PackSource.DEFAULT, Optional.empty());
         try (var storage = LevelStorageSource.createDefault(directory).createAccess("isolated");
              var resources = new MultiPackResourceManager(PackType.SERVER_DATA,
                      List.of(new PathPackResources(location, Path.of("src/main/resources"))))) {
-            checkLayoutPersistence(directory);
-            checkCivicMaintenance(directory);
-            checkAdaptiveTiling();
             var templates = new StructureTemplateManager(resources, storage, DataFixers.getDataFixer(), BuiltInRegistries.BLOCK);
-            checkBlueprintAudit(templates);
-            for (String terrain : List.of("flat", "rolling", "bay", "two_rivers")) {
-                if (System.getenv("TOWN_TEST_TERRAIN") == null || terrain.equals(System.getenv("TOWN_TEST_TERRAIN"))) checkTown(templates, terrain);
+            if (args.length == 0) {
+                checkEmblemTiles();
+                checkAdaptiveExtent();
+                checkLayoutPersistence(directory);
+                checkCivicMaintenance(directory);
+                checkAdaptiveTiling();
+                checkBlueprintAudit(templates);
+            } else {
+                checkTown(templates, args[0]);
             }
         } finally {
             try (var paths = Files.walk(directory)) {
@@ -416,8 +421,8 @@ public final class TownRepairGenerationTest {
             var berth = TownMarketTownBuilder.adaptiveShipBerth(fixture, harbor);
             BlockPos ship = origin.offset(harbor.x() + berth.distance(), 64 - origin.getY(), berth.side() * 25);
             blocks.placeAround(ship, 9);
-            require(blocks.changes.entrySet().stream().anyMatch(e -> e.getValue().is(BuiltInRegistries.BLOCK.getValue(net.minecraft.resources.Identifier.withDefaultNamespace("red_concrete")))
-                            && BlockPos.of(e.getKey()).distSqr(ship) < 420), terrain,
+            require(blocks.changes.long2ObjectEntrySet().stream().anyMatch(e -> e.getValue().is(BuiltInRegistries.BLOCK.getValue(net.minecraft.resources.Identifier.withDefaultNamespace("red_concrete")))
+                            && BlockPos.of(e.getLongKey()).distSqr(ship) < 420), terrain,
                     "authored flower ship not placed in the verified berth at " + ship);
             var lane = origin.offset(harbor.x() + harbor.waterGate(), harbor.waterY() - origin.getY(), harbor.z());
             blocks.placeAround(lane, 15);
@@ -1075,7 +1080,8 @@ public final class TownRepairGenerationTest {
         private final TownGenerationPlan plan;
         private final StructureTemplateManager templates;
         private final MarketTownHeightGrid grid;
-        private final Map<Long, BlockState> changes = new HashMap<>();
+        // Packed positions avoid one boxed Long and one HashMap node per changed block.
+        private final Long2ObjectOpenHashMap<BlockState> changes = new Long2ObjectOpenHashMap<>();
         private final Set<ChunkPos> visited = new HashSet<>();
         private final ProtoChunk terrainCeiling;
         private final Map<Long, ProtoChunk> testChunks = new HashMap<>();

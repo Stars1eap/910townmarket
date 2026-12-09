@@ -105,11 +105,23 @@ def procurementPreviewTest = tasks.register('procurementPreviewTest', JavaExec) 
 }
 tasks.named('check') { dependsOn procurementPreviewTest }
 
-def townRepairGenerationTest = tasks.register('townRepairGenerationTest', JavaExec) {
-    dependsOn tasks.named('testClasses')
-    javaLauncher = javaToolchains.launcherFor(java.toolchain)
-    classpath = sourceSets.test.output + sourceSets.main.runtimeClasspath
-    mainClass = 'com.starsleap.townmarket.TownRepairGenerationTest'
+// Each terrain exercises multiple historical layouts. Keep each fixture in its own
+// JVM so the production planner's world-lifetime cache cannot accumulate across fixtures.
+def repairTestCases = [Shared: [], Flat: ['flat'], Rolling: ['rolling'], Bay: ['bay'], TwoRivers: ['two_rivers']]
+def repairTestTasks = repairTestCases.collect { caseName, caseArgs ->
+    tasks.register("townRepairGeneration${caseName}Test", JavaExec) {
+        dependsOn tasks.named('testClasses')
+        javaLauncher = javaToolchains.launcherFor(java.toolchain)
+        classpath = sourceSets.test.output + sourceSets.main.runtimeClasspath
+        mainClass = 'com.starsleap.townmarket.TownRepairGenerationTest'
+        maxHeapSize = '2g'
+        args(caseArgs)
+    }
+}
+def townRepairGenerationTest = tasks.register('townRepairGenerationTest') {
+    group = 'verification'
+    description = 'Runs shared repair checks and all four town-generation terrain fixtures.'
+    dependsOn repairTestTasks
 }
 tasks.named('check') { dependsOn townRepairGenerationTest }
 
