@@ -1,6 +1,6 @@
 {
   "version": 11,
-  "description": "910 城镇采购与回收。每个条目仅能启用一个交易方向，基准价为初始单价。",
+  "description": "910 菜市场采购与回收。每个条目仅能启用一个交易方向，基准价为初始单价。",
   "items": {
     "minecraft:cobblestone": {"category": "building", "basePrice": 1.2, "enabled": true, "procurementStage": "basic", "dailyBuyLimit": 192, "dailySellLimit": 0},
     "minecraft:cobbled_deepslate": {"category": "building", "basePrice": 1.6, "enabled": true, "procurementStage": "basic", "dailyBuyLimit": 192, "dailySellLimit": 0},

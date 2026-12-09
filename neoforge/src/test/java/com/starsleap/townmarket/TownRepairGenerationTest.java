@@ -13,6 +13,7 @@ import java.util.Set;
 import java.util.List;
 import java.util.Optional;
 
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -40,6 +41,8 @@ import net.minecraft.world.level.biome.BiomeSpecialEffects;
 import net.minecraft.world.level.biome.MobSpawnSettings;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.PalettedContainerFactory;
 import net.minecraft.world.level.chunk.ProtoChunk;
@@ -54,18 +57,24 @@ public final class TownRepairGenerationTest {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
         registerBlocks();
-        checkEmblemTiles();
-        checkAdaptiveExtent();
+        if (args.length > 1 || (args.length == 1 && !List.of("flat", "rolling", "bay", "two_rivers").contains(args[0]))) {
+            throw new IllegalArgumentException("Expected no argument (shared checks) or one terrain: flat, rolling, bay, two_rivers");
+        }
         Path directory = Files.createTempDirectory("910-repair-generation-");
         var location = new PackLocationInfo("town-repair-test", Component.literal("910 test"), PackSource.DEFAULT, Optional.empty());
         try (var storage = LevelStorageSource.createDefault(directory).createAccess("isolated");
              var resources = new MultiPackResourceManager(PackType.SERVER_DATA,
                      List.of(new PathPackResources(location, Path.of("src/main/resources"))))) {
-            checkLayoutPersistence(directory);
-            checkAdaptiveTiling();
             var templates = new StructureTemplateManager(resources, storage, DataFixers.getDataFixer(), BuiltInRegistries.BLOCK);
-            for (String terrain : List.of("flat", "rolling", "bay", "two_rivers")) {
-                checkTown(templates, terrain);
+            if (args.length == 0) {
+                checkEmblemTiles();
+                checkAdaptiveExtent();
+                checkLayoutPersistence(directory);
+                checkCivicMaintenance(directory);
+                checkAdaptiveTiling();
+                checkBlueprintAudit(templates);
+            } else {
+                checkTown(templates, args[0]);
             }
         } finally {
             try (var paths = Files.walk(directory)) {
@@ -116,15 +125,37 @@ public final class TownRepairGenerationTest {
         MarketTownPlacement.writeAdaptiveLayout(a, flat);
         require(MarketTownPlacement.readLayout(b) == null, "layout", "a new world picked up another world's layout");
         MarketTownPlacement.writeAdaptiveLayout(b, coast);
-        require(MarketTownPlacement.readLayout(a).equals(new MarketTownPlacement.Layout("13", flat.origin(), flat.extent())),
+        require(MarketTownPlacement.readLayout(a).equals(new MarketTownPlacement.Layout("19", flat.origin(), flat.extent())),
                 "layout", "the reloaded flat world changed site or size");
-        require(MarketTownPlacement.readLayout(b).equals(new MarketTownPlacement.Layout("13", coast.origin(), coast.extent())),
+        require(MarketTownPlacement.readLayout(b).equals(new MarketTownPlacement.Layout("19", coast.origin(), coast.extent())),
                 "layout", "the coastal size did not survive independently");
+        var oldFriend = root.resolve("friend-layout-13");
+        AtomicFiles.writeString(oldFriend.resolve("data/townmarket910/compact-town-layout"), "13\n5171 72 -225\n992\n", false);
+        var legacyFriend = MarketTownPlacement.readLayout(oldFriend);
+        require(legacyFriend.equals(new MarketTownPlacement.Layout("13", flat.origin(), flat.extent()))
+                        && MarketTownPlacement.protectsOtherStructures(legacyFriend),
+                "layout", "Friend legacy site or structure protection was lost");
+        var preview = root.resolve("layout-six-rings");
+        AtomicFiles.writeString(preview.resolve("data/townmarket910/compact-town-layout"), "14\n5171 72 -225\n992\n", false);
+        require(MarketTownPlacement.readLayout(preview).equals(new MarketTownPlacement.Layout("14", flat.origin(), flat.extent())),
+                "layout", "existing six-ring worlds must keep their original layout");
         Path chapterTwo = root.resolve("layout-11/data/townmarket910/compact-town-layout");
         AtomicFiles.writeString(chapterTwo, "11\n5171 72 -225\n992\n", false);
         require(MarketTownPlacement.readLayout(root.resolve("layout-11"))
                         .equals(new MarketTownPlacement.Layout("11", flat.origin(), flat.extent())),
                 "layout", "original chapter two towns must keep their layout");
+        var r7 = root.resolve("layout-r7");
+        AtomicFiles.writeString(r7.resolve("data/townmarket910/compact-town-layout"), "18\n5171 72 -225\n992\n", false);
+        require(MarketTownPlacement.readLayout(r7).equals(new MarketTownPlacement.Layout("18", flat.origin(), flat.extent())),
+                "layout", "existing r7 worlds must keep their original layout");
+        var r6 = root.resolve("layout-r6");
+        AtomicFiles.writeString(r6.resolve("data/townmarket910/compact-town-layout"), "17\n5171 72 -225\n992\n", false);
+        require(MarketTownPlacement.readLayout(r6).equals(new MarketTownPlacement.Layout("17", flat.origin(), flat.extent())),
+                "layout", "existing r6 worlds must keep their original layout");
+        var r5 = root.resolve("layout-r5");
+        AtomicFiles.writeString(r5.resolve("data/townmarket910/compact-town-layout"), "16\n5171 72 -225\n992\n", false);
+        require(MarketTownPlacement.readLayout(r5).equals(new MarketTownPlacement.Layout("16", flat.origin(), flat.extent())),
+                "layout", "existing r5 worlds must keep their original layout");
         Path r3 = root.resolve("layout-r3/data/townmarket910/compact-town-layout");
         AtomicFiles.writeString(r3, "10\n5171 72 -225\n992\n", false);
         require(MarketTownPlacement.readLayout(root.resolve("layout-r3"))
@@ -194,6 +225,57 @@ public final class TownRepairGenerationTest {
         register.setAccessible(true);
         register.invoke(ModBlocks.BLOCKS, event);
         registry.freeze();
+        // This standalone test does not start a datapack reload. Install the tags
+        // which the vanilla FenceBlock and natural-vegetation logic consume.
+        BuiltInRegistries.BLOCK.prepareTagReload(new net.minecraft.tags.TagLoader.LoadResult<>(Registries.BLOCK, Map.of(
+                net.minecraft.tags.BlockTags.FENCES, List.of(Blocks.SPRUCE_FENCE.builtInRegistryHolder()),
+                net.minecraft.tags.BlockTags.WOODEN_FENCES, List.of(Blocks.SPRUCE_FENCE.builtInRegistryHolder()),
+                net.minecraft.tags.BlockTags.LOGS, List.of(Blocks.OAK_LOG.builtInRegistryHolder())
+        ))).apply();
+    }
+
+    private static void checkCivicMaintenance(Path directory) throws Exception {
+        require(TownLandform.relaxedSurface(65, 75, 2, 1) == 75, "civic", "an adjoining road moved");
+        require(TownLandform.relaxedSurface(65, 75, 9, 1) == 67, "civic", "exposed fill was not relaxed");
+        require(TownLandform.relaxedSurface(82, 75, 9, 1) == 82, "civic", "a depression was not relaxed");
+        require(VillageMarketCommands.travelRumor(-4000, -4000).contains("西北"), "civic", "wrong trail direction");
+        require(VillageMarketCommands.travelRumor(10, 10).contains("边境站"), "civic", "no arrival hint");
+        var origin = new BlockPos(10000, 72, 10000);
+        var col = new TownGenerationPlan.CivicColumn(10000, 10000, 63, 72, 68);
+        var chunk = ChunkPos.containing(origin);
+        var grass = Blocks.GRASS_BLOCK.defaultBlockState();
+        var dirt = Blocks.DIRT.defaultBlockState();
+        var stone = Blocks.STONE.defaultBlockState();
+        var air = Blocks.AIR.defaultBlockState();
+        java.util.function.Function<BlockPos, BlockState> original = pos -> pos.getY() > 72 ? air
+                : pos.getY() == 72 ? grass : pos.getY() >= 69 ? dirt : stone;
+        var edits = CivicSurfacePatch.plan(col, original);
+        require(edits.size() == 5, "civic", "expected five explicit edits");
+        require(TownTerrainMaintenance.matchesPlan(edits, List.of(col), original), "civic", "journal cannot be replayed against original terrain");
+        require(!TownTerrainMaintenance.matchesPlan(edits, List.of(col), pos -> pos.getY() == 73 ? Blocks.CHEST.defaultBlockState() : original.apply(pos)),
+                "civic", "saved journal ignored newly blocked headroom");
+        require(!TownTerrainMaintenance.matchesPlan(edits, List.of(col), pos -> pos.getY() == 67 ? air : original.apply(pos)),
+                "civic", "saved journal ignored removed support");
+        require(CivicSurfacePatch.plan(col, pos -> pos.getY() == 73 ? Blocks.CHEST.defaultBlockState() : original.apply(pos)).isEmpty(),
+                "civic", "an occupied column must not be migrated");
+        require(CivicSurfacePatch.plan(col, pos -> pos.getY() == 70 ? Blocks.COBBLESTONE.defaultBlockState() : original.apply(pos)).isEmpty(),
+                "civic", "player-modified soil must not be migrated");
+        var file = TownTerrainMaintenance.journalFile(directory.resolve("a"), origin, chunk);
+        TownTerrainMaintenance.write(file, 42, origin, edits);
+        var fromDisk = TownTerrainMaintenance.read(file, 42, origin, chunk, -64, 320);
+        require(edits.equals(fromDisk) && TownTerrainMaintenance.token(42, origin, edits)
+                .equals(TownTerrainMaintenance.token(42, origin, fromDisk)), "civic", "rollback journal changed state or token");
+        var other = TownTerrainMaintenance.journalFile(directory.resolve("b"), origin, chunk);
+        require(!Files.exists(other), "civic", "different saves shared a journal");
+        try {
+            TownTerrainMaintenance.read(file, 43, origin, chunk, -64, 320);
+            throw new AssertionError("accepted a foreign world journal");
+        } catch (java.io.IOException expected) { }
+        try {
+            TownTerrainMaintenance.read(file, 42, origin, new ChunkPos(chunk.x() + 1, chunk.z()), -64, 320);
+            throw new AssertionError("accepted a foreign chunk journal");
+        } catch (java.io.IOException expected) { }
+        System.out.println("Civic surface, conflict rejection, rollback journal and world isolation checked");
     }
 
     private static void checkTown(StructureTemplateManager templates, String terrain) {
@@ -225,7 +307,14 @@ public final class TownRepairGenerationTest {
         }
         var fixture = new MarketTownHeightGrid(origin, step, grid, heights, ground, extent, harbor,
                 true, true, true, true, true, true, true, true, true, true, true, true);
-        var plan = TownGenerationPlan.get(templates, 1048912L + terrain.hashCode(), fixture);
+        var plan = TownGenerationPlan.get(templates, 1048912L + terrain.hashCode(), fixture.withCivicTerrain());
+        int columns = 0;
+        for (int dz = -9; dz <= 9; dz++) for (int dx = -9; dx <= 9; dx++) {
+            var c = ChunkPos.containing(origin);
+            columns += plan.civicColumns(new ChunkPos(c.x() + dx, c.z() + dz)).size();
+        }
+        require(columns > 0, terrain, "no exposed civic terrain qualified for relaxation");
+        System.out.println("Civic terrain candidates: " + terrain + " " + columns);
         var posts = plan.npcPosts();
         var routes = plan.npcRoutes();
         require(posts.containsKey("vendor") && posts.containsKey("guildmaster"), terrain, "missing civic roles");
@@ -254,6 +343,12 @@ public final class TownRepairGenerationTest {
             require(routes.keySet().stream().filter(k -> k.startsWith("district_patrol:")).count() >= 6,
                     terrain, "district patrols did not scale with the street network");
         }
+        checkGateTown(templates, fixture.withRuralSettlements(), terrain);
+        checkGateTown(templates, fixture.withTerraceStreets(), terrain);
+        checkGateTown(templates, fixture.withLivedInTown(), terrain);
+        checkGateTown(templates, fixture.withCivicCrossroads(), terrain);
+        checkGateTown(templates, fixture.withGateTown(), terrain);
+        checkSixRings(templates, fixture.withSixRings(), terrain);
         var blocks = new TerrainSnapshot(plan, templates, fixture);
         checkNorthTrailhead(fixture, blocks, plan.northTrailhead(), terrain);
         checkChapterSites(posts, blocks, terrain);
@@ -332,8 +427,8 @@ public final class TownRepairGenerationTest {
             var berth = TownMarketTownBuilder.adaptiveShipBerth(fixture, harbor);
             BlockPos ship = origin.offset(harbor.x() + berth.distance(), 64 - origin.getY(), berth.side() * 25);
             blocks.placeAround(ship, 9);
-            require(blocks.changes.entrySet().stream().anyMatch(e -> e.getValue().is(BuiltInRegistries.BLOCK.getValue(net.minecraft.resources.Identifier.withDefaultNamespace("red_concrete")))
-                            && BlockPos.of(e.getKey()).distSqr(ship) < 420), terrain,
+            require(blocks.changes.long2ObjectEntrySet().stream().anyMatch(e -> e.getValue().is(BuiltInRegistries.BLOCK.getValue(net.minecraft.resources.Identifier.withDefaultNamespace("red_concrete")))
+                            && BlockPos.of(e.getLongKey()).distSqr(ship) < 420), terrain,
                     "authored flower ship not placed in the verified berth at " + ship);
             var lane = origin.offset(harbor.x() + harbor.waterGate(), harbor.waterY() - origin.getY(), harbor.z());
             blocks.placeAround(lane, 15);
@@ -356,7 +451,7 @@ public final class TownRepairGenerationTest {
         blocks.placeAround(end, 14);
         for (int dx = -4; dx <= 4; dx++) {
             BlockPos floor = end.offset(dx, -1, 0);
-            require(roadSurface(blocks.at(floor)) && blocks.open(floor.above()), terrain, "unsafe trailhead width at " + floor);
+            require((roadSurface(blocks.at(floor)) || blocks.at(floor).is(Blocks.STONE_BRICKS)) && clearMarketLane(blocks, floor.above()) && clearMarketLane(blocks, floor.above(2)), terrain, "unsafe trailhead width at " + floor);
         }
         for (int dz = 1; dz <= 5; dz++) {
             boolean road = false;
@@ -423,15 +518,580 @@ public final class TownRepairGenerationTest {
         System.out.println("Chapter works and routine posts: " + terrain + ", " + posts.keySet().stream().filter(k -> k.startsWith("routine:")).count() + " secondary posts");
     }
 
+    private static void checkGateTown(StructureTemplateManager templates, MarketTownHeightGrid grid, String terrain) {
+        var plan = TownGenerationPlan.get(templates, 2934123L, grid);
+        var origin = grid.origin();
+        var posts = plan.npcPosts();
+        var routes = plan.npcRoutes();
+        var blocks = new TerrainSnapshot(plan, templates, grid);
+        var tasks = TownMarketTownBuilder.populationTasks(origin, grid, posts, routes);
+        boolean crossroads = grid.civicCrossroads();
+        String layoutLabel = grid.ruralSettlements() ? "r8 " : grid.terraceStreets() ? "r7 " : grid.livedInTown() ? "r6 " : crossroads ? "r5 " : "r3 ";
+        if (grid.livedInTown()) checkLivedInTown(grid, plan, blocks, tasks, terrain);
+        if (grid.ruralSettlements()) checkRuralSettlements(grid, plan, blocks, terrain);
+        checkChapterSites(posts, blocks, layoutLabel + terrain);
+        if (crossroads) checkCrossMarket(grid, blocks, terrain);
+        require(tasks.stream().filter(t -> MarketGuard.GATE_REGISTRAR.equals(t.role())).count() == 2
+                        && tasks.stream().noneMatch(t -> MarketGuard.REGISTRAR.equals(t.role())), terrain,
+                "must have two gate registrars and no border registrars: " + posts.keySet().stream().filter(k -> k.contains("registrar")).toList());
+        for (boolean north : new boolean[]{true, false}) {
+            String section = north ? "north" : "south";
+            int gate = TownMarketTownBuilder.landscapeGate(grid, north);
+            var post = posts.get("gate_registrar:" + section);
+            int relativeZ = post.getZ() - origin.getZ();
+            require(Math.abs(relativeZ - gate) >= 15 && Math.abs(relativeZ - gate) <= 23
+                            && Integer.signum(relativeZ - gate) == Integer.signum(gate), terrain,
+                    "registrar not on the outside of the correct gate: " + post);
+            blocks.placeAround(post, 8);
+            require(blocks.open(post) && blocks.at(post.below()).is(Blocks.POLISHED_ANDESITE), terrain,
+                    "gate registrar has unsafe platform: " + post);
+            for (int side : new int[]{-1, 1}) {
+                if (grid.terraceStreets()) {
+                    var inspection = posts.get("gate_guard:" + section + ":inspection:" + side);
+                    require(inspection != null, terrain, "missing " + section + " inspection platform on flank " + side);
+                    require(Math.abs(inspection.getX() - origin.getX()) >= 7, terrain, "inspection guard occupies the main street");
+                    blocks.placeAround(inspection, 10);
+                    for (int dx = 0; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) {
+                        var cell = inspection.offset(-dx * side, 0, dz);
+                        boolean walkable = false;
+                        for (int dy = -2; dy <= 2; dy++) {
+                            var foot = cell.above(dy);
+                            var tread = blocks.at(foot.below());
+                            if (blocks.open(foot) && (tread.is(Blocks.POLISHED_ANDESITE) || tread.is(Blocks.STONE_BRICK_SLAB)))
+                                walkable = true;
+                        }
+                        require(walkable, terrain, "inspection area is blocked or too narrow at " + cell);
+                    }
+                }
+                require(posts.containsKey("gate_archer:" + section + ":" + side), terrain, "missing gate watchtower");
+                require(posts.containsKey("checkpoint_archer:" + section + ":" + side), terrain, "missing ordinary roadside watchtower");
+            }
+            var gatePosition = origin.south(gate);
+            blocks.placeAround(gatePosition, 20);
+            int gateFloor = blocks.surface(origin.getX(), gatePosition.getZ());
+            // Find the primary gate floor below the imported roof, then verify the full passable core.
+            int lowest = grid.surfaceY(origin.getX(), gatePosition.getZ()) - 32;
+            int highest = grid.surfaceY(origin.getX(), gatePosition.getZ()) + 32;
+            int passage = Integer.MIN_VALUE;
+            for (int y = lowest; y <= Math.min(highest, gateFloor); y++) {
+                if (blocks.at(gatePosition.atY(y)).is(Blocks.POLISHED_ANDESITE)
+                        && blocks.open(gatePosition.atY(y + 1))) { passage = y; break; }
+            }
+            require(passage != Integer.MIN_VALUE, terrain, "no main gate passage " + section);
+            for (int x = -4; x <= 4; x++) for (int dz = -8; dz <= 8; dz++) {
+                require(blocks.open(gatePosition.offset(x, 0, dz).atY(passage + 1)), terrain, "obstructed gate passage: " + x + "," + dz);
+            }
+            for (int side : new int[]{-1, 1}) {
+                require(blocks.at(gatePosition.east(side * 5).atY(passage + 4)).is(Blocks.POLISHED_ANDESITE),
+                        terrain, "recessed side jamb still open");
+            }
+        }
+        require(posts.keySet().stream().filter(k -> k.startsWith("wall_archer:")).count() >= 24, terrain, "missing wall lookouts");
+        if (crossroads) {
+            checkCivicWings(templates, grid, blocks, terrain);
+            checkGeneratedBlueprintOutlets(templates, plan, blocks, terrain);
+        }
+        else {
+            checkCivicApron(templates, grid, blocks, terrain, 0, "town_hall", new BlockPos(7, 3, 14),
+                    Rotation.COUNTERCLOCKWISE_90, Mirror.NONE);
+            checkCivicApron(templates, grid, blocks, terrain, -44, "civic_exchange", new BlockPos(39, 1, 12),
+                    Rotation.CLOCKWISE_90, Mirror.LEFT_RIGHT);
+        }
+        if (grid.harbor() != null) {
+            var harbor = grid.harbor();
+            var lane = origin.offset(harbor.x() + harbor.waterGate(), harbor.waterY() - origin.getY(), harbor.z());
+            blocks.placeAround(lane, 15);
+            for (int length = -9; length <= 9; length++) {
+                var at = lane.relative(harbor.seaward(), length);
+                require(blocks.at(at).is(Blocks.WATER) && blocks.at(at.below()).is(Blocks.WATER) && blocks.open(at.above()),
+                        terrain, "r3 blocked the water gate at " + at);
+            }
+        }
+        var gardeners = posts.entrySet().stream().filter(e -> e.getKey().startsWith("civic_garden:")).toList();
+        require(!gardeners.isEmpty() && gardeners.size() <= (crossroads ? 16 : 8), terrain, "missing or excessive civic gardens: " + gardeners.size());
+        for (var garden : gardeners) {
+            blocks.placeAround(garden.getValue(), 3);
+            require(blocks.at(garden.getValue().above()).is(Blocks.LANTERN), terrain, "garden was erased by terrain or a lot");
+        }
+        var patrols = tasks.stream().filter(t -> t.tag().startsWith("townmarket910_population_city_patrol_")).toList();
+        require(patrols.size() >= 12 && patrols.size() <= 18 && patrols.stream().map(TownMarketTownBuilder.PopulationTask::pos).distinct().count() == patrols.size(),
+                terrain, "unexpected extra patrol count or overlapping spawns: " + patrols.size());
+        System.out.println(layoutLabel + terrain + ": " + patrols.size() / 3 + " additional patrol squads, " + gardeners.size() + " gardens");
+        var captains = patrols.stream().filter(t -> t.role().endsWith(MarketGuard.CAPTAIN_SUFFIX)).toList();
+        require(captains.size() * 3 == patrols.size(), terrain, "street patrols must have one captain per three guards");
+        var memberCounts = new java.util.HashMap<String, Integer>();
+        for (var t : patrols) {
+            if (!captains.contains(t)) {
+                var follower = MarketGuard.patrolFollower(t.role(), java.util.Set.of(t.tag()));
+                require(follower != null, terrain, "generated patrol member lacks a squad identity: " + t.tag());
+                var matches = captains.stream().filter(c -> follower.matchesCaptain(c.role(), java.util.Set.of(c.tag()))).toList();
+                require(matches.size() == 1, terrain, "generated patrol member must have exactly one captain: " + t.tag());
+                memberCounts.merge(matches.getFirst().tag(), 1, Integer::sum);
+            }
+            for (var pos : t.route()) {
+                blocks.placeAround(pos, 1);
+                require(blocks.open(pos) && !blocks.at(pos.below()).isAir() && blocks.at(pos.below()).getFluidState().isEmpty(),
+                        terrain, "new street patrol has unsafe waypoint " + t.tag() + " " + pos);
+            }
+        }
+        require(captains.stream().allMatch(c -> memberCounts.getOrDefault(c.tag(), 0) == 2),
+                terrain, "each generated captain must have two followers");
+    }
+
+    private static void checkRuralSettlements(MarketTownHeightGrid grid, TownGenerationPlan plan,
+                                               TerrainSnapshot blocks, String terrain) {
+        var posts = plan.npcPosts();
+        int northGate = TownMarketTownBuilder.landscapeGate(grid, true);
+        int southGate = TownMarketTownBuilder.landscapeGate(grid, false);
+        for (var post : posts.entrySet()) {
+            String name = post.getKey();
+            if (!(name.startsWith("gate_archer:") || name.startsWith("gate_guard:") || name.startsWith("gate_registrar:"))
+                    || !name.contains(":north")) continue;
+            var south = posts.get(name.replace(":north", ":south"));
+            require(south != null && post.getValue().getX() == south.getX()
+                            && post.getValue().getZ() - grid.origin().getZ() - northGate
+                            == -(south.getZ() - grid.origin().getZ() - southGate), terrain,
+                    "gate facility is not mirrored: " + name + " " + post.getValue() + " / " + south);
+        }
+        for (String side : List.of("north", "south")) {
+            var homes = posts.keySet().stream().filter(k -> k.startsWith("rural_home:" + side + ":")).toList();
+            System.out.println("r8 " + terrain + " " + side + " houses: " + homes.size());
+            require(homes.size() >= 5, terrain, "not enough houses in the " + side + " village: " + homes);
+        }
+        for (String name : List.of("bandel_tavern", "tea_house", "jungle_pavilion")) {
+            var id = net.minecraft.resources.Identifier.fromNamespaceAndPath("townmarket910", "imported/" + name);
+            var outside = plan.placementsOf(id).stream().filter(p -> {
+                int z = p.origin().getZ() - grid.origin().getZ();
+                return z < northGate - 10 || z > southGate + 10;
+            }).toList();
+            require(!outside.isEmpty(), terrain, "missing rural blueprint " + name);
+        }
+        var bakery = net.minecraft.resources.Identifier.fromNamespaceAndPath("townmarket910", "imported/medieval_bakery");
+        for (var placement : plan.placementsOf(bakery)) {
+            var stray = placement.origin().offset(TownMarketTownBuilder.districtLocal(
+                    new BlockPos(13, 15, 20), new net.minecraft.core.Vec3i(14, 16, 21), placement.rotation(), placement.mirror()));
+            blocks.placeAround(stray, 0);
+            require(!BuiltInRegistries.BLOCK.getKey(blocks.at(stray).getBlock()).getPath().equals("lime_stained_glass"), terrain, "stray blueprint glass still floating: " + stray);
+        }
+    }
+
+    private static void checkLivedInTown(MarketTownHeightGrid grid, TownGenerationPlan plan, TerrainSnapshot blocks,
+                                        List<TownMarketTownBuilder.PopulationTask> tasks, String terrain) {
+        require(tasks.stream().filter(t -> t.kind() == TownMarketTownBuilder.PopulationKind.VENDOR).count() == 1
+                        && tasks.stream().allMatch(t -> t.kind() == TownMarketTownBuilder.PopulationKind.GUARD
+                                    || t.kind() == TownMarketTownBuilder.PopulationKind.VENDOR), terrain,
+                "only guards and Ajiu should spawn in the new layout");
+        if (grid.terraceStreets()) {
+            checkTerraceLinks(grid, plan, blocks, tasks, terrain);
+            var sentries = tasks.stream().filter(t -> t.tag().contains("_market_watch_")).toList();
+            require(sentries.size() == 4 && sentries.stream().map(TownMarketTownBuilder.PopulationTask::pos).distinct().count() == 4,
+                    terrain, "market must have four separate watch posts");
+            for (var sentry : sentries) {
+                blocks.placeAround(sentry.pos(), 0);
+                require(blocks.open(sentry.pos()) && !blocks.at(sentry.pos().below()).isAir(), terrain, "blocked market watch post");
+            }
+        }
+        for (String section : List.of("north", "south")) {
+            var sentries = tasks.stream().filter(t -> t.tag().startsWith("townmarket910_population_gate_guard_" + section)).toList();
+            require(sentries.size() >= 6, terrain, "not enough dedicated " + section + " gate guards: " + sentries.size());
+            require(sentries.stream().map(TownMarketTownBuilder.PopulationTask::pos).distinct().count() == sentries.size(), terrain,
+                    "overlapping " + section + " gate guards");
+            for (var guard : sentries) {
+                blocks.placeAround(guard.pos(), 0);
+                require(blocks.open(guard.pos()) && !blocks.at(guard.pos().below()).isAir()
+                                && blocks.at(guard.pos().below()).getFluidState().isEmpty(), terrain,
+                        "gate sentry lacks a clear paved post: " + guard.tag() + " " + guard.pos() + " " + blocks.at(guard.pos()) + " / " + blocks.at(guard.pos().above()) + " / " + blocks.at(guard.pos().below()));
+            }
+        }
+        if (grid.harbor() != null && grid.harbor().innerBay()) {
+            var harborGuards = tasks.stream().filter(t -> t.tag().startsWith("townmarket910_population_harbor_gate_guard_")).toList();
+            require(harborGuards.size() >= 2, terrain, "water gate has no marine lookout pair");
+            for (var guard : harborGuards) {
+                blocks.placeAround(guard.pos(), 0);
+                var local = guard.pos().subtract(grid.origin());
+                require(blocks.open(guard.pos()) && !blocks.at(guard.pos().below()).isAir()
+                                && blocks.at(guard.pos().below()).getFluidState().isEmpty()
+                                && !grid.harbor().inGateLane(local.getX(), local.getZ()), terrain,
+                        "marine guard not on a safe deck outside the passage: " + guard.pos());
+            }
+        }
+        var hub = grid.origin().south(55).atY(TownMarketTownBuilder.marketSquareFloor(grid));
+        for (Direction arm : Direction.Plane.HORIZONTAL) {
+            var rim = hub.relative(arm, 29);
+            blocks.placeAround(rim, 9);
+            var row = BlockPos.betweenClosed(rim.relative(arm, -8).relative(arm.getClockWise(), -4).above(),
+                    rim.relative(arm, 8).relative(arm.getClockWise(), 4).above());
+            require(java.util.stream.StreamSupport.stream(row.spliterator(), false)
+                            .anyMatch(pos -> blocks.at(pos).is(Blocks.LIGHT)), terrain,
+                    "civic arm lost fill lighting: " + arm);
+        }
+        if (terrain.equals("flat")) checkFenceAndFooting(grid, plan, blocks);
+        var planted = hub.above(8);
+        blocks.changes.put(planted.asLong(), Blocks.RED_MUSHROOM_BLOCK.defaultBlockState());
+        blocks.changes.put(planted.above().asLong(), Blocks.BROWN_MUSHROOM_BLOCK.defaultBlockState());
+        plan.clearLateCanopy(blocks.world, ChunkPos.containing(planted), java.util.Set.of(planted.above()));
+        require(blocks.at(planted).isAir() && blocks.at(planted.above()).is(Blocks.BROWN_MUSHROOM_BLOCK), terrain,
+                "late mushroom cleanup must remove only the tree feature, not planned scenery");
+        blocks.changes.remove(planted.asLong());
+        blocks.changes.remove(planted.above().asLong());
+    }
+
+    private static void checkTerraceLinks(MarketTownHeightGrid grid, TownGenerationPlan plan, TerrainSnapshot blocks,
+                                          List<TownMarketTownBuilder.PopulationTask> tasks, String terrain) {
+        var lanes = plan.npcRoutes().entrySet().stream().filter(e -> e.getKey().startsWith("terrace_lane:")).toList();
+        require(lanes.size() >= 2 && lanes.size() <= 10, terrain, "missing or excessive terrace links: " + lanes.size());
+        int tallest = 0;
+        for (var lane : lanes) {
+            var route = lane.getValue();
+            require(route.stream().distinct().count() == route.size(), terrain, "terrace link crosses itself: " + lane.getKey());
+            int low = Integer.MAX_VALUE, high = Integer.MIN_VALUE;
+            for (int i = 0; i < route.size(); i++) {
+                var pos = route.get(i);
+                blocks.placeAround(pos, 2);
+                int level = walkLevel(blocks, pos, terrain);
+                low = Math.min(low, level);
+                high = Math.max(high, level);
+                if (i == 0) continue;
+                var prev = route.get(i - 1);
+                int dx = pos.getX() - prev.getX(), dz = pos.getZ() - prev.getZ();
+                require(Math.abs(dx) + Math.abs(dz) == 1 && Math.abs(level - walkLevel(blocks, prev, terrain)) <= 1,
+                        terrain, "broken terrace grade or junction: " + prev + " -> " + pos);
+                if (i < 3 || i >= route.size() - 3 || (i & 1) != 0) continue;
+                for (int side : new int[]{-1, 1}) {
+                    var shoulder = pos.offset(dz * side, 0, -dx * side);
+                    boolean clear = false;
+                    for (int dy = -1; dy <= 1; dy++) {
+                        var foot = shoulder.above(dy);
+                        var state = blocks.at(foot.below());
+                        if (blocks.open(foot) && (state.is(Blocks.STONE_BRICKS) || state.is(Blocks.ANDESITE)
+                                || state.is(Blocks.STONE_BRICK_SLAB) || state.is(Blocks.POLISHED_ANDESITE))) clear = true;
+                    }
+                    require(clear, terrain, "terrace lane lost its three-wide surface: " + pos + " / " + shoulder);
+                }
+            }
+            tallest = Math.max(tallest, high - low);
+        }
+        if (terrain.equals("rolling")) require(tallest >= 5, terrain, "no path crosses a meaningful height difference");
+        require(tasks.stream().anyMatch(t -> t.tag().contains("_terrace_lane_")), terrain, "no guard walks the new lanes");
+        System.out.println("r7 " + terrain + ": " + lanes.size() + " terrace links; largest half-block relief " + tallest);
+        if (terrain.equals("flat")) {
+            var foot = grid.origin().east(grid.extent() + 125).atY(72);
+            plan.anchorToGround(foot.getX(), foot.getY() - 1, foot.getZ());
+            plan.set(foot, Blocks.STONE_BRICKS.defaultBlockState());
+            for (int i = 1; i <= 31; i++) blocks.changes.put(foot.below(i).asLong(), Blocks.AIR.defaultBlockState());
+            blocks.placeAround(foot, 0);
+            for (int i = 1; i <= 31; i++) require(blocks.at(foot.below(i)).is(Blocks.COBBLESTONE), terrain,
+                    "deep cavity left a floating footing at " + foot.below(i));
+            require(blocks.at(foot.below(32)).is(Blocks.STONE), terrain, "footing must stop at native stone");
+        }
+    }
+
+    private static int walkLevel(TerrainSnapshot blocks, BlockPos foot, String terrain) {
+        var surface = blocks.at(foot.below());
+        require(blocks.open(foot) && !surface.isAir() && surface.getFluidState().isEmpty(), terrain,
+                "terrace street has a blocked or unsupported tread: " + foot);
+        return 2 * foot.getY() - (surface.is(Blocks.STONE_BRICK_SLAB) ? 1 : 0);
+    }
+
+    private static void checkFenceAndFooting(MarketTownHeightGrid grid, TownGenerationPlan plan,
+                                             TerrainSnapshot blocks) {
+        // Cross a chunk edge, using separate postprocessing lists just as worldgen does.
+        int x = ((grid.origin().getX() + grid.extent() + 96) & ~15) - 1;
+        int z = grid.origin().getZ();
+        var west = new BlockPos(x, grid.origin().getY() + 1, z);
+        var east = west.east();
+        var isolated = west.west(3);
+        for (var pos : List.of(west, east, isolated)) {
+            plan.set(pos, Blocks.SPRUCE_FENCE.defaultBlockState());
+            plan.set(pos.below(), Blocks.COBBLESTONE.defaultBlockState());
+        }
+        var post = west.south(3);
+        plan.anchorToGround(post.getX(), post.getY() - 2, post.getZ());
+        plan.set(post.below(), Blocks.COBBLESTONE.defaultBlockState());
+        for (int i = 2; i <= 4; i++) blocks.changes.put(post.below(i).asLong(), Blocks.AIR.defaultBlockState());
+        blocks.placeAround(west, 4);
+        blocks.finishFenceShapes(west, east);
+        require(blocks.at(west).getValue(net.minecraft.world.level.block.FenceBlock.EAST)
+                        && blocks.at(east).getValue(net.minecraft.world.level.block.FenceBlock.WEST)
+                        && !blocks.at(isolated).getValue(net.minecraft.world.level.block.FenceBlock.EAST),
+                "r6 fence", "adjacent fences did not connect across chunks or bridged a deliberate gap");
+        for (int i = 2; i <= 4; i++) require(blocks.at(post.below(i)).is(Blocks.COBBLESTONE),
+                "r6 foundation", "footing did not bridge a terrain void");
+        require(blocks.at(post.below(5)).is(Blocks.STONE), "r6 foundation", "footing replaced native stone support");
+    }
+
+    private static void checkCrossMarket(MarketTownHeightGrid grid, TerrainSnapshot blocks, String terrain) {
+        var hub = grid.origin().south(55).atY(TownMarketTownBuilder.marketSquareFloor(grid));
+        for (Direction arm : Direction.Plane.HORIZONTAL) {
+            Direction across = arm.getClockWise();
+            int distance = arm.getAxis() == Direction.Axis.X ? 90 : 74;
+            for (int row = 1; row <= distance; row++) {
+                for (int lane = -4; lane <= 4; lane++) {
+                    var floor = hub.relative(arm, row).relative(across, lane);
+                    blocks.placeAround(floor, 0);
+                    require((roadSurface(blocks.at(floor)) || blocks.at(floor).is(Blocks.STONE_BRICKS)) && clearMarketLane(blocks, floor.above()) && clearMarketLane(blocks, floor.above(2)), terrain,
+                            "r5 market arm obstructed or unpaved: " + arm + " row " + row + " lane " + lane + " " + blocks.at(floor) + " / " + blocks.at(floor.above()) + " / " + blocks.at(floor.above(2)));
+                }
+            }
+        }
+    }
+
+    private static boolean clearMarketLane(TerrainSnapshot blocks, BlockPos pos) {
+        return blocks.at(pos).isAir() || blocks.at(pos).is(Blocks.LIGHT);
+    }
+
+    private static void checkCivicWings(StructureTemplateManager templates, MarketTownHeightGrid grid,
+                                        TerrainSnapshot blocks, String terrain) {
+        for (String name : List.of("town_hall", "civic_exchange")) {
+            boolean hall = name.equals("town_hall");
+            var id = net.minecraft.resources.Identifier.fromNamespaceAndPath("townmarket910", "imported/" + name);
+            var size = templates.get(id).orElseThrow().getSize();
+            var local = hall ? new BlockPos(7, 3, 14) : new BlockPos(39, 1, 12);
+            var first = TownMarketTownBuilder.districtLocal(local, size,
+                    hall ? Rotation.CLOCKWISE_90 : Rotation.COUNTERCLOCKWISE_90, Mirror.NONE);
+            int x = (hall ? 7 : 35) + first.getX();
+            int z = 27 - size.getX() + 1 + first.getZ();
+            int y = TownMarketTownBuilder.marketSquareFloor(grid) + (hall ? -2 : 0) + first.getY();
+            for (int side : new int[]{-1, 1}) for (Direction outward : List.of(Direction.NORTH, Direction.SOUTH)) {
+                var door = grid.origin().offset(side * x, y - grid.origin().getY(), outward == Direction.NORTH ? z : 110 - z);
+                blocks.placeAround(door, 15);
+                var state = blocks.at(door);
+                require(hall ? state.getBlock() instanceof net.minecraft.world.level.block.DoorBlock
+                                && state.getValue(net.minecraft.world.level.block.DoorBlock.FACING) == outward.getOpposite()
+                                : clearMarketLane(blocks, door) && blocks.at(door.below()).is(Blocks.STONE_BRICKS)
+                                && blocks.at(door.above(2)).is(Blocks.STONE_BRICKS),
+                        terrain, "expected paired " + name + " entrance on the " + outward + " face at " + door + ": " + state);
+                int rows = 0, wide = 0;
+                for (int step = 1; step <= 12; step++) {
+                    var foot = door.relative(outward, step);
+                    if (!walkableApron(blocks, foot)) break;
+                    rows++;
+                    if (walkableApron(blocks, foot.east()) && walkableApron(blocks, foot.west())) wide++;
+                }
+                require(rows >= 4 && wide >= 2, terrain, "disconnected " + name + " apron " + door + " (" + rows + ", " + wide + ")");
+                if (hall) require(blocks.at(door.relative(outward).east()).is(Blocks.OAK_FENCE)
+                        && blocks.at(door.relative(outward).west()).is(Blocks.OAK_FENCE), terrain, "missing hall railing");
+                else for (int lane = -1; lane <= 1; lane++) require(blocks.at(door.relative(outward).east(lane).below())
+                        .is(Blocks.QUARTZ_STAIRS), terrain, "missing authored exchange stair");
+            }
+        }
+    }
+
+    private static void checkGeneratedBlueprintOutlets(StructureTemplateManager templates, TownGenerationPlan plan,
+                                                        TerrainSnapshot blocks, String terrain) {
+        int checked = 0;
+        for (String name : List.of("medieval_bakery", "cherry_pond", "sakura_cottage", "barrel_cabin", "farm_windmill_1")) {
+            var id = net.minecraft.resources.Identifier.fromNamespaceAndPath("townmarket910", "imported/" + name);
+            var outlet = TownMarketTownBuilder.r5DistrictOutlet(name);
+            var size = templates.get(id).orElseThrow().getSize();
+            for (var placement : plan.placementsOf(id)) {
+                var foot = placement.origin().offset(TownMarketTownBuilder.districtLocal(outlet.foot(), size,
+                        placement.rotation(), placement.mirror()));
+                var face = placement.rotation().rotate(placement.mirror().mirror(outlet.outward()));
+                blocks.placeAround(foot, 13);
+                var support = blocks.at(foot.below());
+                require(support.is(Blocks.GRASS_BLOCK) || support.getBlock() instanceof net.minecraft.world.level.block.StairBlock,
+                        terrain, name + ": original outlet surface changed at " + foot + ": " + support);
+                Direction across = face.getClockWise();
+                boolean wide = false;
+                for (int step = 1; step <= 12; step++) {
+                    var cell = foot.relative(face, step);
+                    boolean walkable = false;
+                    for (int dy = -1; dy <= 1; dy++) {
+                        var at = cell.above(dy);
+                        boolean pavement = walkableApron(blocks, at);
+                        boolean naturalVerge = name.equals("farm_windmill_1") && blocks.at(at.below()).is(Blocks.GRASS_BLOCK)
+                                && (blocks.at(at).is(Blocks.SHORT_GRASS) || clearMarketLane(blocks, at))
+                                && clearMarketLane(blocks, at.above());
+                        if (!pavement && !naturalVerge) continue;
+                        walkable = true;
+                        if (pavement && walkableApron(blocks, at.relative(across))
+                                && walkableApron(blocks, at.relative(across.getOpposite()))) wide = true;
+                    }
+                    // The oldest row can still be a preserved grass verge of the blueprint.
+                    if (step <= 3) require(walkable, terrain, name + ": blocked or unpaved handoff at " + cell + " from " + foot + ": " + java.util.stream.IntStream.rangeClosed(-3, 3).mapToObj(dy -> blocks.at(cell.above(dy))).toList());
+                }
+                require(wide, terrain, name + ": no three-wide exterior landing near " + foot);
+                checked++;
+            }
+        }
+        require(checked > 0, terrain, "no audited district outlets placed");
+        System.out.println("Generated blueprint outlets: " + terrain + " " + checked);
+    }
+
+    private static void checkBlueprintAudit(StructureTemplateManager templates) throws Exception {
+        var structures = Path.of("src/main/resources/data/townmarket910/structure");
+        var audited = new HashSet<String>();
+        for (String row : Files.readAllLines(Path.of("../docs/repairs/r5-blueprints.tsv"))) {
+            if (row.isBlank() || row.startsWith("#")) continue;
+            var fields = row.split("\\t", -1);
+            require(fields.length == 3 && !fields[2].isBlank() && audited.add(fields[0]), "blueprints", "invalid audit row: " + row);
+            var id = net.minecraft.resources.Identifier.fromNamespaceAndPath("townmarket910", fields[0]);
+            var size = templates.get(id).orElseThrow().getSize();
+            require(fields[1].equals(size.getX() + "x" + size.getY() + "x" + size.getZ()), "blueprints", "size drift: " + id);
+        }
+        try (var files = Files.walk(structures)) {
+            var actual = files.filter(p -> p.toString().endsWith(".nbt"))
+                    .map(p -> structures.relativize(p).toString().replace('\\', '/').replace(".nbt", ""))
+                    .collect(java.util.stream.Collectors.toSet());
+            require(actual.equals(audited), "blueprints", "audit must cover every shipped NBT; found " + actual.size() + " files, " + audited.size() + " entries");
+        }
+        // The old straight line from the bakery door hit its garden fence.
+        checkBlueprintOutlet(templates, "medieval_bakery", new BlockPos(0, 1, 6), Direction.WEST, Blocks.GRASS_BLOCK);
+        checkBlueprintOutlet(templates, "cherry_pond", new BlockPos(8, 4, 20), Direction.SOUTH, Blocks.GRASS_BLOCK);
+        checkBlueprintOutlet(templates, "sakura_cottage", new BlockPos(1, 2, 16), Direction.WEST, Blocks.STONE_STAIRS);
+        checkBlueprintOutlet(templates, "barrel_cabin", new BlockPos(5, 1, 0), Direction.NORTH, Blocks.OAK_STAIRS);
+        checkBlueprintOutlet(templates, "farm_windmill_1", new BlockPos(15, 2, 22), Direction.SOUTH, Blocks.COBBLESTONE_STAIRS);
+        System.out.println("Blueprint inventory: " + audited.size() + " NBT structures checked");
+    }
+
+    private static void checkBlueprintOutlet(StructureTemplateManager templates, String name, BlockPos expected,
+                                             Direction outward, Block material) {
+        var outlet = TownMarketTownBuilder.r5DistrictOutlet(name);
+        require(outlet != null && outlet.foot().equals(expected) && outlet.outward() == outward,
+                "blueprints", name + ": incorrect authored outlet " + outlet);
+        var id = net.minecraft.resources.Identifier.fromNamespaceAndPath("townmarket910", "imported/" + name);
+        var template = templates.get(id).orElseThrow();
+        var states = template.filterBlocks(BlockPos.ZERO, new net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings(), material);
+        require(states.stream().anyMatch(info -> info.pos().equals(expected.below())), "blueprints", name + ": missing authored support " + expected);
+        for (Rotation rotation : Rotation.values()) for (Mirror mirror : Mirror.values()) {
+            var point = TownMarketTownBuilder.districtLocal(outlet.foot(), template.getSize(), rotation, mirror);
+            var neighbor = TownMarketTownBuilder.districtLocal(outlet.foot().relative(outlet.outward()), template.getSize(), rotation, mirror);
+            require(neighbor.equals(point.relative(rotation.rotate(mirror.mirror(outlet.outward())))),
+                    "blueprints", name + ": outlet edge transformed differently from template");
+        }
+    }
+
+    private static boolean walkableApron(TerrainSnapshot blocks, BlockPos foot) {
+        BlockState support = blocks.at(foot.below());
+        return (isApronPaving(support) || roadSurface(support))
+                && clearMarketLane(blocks, foot) && clearMarketLane(blocks, foot.above());
+    }
+
+    private static void checkCivicApron(StructureTemplateManager templates, MarketTownHeightGrid grid, TerrainSnapshot blocks,
+                                        String terrain, int x, String name, BlockPos local,
+                                        Rotation rotation, Mirror mirror) {
+        var id = net.minecraft.resources.Identifier.fromNamespaceAndPath("townmarket910", "imported/" + name);
+        var size = templates.get(id).orElseThrow().getSize();
+        var origin = grid.origin();
+        var transformed = TownMarketTownBuilder.districtLocal(local, size, rotation, mirror);
+        int floor = TownMarketTownBuilder.marketSquareFloor(grid) + (name.equals("town_hall") ? -2 : 0) + transformed.getY();
+        var door = origin.offset(x - size.getZ() / 2, floor - origin.getY(), 23 - (size.getX() - 1) / 2 - size.getX() / 2)
+                .offset(transformed.getX(), 0, transformed.getZ());
+        blocks.placeAround(door, 14);
+        int rows = 0, wide = 0;
+        for (int row = 1; row <= 30; row++) {
+            var at = door.south(row);
+            if (!isApronPaving(blocks.at(at.below())) || !blocks.open(at)) break;
+            rows++;
+            if (blocks.open(at.east()) && blocks.open(at.west())
+                    && isApronPaving(blocks.at(at.east().below()))
+                    && isApronPaving(blocks.at(at.west().below()))) wide++;
+        }
+        if (name.equals("town_hall")) {
+            require(blocks.at(door.south().east()).is(Blocks.OAK_FENCE) && blocks.at(door.south().west()).is(Blocks.OAK_FENCE),
+                    terrain, "town hall entrance lost its authored railing");
+        } else {
+            for (int side = -1; side <= 1; side++) {
+                require(blocks.at(door.south().east(side).below()).is(Blocks.QUARTZ_STAIRS),
+                        terrain, "exchange lost its three-wide entrance stairs");
+            }
+        }
+        require(rows > 0 && wide >= 2, terrain,
+                name + " lacks a continuous apron at " + door + " (rows=" + rows + ", three-wide=" + wide + ")");
+    }
+
+    private static boolean isApronPaving(BlockState state) {
+        return state.is(Blocks.POLISHED_ANDESITE) || state.is(Blocks.STONE_BRICKS) || state.is(Blocks.QUARTZ_STAIRS);
+    }
+
+    private static void checkSixRings(StructureTemplateManager templates, MarketTownHeightGrid grid, String terrain) {
+        long seed = 2934123L;
+        var plan = TownGenerationPlan.get(templates, seed, grid);
+        var posts = plan.npcPosts();
+        var origin = grid.origin();
+        var population = Map.of("civic_garden:", 1, "district_home:", 2, "residential_lot:", 2,
+                "district_park:", 2, "industry_yard:", 3, "farm_home:", 4);
+        for (var category : population.entrySet()) {
+            var lots = posts.entrySet().stream().filter(e -> e.getKey().startsWith(category.getKey())).toList();
+            int minimum = terrain.equals("flat") ? switch (category.getKey()) {
+                case "district_home:", "residential_lot:" -> 22;
+                case "industry_yard:" -> 8;
+                case "civic_garden:", "farm_home:" -> 6;
+                default -> 5;
+            } : 1;
+            System.out.println("Six rings " + terrain + " " + category.getKey() + " " + lots.size());
+            require(lots.size() >= minimum, terrain, category.getKey() + " insufficient lots");
+            require(lots.stream().allMatch(e -> ring(grid, e.getValue()) == category.getValue()), terrain,
+                    category.getKey() + " escaped its own ring");
+        }
+        require(posts.containsKey("exchange_annex"), terrain, "no connected exchange annex");
+        var blocks = new TerrainSnapshot(plan, templates, grid);
+        checkChapterSites(posts, blocks, "six rings " + terrain);
+        checkNorthTrailhead(grid, blocks, plan.northTrailhead(), terrain);
+        for (String section : List.of("north", "south")) {
+            var local = plan.npcRoutes().getOrDefault("registrar:" + section, List.of());
+            require(!local.isEmpty(), terrain, "no " + section + " registrar");
+            for (var post : local) {
+                blocks.placeAround(post, 2);
+                require(ring(grid, post) == 5 && blocks.open(post), terrain, "unsafe registrar " + post);
+            }
+            require(!plan.npcRoutes().containsKey("outer_patrol:" + section)
+                    && !plan.npcRoutes().containsKey("link_patrol:" + section), terrain, "staff in link-only zone");
+        }
+        require(posts.values().stream().noneMatch(pos -> ring(grid, pos) == 6), terrain, "unexpected NPC/fixture in road-only belt");
+        if (terrain.equals("flat")) {
+            checkWalkableTrunk(grid, blocks, plan.northTrailhead());
+            var moved = TownGenerationPlan.get(templates, seed + 7, grid);
+            for (String fixed : List.of("vendor", "guildmaster")) {
+                require(posts.get(fixed).equals(moved.npcPosts().get(fixed)), terrain, "fixed landmark moved: " + fixed);
+            }
+            for (String random : List.of("exchange_annex", "civic_garden:0", "district_home:0", "industry_yard:0")) {
+                require(!posts.get(random).equals(moved.npcPosts().get(random)), terrain, "optional landmark stayed fixed: " + random);
+            }
+        }
+    }
+
+    private static int ring(MarketTownHeightGrid grid, BlockPos post) {
+        return TownMarketTownBuilder.townRing(grid, post.getX() - grid.origin().getX(), post.getZ() - grid.origin().getZ());
+    }
+
+    private static void checkWalkableTrunk(MarketTownHeightGrid grid, TerrainSnapshot blocks, BlockPos trailhead) {
+        var pending = new java.util.ArrayDeque<BlockPos>();
+        var seen = new HashSet<BlockPos>();
+        pending.add(trailhead.below());
+        seen.add(trailhead.below());
+        var origin = grid.origin();
+        while (!pending.isEmpty()) {
+            var at = pending.remove();
+            if (at.getZ() >= origin.getZ() + 45) return;
+            for (var side : Direction.Plane.HORIZONTAL) for (int dy = -1; dy <= 1; dy++) {
+                var next = at.relative(side).above(dy);
+                if (Math.abs(next.getX() - origin.getX()) >= 110 || next.getZ() < trailhead.getZ() || seen.contains(next)) continue;
+                blocks.placeAround(next, 0);
+                var pavement = blocks.at(next);
+                if (!roadSurface(pavement) && !pavement.is(Blocks.STONE_BRICKS)) continue;
+                if (!blocks.open(next.above())) continue;
+                seen.add(next);
+                pending.add(next);
+            }
+        }
+        int reached = seen.stream().mapToInt(BlockPos::getZ).max().orElseThrow();
+        throw new AssertionError("north route cannot reach the civic market at row " + (reached - origin.getZ()));
+    }
+
     private static final class TerrainSnapshot {
         private static final int MIN_Y = -64;
         private static final int HEIGHT = 384;
         private final TownGenerationPlan plan;
         private final StructureTemplateManager templates;
         private final MarketTownHeightGrid grid;
-        private final Map<Long, BlockState> changes = new HashMap<>();
+        // Packed positions avoid one boxed Long and one HashMap node per changed block.
+        private final Long2ObjectOpenHashMap<BlockState> changes = new Long2ObjectOpenHashMap<>();
         private final Set<ChunkPos> visited = new HashSet<>();
         private final ProtoChunk terrainCeiling;
+        private final Map<Long, ProtoChunk> testChunks = new HashMap<>();
+        private final PalettedContainerFactory terrainFactory;
         private final WorldGenLevel world;
 
         TerrainSnapshot(TownGenerationPlan plan, StructureTemplateManager templates, MarketTownHeightGrid grid) {
@@ -441,10 +1101,10 @@ public final class TownRepairGenerationTest {
             var biome = new Biome.BiomeBuilder().temperature(0.8F).downfall(0.4F)
                     .specialEffects(new BiomeSpecialEffects.Builder().waterColor(0x3f76e4).build())
                     .mobSpawnSettings(MobSpawnSettings.EMPTY).generationSettings(BiomeGenerationSettings.EMPTY).build();
-            var factory = new PalettedContainerFactory(Strategy.createForBlockStates(Block.BLOCK_STATE_REGISTRY),
+            terrainFactory = new PalettedContainerFactory(Strategy.createForBlockStates(Block.BLOCK_STATE_REGISTRY),
                     Blocks.AIR.defaultBlockState(), null, Strategy.createForBiomes(new IdMapper<>()), Holder.direct(biome), null);
             terrainCeiling = new ProtoChunk(new ChunkPos(0, 0), UpgradeData.EMPTY,
-                    LevelHeightAccessor.create(MIN_Y, HEIGHT), factory, null);
+                    LevelHeightAccessor.create(MIN_Y, HEIGHT), terrainFactory, null);
             terrainCeiling.setBlockState(new BlockPos(0, 175, 0), Blocks.OAK_LOG.defaultBlockState(), 2);
             world = (WorldGenLevel) Proxy.newProxyInstance(WorldGenLevel.class.getClassLoader(),
                     new Class<?>[]{WorldGenLevel.class}, this::invoke);
@@ -455,7 +1115,10 @@ public final class TownRepairGenerationTest {
                 case "getMinY" -> MIN_Y;
                 case "isClientSide" -> false;
                 case "getHeight" -> args == null ? HEIGHT : surface((Integer) args[1], (Integer) args[2]);
-                case "getChunk" -> terrainCeiling;
+                case "getChunk" -> args.length == 2 && args[0] instanceof Integer x && grid.livedInTown()
+                        ? testChunks.computeIfAbsent(ChunkPos.pack(x, (Integer) args[1]), key -> newTestChunk(x, (Integer) args[1]))
+                        : terrainCeiling;
+                case "getRandom" -> net.minecraft.util.RandomSource.create(42);
                 case "getBlockState" -> at((BlockPos) args[0]);
                 case "getFluidState" -> at((BlockPos) args[0]).getFluidState();
                 case "setBlock" -> {
@@ -469,6 +1132,24 @@ public final class TownRepairGenerationTest {
                     throw new UnsupportedOperationException(method.toString());
                 }
             };
+        }
+
+        private ProtoChunk newTestChunk(int x, int z) {
+            var chunk = new ProtoChunk(new ChunkPos(x, z), UpgradeData.EMPTY,
+                    LevelHeightAccessor.create(MIN_Y, HEIGHT), terrainFactory, null);
+            chunk.setBlockState(new BlockPos(x << 4, 175, z << 4), Blocks.OAK_LOG.defaultBlockState(), 2);
+            return chunk;
+        }
+
+        private void finishFenceShapes(BlockPos... fences) {
+            for (var pos : fences) {
+                var chunk = testChunks.get(ChunkPos.containing(pos).pack());
+                int section = chunk.getSectionIndex(pos.getY());
+                var offsets = chunk.getPostProcessing()[section];
+                require(offsets != null && offsets.contains(ProtoChunk.packOffsetCoordinates(pos)),
+                        "r6 fence", "fence was not queued for postprocessing: " + pos);
+                changes.put(pos.asLong(), Block.updateFromNeighbourShapes(at(pos), world, pos));
+            }
         }
 
         private int surface(int x, int z) {
@@ -490,7 +1171,7 @@ public final class TownRepairGenerationTest {
         }
 
         private boolean open(BlockPos foot) {
-            return at(foot).isAir() && at(foot.above()).isAir();
+            return clearMarketLane(this, foot) && clearMarketLane(this, foot.above());
         }
 
         private boolean roofAbove(BlockPos foot) {

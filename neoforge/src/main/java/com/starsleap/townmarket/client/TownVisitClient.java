@@ -37,7 +37,7 @@ public final class TownVisitClient {
     public static void registerPayload(RegisterClientPayloadHandlersEvent event) {
         event.register(TownVisitPayload.TYPE, (payload, context) -> {
             knownVendor = payload.knownVendor();
-            if (payload.notice() != 0) showNotice(payload.notice() == TownVisitPayload.ENTER_UNREGISTERED);
+            if (payload.notice() != 0) showNotice(payload.notice());
         });
     }
 
@@ -58,7 +58,7 @@ public final class TownVisitClient {
         }).bounds(x, y, 60, 20).build());
     }
 
-    private static void showNotice(boolean registrationRequired) {
+    private static void showNotice(int notice) {
         var minecraft = Minecraft.getInstance();
         Font font = minecraft.font;
         int chatWidth = (int) (ChatComponent.getWidth(minecraft.options.chatWidth().get())
@@ -68,8 +68,9 @@ public final class TownVisitClient {
         addRows(rows, font, width, NOTICE + ".notice", GOLD, false);
         addRows(rows, font, width, NOTICE + ".name", GOLD, true);
         addRows(rows, font, width, NOTICE, IVORY, false);
-        if (registrationRequired) {
-            addRows(rows, font, width, NOTICE + ".register", IVORY, false);
+        boolean gate = notice == TownVisitPayload.ENTER_GATE_REGISTRATION;
+        if (gate || notice == TownVisitPayload.ENTER_UNREGISTERED) {
+            addRows(rows, font, width, NOTICE + (gate ? ".register_gate" : ".register"), IVORY, false);
             addRows(rows, font, width, NOTICE + ".guard_warning", 0xFFAC83, false);
         } else {
             addRows(rows, font, width, NOTICE + ".rules", IVORY, false);

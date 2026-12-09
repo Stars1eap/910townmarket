@@ -5,7 +5,9 @@ import java.util.UUID;
 
 public final class ServerStoryTest {
     public static void main(String[] args) throws Exception {
-        var tasks = ServerStoryPlan.load();
+        var api = com.starsleap.townmarket.api.FriendExtension.content();
+        check(api == null, "core does not enable Friend by itself");
+        var tasks = ServerStoryPlan.load(Files.newInputStream(java.nio.file.Path.of(args[0])));
         check(tasks.size() == 40, "forty tasks");
         var root = Files.createTempDirectory("tm910-server-story-test");
         var player = UUID.randomUUID();

@@ -172,10 +172,11 @@ final class TownCharacters {
     }
 
     static boolean northRegistrar(MarketGuard guard) {
-        return hasPost(guard, "checkpoint_north_") || hasPost(guard, "registrar_north");
+        return hasPost(guard, "checkpoint_north_") || hasPost(guard, "registrar_north") || hasPost(guard, "gate_registrar_north");
     }
 
     static String guardName(MarketGuard guard) {
+        if (MarketGuard.GATE_REGISTRAR.equals(guard.role())) return northRegistrar(guard) ? "北门门卫 · 白砚" : "南门门卫 · 秦禾";
         if (guard.isRegistrar()) return northRegistrar(guard) ? "北境登记官 · 白砚" : "南境登记官 · 秦禾";
         int seed = index(guard);
         String surname = GUARD_SURNAMES[seed % GUARD_SURNAMES.length];

@@ -75,7 +75,7 @@ public final class VendorShop {
         );
         long day = player == null || player.level().getServer() == null
                 ? 0L
-                : player.level().getServer().overworld().getGameTime() / 24000L;
+                : TownChapterRules.day(player.level().getServer().overworld().getOverworldClockTime());
         String team = player == null
                 ? TeamStore.DEFAULT_TEAM_ID
                 : TownMarketMod.marketState(player).id;

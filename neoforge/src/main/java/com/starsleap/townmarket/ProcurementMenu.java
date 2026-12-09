@@ -78,9 +78,10 @@ final class ProcurementMenu extends TownMarketMenu {
                     if (item == Items.AIR) {
                         entry(slot++, Items.BARRIER, contract.title() + " · 暂停", "本世界尚未加载 " + contract.itemId());
                     } else {
-                        entry(slot++, item, contract.title() + (done ? " · 今日已交付" : ""),
+                        entry(slot++, item, contract.title() + (done ? " · 本采购日已交付" : ""),
                                 item.getDefaultInstance().getHoverName().getString() + " ×" + contract.amount()
-                                        + " · 货款 " + contract.payout(), "本单团队贡献 +" + nextContribution(team, contract));
+                                        + " · 货款 " + contract.payout(), done ? ProcurementService.untilNextDay(player)
+                                        : "本单团队贡献 +" + nextContribution(team, contract));
                     }
                 }
                 entry(14, Items.ARROW, "返回采购公函");

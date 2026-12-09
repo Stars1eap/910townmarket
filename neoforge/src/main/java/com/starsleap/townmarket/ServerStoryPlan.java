@@ -3,6 +3,7 @@ package com.starsleap.townmarket;
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -21,8 +22,8 @@ final class ServerStoryPlan {
             "craft", "bridge_sample", "aquarium", "mining", "stock", "public_warehouse", "lookup", "receipt", "nether", "coast", "end",
             "kiln", "travel_kit", "trial_view", "trial_choice", "trial_stock", "trial_delivery", "outcomes", "pack_ending", "opening_choice", "opening");
 
-    static List<Task> load() throws IOException {
-        try (var input = ServerStoryPlan.class.getResourceAsStream("/townmarket910/server-story.json")) {
+    static List<Task> load(InputStream source) throws IOException {
+        try (var input = source) {
             if (input == null) throw new IOException("Missing server-story definitions");
             List<Task> tasks = new Gson().fromJson(new InputStreamReader(input, StandardCharsets.UTF_8),
                     new TypeToken<List<Task>>() {}.getType());

@@ -80,7 +80,8 @@ final class TownVisits {
             return;
         }
         if (WARNED.putIfAbsent(player.getUUID(), level.getGameTime()) == null) {
-            player.sendSystemMessage(Component.literal("城防卫兵：你是从哪里进城的？请立刻退出城墙范围，去北门或南门外的边境哨塔登记！")
+            player.sendSystemMessage(Component.literal("城防卫兵：请先退出城墙范围，"
+                    + MarketTownPlacement.registrationAdvice(level) + "！")
                     .withStyle(ChatFormatting.GOLD));
         }
     }
@@ -97,7 +98,7 @@ final class TownVisits {
 
     static void openRegistration(ServerPlayer player, MarketGuard registrar) {
         if (!canRegister(player, registrar)) return;
-        meetPerson(player, registrar.getStringUUID(), TownCharacters.guardName(registrar), "registrar");
+        meetPerson(player, registrar.getStringUUID(), TownCharacters.guardName(registrar), MarketGuard.GATE_REGISTRAR.equals(registrar.role()) ? "gate_registrar" : "registrar");
         player.openMenu(new SimpleMenuProvider((id, inventory, ignored) -> new RegistrationMenu(id, inventory, registrar),
                 Component.literal("townmarket910:dialogue_guard|registration")));
     }
@@ -133,6 +134,7 @@ final class TownVisits {
     private static String personName(String role) {
         return switch (role) {
             case "vendor" -> "阿玖";
+            case "gate_registrar" -> "城门登记门卫";
             case "registrar" -> "边境登记官";
             case "guard" -> "城防卫兵";
             case "resident" -> "城镇居民";
@@ -166,7 +168,9 @@ final class TownVisits {
                     : "走累了吧？先把来意告诉我，写完名字就可以进城。";
             display.setItem(4, entry(Items.WRITABLE_BOOK, TownCharacters.guardName(registrar),
                     identity == null ? greeting : "登记簿上已有你的名字。" + identity.welcome));
-            display.setItem(15, entry(Items.BOOK, "这里为什么设登记站？", "听听登记官记得的往事。"));
+            boolean gate = MarketGuard.GATE_REGISTRAR.equals(registrar.role());
+            display.setItem(15, entry(Items.BOOK, gate ? "为什么在城门登记？" : "这里为什么设登记站？",
+                    gate ? "听听门卫记得的往事。" : "听听登记官记得的往事。"));
             if (identity == null) {
                 var choices = TownVisitProfile.Identity.values();
                 for (int i = 0; i < choices.length; i++) {
@@ -197,6 +201,11 @@ final class TownVisits {
                     String story = TownCharacters.northRegistrar(registrar)
                             ? "北门灯灭那晚，我把排队的车夫和孩子分开记，省得有人走丢。后来伊森留在城门管换灯，我把名册带到哨塔。"
                             : "北门封了一会儿，车全绕到南边。我把自己的凳子搬去田边给赶车人歇脚。第二天阿玖来看，那儿就成了登记站。";
+                    if (MarketGuard.GATE_REGISTRAR.equals(registrar.role())) {
+                        story = TownCharacters.northRegistrar(registrar)
+                                ? "北门换灯那晚，城里人打着灯接车。我就把名册挪到门旁，既照得见字，也不耽误进出。"
+                                : "南路下雨时车多。登记放在门旁，赶车的人不用绕路，巡逻队也能从主路过去。";
+                    }
                     display.setItem(4, entry(Items.BOOK, TownCharacters.guardName(registrar), story));
                     display.setItem(15, entry(Items.ARROW, "返回登记", "回到访客名册。"));
                 } else {
@@ -212,7 +221,7 @@ final class TownVisits {
             if (!profile(serverPlayer).register(choice)) return false;
             forgetWarning(serverPlayer.getUUID());
             TownMarketMod.saveTeamData();
-            serverPlayer.sendSystemMessage(Component.literal("边境登记官 · 已登记为" + choice.title + "。" + choice.welcome)
+            serverPlayer.sendSystemMessage(Component.literal(TownCharacters.guardName(registrar) + " · 已登记为" + choice.title + "。" + choice.welcome)
                     .withStyle(ChatFormatting.GREEN));
             serverPlayer.closeContainer();
             return true;

@@ -1,0 +1,30 @@
+plugins {
+    id 'net.neoforged.moddev' version "${moddev_version}"
+}
+
+version = '0.0.6-special-friend'
+
+base {
+    archivesName = 'townmarket910-friend'
+}
+
+neoForge {
+    version = neoforge_version
+    validateAccessTransformers = false
+    mods {
+        townmarket910_friend {
+            sourceSet sourceSets.main
+        }
+    }
+}
+
+dependencies {
+    compileOnly project(':neoforge')
+}
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('META-INF/neoforge.mods.toml') {
+        expand version: project.version
+    }
+}

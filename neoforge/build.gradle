@@ -3,6 +3,9 @@ plugins {
     id 'maven-publish'
 }
 
+// This core build exposes the Friend add-on API; the upstream r9 did not.
+version = '0.0.6-r9-friendapi1'
+
 base {
     archivesName = "${project.archives_base_name}-neoforge"
 }
@@ -105,11 +108,23 @@ def procurementPreviewTest = tasks.register('procurementPreviewTest', JavaExec) 
 }
 tasks.named('check') { dependsOn procurementPreviewTest }
 
-def townRepairGenerationTest = tasks.register('townRepairGenerationTest', JavaExec) {
-    dependsOn tasks.named('testClasses')
-    javaLauncher = javaToolchains.launcherFor(java.toolchain)
-    classpath = sourceSets.test.output + sourceSets.main.runtimeClasspath
-    mainClass = 'com.starsleap.townmarket.TownRepairGenerationTest'
+// Each terrain exercises multiple historical layouts. Keep each fixture in its own
+// JVM so the production planner's world-lifetime cache cannot accumulate across fixtures.
+def repairTestCases = [Shared: [], Flat: ['flat'], Rolling: ['rolling'], Bay: ['bay'], TwoRivers: ['two_rivers']]
+def repairTestTasks = repairTestCases.collect { caseName, caseArgs ->
+    tasks.register("townRepairGeneration${caseName}Test", JavaExec) {
+        dependsOn tasks.named('testClasses')
+        javaLauncher = javaToolchains.launcherFor(java.toolchain)
+        classpath = sourceSets.test.output + sourceSets.main.runtimeClasspath
+        mainClass = 'com.starsleap.townmarket.TownRepairGenerationTest'
+        maxHeapSize = '2g'
+        args(caseArgs)
+    }
+}
+def townRepairGenerationTest = tasks.register('townRepairGenerationTest') {
+    group = 'verification'
+    description = 'Runs shared repair checks and all four town-generation terrain fixtures.'
+    dependsOn repairTestTasks
 }
 tasks.named('check') { dependsOn townRepairGenerationTest }
 
@@ -155,5 +170,22 @@ def serverStoryTest = tasks.register('serverStoryTest', JavaExec) {
     dependsOn testClasses
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.starsleap.townmarket.ServerStoryTest'
+    args rootProject.file('friend/src/main/resources/townmarket910/server-story.json').absolutePath
 }
 tasks.named('check') { dependsOn serverStoryTest }
+
+def townPatrolSquadTest = tasks.register('townPatrolSquadTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    classpath = sourceSets.test.output + sourceSets.main.runtimeClasspath
+    mainClass = 'com.starsleap.townmarket.TownPatrolSquadTest'
+}
+tasks.named('check') { dependsOn townPatrolSquadTest }
+
+def townRegionTest = tasks.register('townRegionTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    classpath = sourceSets.test.output + sourceSets.main.runtimeClasspath
+    mainClass = 'com.starsleap.townmarket.TownRegionTest'
+}
+tasks.named('check') { dependsOn townRegionTest }

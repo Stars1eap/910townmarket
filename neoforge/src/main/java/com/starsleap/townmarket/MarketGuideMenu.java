@@ -66,7 +66,7 @@ public final class MarketGuideMenu extends TownMarketMenu {
                     )
             ),
             new Page(
-                    "新世界的910城镇",
+                    "新世界的910 菜市场",
                     "每座使用当前版本创建的新世界都会在世界生成阶段，于世界原点附近生成一座 910菜市场城镇。它不再依附或替换普通村庄。",
                     List.of(
                             new Entry("info:vendor-find", "从世界原点附近寻找 910 城门与城墙；建筑、道路和城墙会贴合自然地形随区块生成", Items.LANTERN),
@@ -224,7 +224,7 @@ public final class MarketGuideMenu extends TownMarketMenu {
     private AdminView adminView;
     private String adminTarget;
     private boolean probingWorldTown;
-    private String worldTownProbe = "探测当前存档主世界生成的 910 城镇，显示坐标和前往提示。";
+    private String worldTownProbe = "探测当前存档主世界生成的 910 菜市场，显示坐标和前往提示。";
 
     private MarketGuideMenu(
             int id,
@@ -502,7 +502,7 @@ public final class MarketGuideMenu extends TownMarketMenu {
                     adminEntry(
                             "admin:outposts:force-teleport-world-town",
                             "传送到主世界城镇",
-                            "传送到主世界北门外道路，新布局从路尽头向南步行至边检站。",
+                            "传送到主世界北门外道路，从路尽头向南步行办理访客登记。",
                             Items.ENDER_PEARL
                     ),
                     adminEntry(
@@ -1346,7 +1346,7 @@ public final class MarketGuideMenu extends TownMarketMenu {
             return;
         }
         probingWorldTown = true;
-        worldTownProbe = "正在探测当前存档中的 910 城镇…";
+        worldTownProbe = "正在探测当前存档中的 910 菜市场…";
         rebuild();
         VillageMarketCommands.probeWorldTown(actor, (town, failure) -> {
             if (actor.containerMenu != this) {

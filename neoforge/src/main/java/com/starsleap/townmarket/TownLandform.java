@@ -45,6 +45,13 @@ final class TownLandform {
         return feather(Math.hypot(dx, dz), CIVIC_FEATHER);
     }
 
+    // Keep buildings, paving and an immediate shoulder at the legacy height; relax only open land.
+    static int relaxedSurface(int natural, int legacy, int distanceToWork, double civicWeight) {
+        double t = Math.clamp((distanceToWork - 2) / 7.0, 0, 1);
+        double weight = t * t * (3 - 2 * t) * civicWeight;
+        return legacy + (int) Math.round(Math.clamp(natural - legacy, -8, 8) * weight);
+    }
+
     static double feather(double distance, double width) {
         double t = 1 - Math.clamp(distance / width, 0, 1);
         return t * t * (3 - 2 * t);

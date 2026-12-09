@@ -30,6 +30,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.Level;
 
 import java.util.List;
+import java.util.Set;
 
 public final class MarketGuard extends PathfinderMob implements RangedAttackMob {
     public static final String GUARD_TAG = "townmarket910_guard";
@@ -38,6 +39,11 @@ public final class MarketGuard extends PathfinderMob implements RangedAttackMob 
     private static final String PATROL_AXIS_KEY = "townmarket910_patrol_axis";
     private static final String PATROL_CURSOR_KEY = "townmarket910_patrol_cursor";
     private static final String PATROL_WAIT_KEY = "townmarket910_patrol_wait";
+    private static final String POPULATION_TAG_PREFIX = "townmarket910_population_";
+    private static final String CITY_PATROL_TAG_PREFIX = POPULATION_TAG_PREFIX + "city_patrol_";
+    private static final String LEGACY_MEMBER_TAG = "_member_";
+    private static final int PATROL_DECISION_INTERVAL = 12;
+    static final String GATE_REGISTRAR = "城门登记门卫";
     static final String REGISTRAR = "边境登记官";
     static final String CAPTAIN_SUFFIX = "队长";
     static final String BOW_SUFFIX = "弓手";
@@ -45,6 +51,7 @@ public final class MarketGuard extends PathfinderMob implements RangedAttackMob 
     private static final double CAPTAIN_DAMAGE_BONUS = 4.0;
     private int returnStartTick = -1;
     private int nextReturnPathTick;
+    private int nextPatrolDecisionTick;
     private static final String ROUTE_KEY = "townmarket910_route";
 
     public MarketGuard(EntityType<? extends MarketGuard> entityType, Level level) {
@@ -202,7 +209,7 @@ public final class MarketGuard extends PathfinderMob implements RangedAttackMob 
             return;
         }
         if (target != null) setTarget(null);
-        if (isRegistrar() && approachVisitor(level)) return;
+        if (isRegistrar() && !GATE_REGISTRAR.equals(role()) && approachVisitor(level)) return;
         Player player = level.getNearestPlayer(this, 12.0);
         if (player != null) {
             getLookControl().setLookAt(player, 30.0F, 30.0F);
@@ -289,7 +296,7 @@ public final class MarketGuard extends PathfinderMob implements RangedAttackMob 
     }
 
     boolean isRegistrar() {
-        return REGISTRAR.equals(role()) || "边境关卡".equals(role())
+        return GATE_REGISTRAR.equals(role()) || REGISTRAR.equals(role()) || "边境关卡".equals(role())
                 && (entityTags().contains("townmarket910_population_checkpoint_north_-1")
                 || entityTags().contains("townmarket910_population_checkpoint_south_1"));
     }
@@ -421,32 +428,37 @@ public final class MarketGuard extends PathfinderMob implements RangedAttackMob 
     private void tickPatrol(String role) {
         long now = level().getGameTime();
         long waitUntil = getPersistentData().getLongOr(PATROL_WAIT_KEY, 0L);
-        if (now < waitUntil || getNavigation().isInProgress()) {
+        if (now < waitUntil || getNavigation().isInProgress() || tickCount < nextPatrolDecisionTick) {
             return;
         }
-        int slot = squadSlot();
-        if (slot > 0 && level() instanceof ServerLevel server) {
-            String captainRole = role.substring(0, role.length() - 2) + CAPTAIN_SUFFIX;
-            MarketGuard captain = level().getEntitiesOfClass(MarketGuard.class, getBoundingBox().inflate(26.0),
-                    guard -> guard.isAlive() && guard.role().equals(captainRole)).stream().findFirst().orElse(null);
+        nextPatrolDecisionTick = tickCount + PATROL_DECISION_INTERVAL;
+        boolean repathGranted = false;
+        PatrolFollower follower = patrolFollower(role, entityTags());
+        if (follower != null && level() instanceof ServerLevel server) {
+            MarketGuard captain = server.getEntitiesOfClass(MarketGuard.class, getBoundingBox().inflate(26.0),
+                    guard -> guard.isAlive() && follower.matchesCaptain(guard.role(), guard.entityTags()))
+                    .stream().min(java.util.Comparator.comparingDouble(this::distanceToSqr)).orElse(null);
             if (captain != null) {
+                int slot = follower.slot();
                 Direction forward = captain.getDirection();
                 BlockPos requested = captain.blockPosition().relative(forward.getOpposite(), (slot + 1) / 2)
                         .relative(forward.getClockWise(), slot % 2 == 1 ? 1 : -1);
-                if (distanceToSqr(requested.getX() + 0.5, requested.getY(), requested.getZ() + 0.5) > 3.0
-                        && NpcAiThrottle.canRepath(this)) {
-                    BlockPos destination = nearbyPatrolGround(server, requested, 2);
-                    if (destination != null) getNavigation().moveTo(destination.getX() + 0.5,
-                            destination.getY(), destination.getZ() + 0.5, 0.78);
+                BlockPos destination = nearbyPatrolGround(server, requested, 2);
+                if (destination != null) {
+                    if (distanceToSqr(destination.getX() + 0.5, destination.getY(), destination.getZ() + 0.5) <= 3.0) return;
+                    if (!NpcAiThrottle.canRepath(this)) return;
+                    repathGranted = true;
+                    var path = getNavigation().createPath(destination, 0);
+                    if (path != null && path.canReach() && getNavigation().moveTo(path, 0.78)) return;
+                    // Reuse this decision's pathing allowance on the member's own route.
                 }
-                return;
             }
         }
         if (!getPersistentData().contains(ROUTE_KEY) && !isPatrolLeader()) {
             MarketGuard leader = findPatrolLeader(role);
             if (leader != null) {
                 double distance = distanceToSqr(leader);
-                if (distance > 2.25 && NpcAiThrottle.canRepath(this)) {
+                if (distance > 2.25 && (repathGranted || NpcAiThrottle.canRepath(this))) {
                     getNavigation().moveTo(leader, 0.72);
                 }
                 return;
@@ -490,9 +502,8 @@ public final class MarketGuard extends PathfinderMob implements RangedAttackMob 
             return;
         }
         if ((getNavigation().isDone() || getNavigation().isStuck())
-                && NpcAiThrottle.canRepath(this)) {
-            if (getNavigation().isStuck() || !getNavigation().moveTo(
-                    target.getX() + 0.5, target.getY(), target.getZ() + 0.5, 0.65)) {
+                && (repathGranted || NpcAiThrottle.canRepath(this))) {
+            if (!getNavigation().moveTo(target.getX() + 0.5, target.getY(), target.getZ() + 0.5, 0.65)) {
                 getNavigation().stop();
                 getPersistentData().putInt(PATROL_CURSOR_KEY, (cursor + 1) % route.size());
                 getPersistentData().putLong(
@@ -550,16 +561,30 @@ public final class MarketGuard extends PathfinderMob implements RangedAttackMob 
         );
     }
 
-    private int squadSlot() {
-        if (!role().endsWith("近卫") && !role().endsWith(BOW_SUFFIX)) return 0;
-        for (String tag : entityTags()) {
-            int index = tag.length() - 9;
-            if (index >= 0 && tag.startsWith("_member_", index)) {
-                int slot = tag.charAt(tag.length() - 1) - '0';
-                if (slot >= 1 && slot <= 4) return slot;
+    static PatrolFollower patrolFollower(String role, Set<String> tags) {
+        if (!role.endsWith("近卫") && !role.endsWith(BOW_SUFFIX)) return null;
+        String captainRole = role.substring(0, role.length() - 2) + CAPTAIN_SUFFIX;
+        for (String tag : tags) {
+            if (!tag.startsWith(POPULATION_TAG_PREFIX)) continue;
+            int digitIndex = tag.length() - 1;
+            int slot = tag.charAt(digitIndex) - '0';
+            int legacySuffix = digitIndex - LEGACY_MEMBER_TAG.length();
+            if (legacySuffix > POPULATION_TAG_PREFIX.length() && tag.startsWith(LEGACY_MEMBER_TAG, legacySuffix)
+                    && slot >= 1 && slot <= 4) {
+                return new PatrolFollower(captainRole, tag.substring(0, legacySuffix), slot);
+            }
+            if (tag.startsWith(CITY_PATROL_TAG_PREFIX) && digitIndex > CITY_PATROL_TAG_PREFIX.length()
+                    && tag.charAt(digitIndex - 1) == '_' && slot >= 1 && slot <= 2) {
+                return new PatrolFollower(captainRole, tag.substring(0, digitIndex) + "0", slot);
             }
         }
-        return 0;
+        return null;
+    }
+
+    record PatrolFollower(String captainRole, String captainTag, int slot) {
+        boolean matchesCaptain(String role, Set<String> tags) {
+            return captainRole.equals(role) && tags.contains(captainTag);
+        }
     }
 
     private static BlockPos nearbyPatrolGround(ServerLevel level, BlockPos target, int radius) {

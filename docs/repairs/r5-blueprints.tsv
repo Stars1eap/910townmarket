@@ -1,0 +1,73 @@
+# 模板 ID	尺寸 XxYxZ	NBT 入口/用途核对（包括旧布局模板与景观件）
+civic/barracks	21x19x20	旧布局；南侧原门廊与主门 (10, 2, 15)
+civic/chapel	22x22x24	旧布局；南侧原门廊与主门 (8, 2, 19)；侧翼另有门，不作为主街入口
+civic/granary	19x19x18	旧布局；南侧原门廊与主门 (9, 2, 13)
+civic/inn	26x21x20	旧布局；南侧原门廊与主门 (10, 2, 15)；侧翼另有门，不作为主街入口
+civic/smithy	19x17x18	旧布局；南侧原门廊与主门 (9, 2, 13)
+civic/warehouse	26x18x20	旧布局；南侧原门廊与主门 (10, 2, 15)；侧翼另有门，不作为主街入口
+house/blue_cottage	15x14x15	旧布局；南侧原门廊与主门 (7, 2, 11)
+house/brick_tower	13x19x17	旧布局；南侧原门廊与主门 (6, 2, 13)
+house/cherry_double_gable	17x18x15	旧布局；南侧原门廊与主门 (8, 2, 11)
+house/courtyard_house	22x16x17	旧布局；南侧原门廊与主门 (8, 2, 13)；侧翼另有门，不作为主街入口
+house/farm_cottage	19x14x15	旧布局；南侧原门廊与主门 (9, 2, 11)
+house/sandstone_longhouse	24x18x15	旧布局；南侧原门廊与主门 (9, 2, 11)；侧翼另有门，不作为主街入口
+house/stone_keep	13x21x19	旧布局；南侧原门廊与主门 (6, 2, 15)
+house/sunset_manor	24x18x17	旧布局；南侧原门廊与主门 (9, 2, 13)；侧翼另有门，不作为主街入口
+house/tall_painted_house	13x20x19	旧布局；南侧原门廊与主门 (6, 2, 15)
+house/timber_loft	15x19x17	旧布局；南侧原门廊与主门 (7, 2, 13)
+house/weaver_house	13x17x17	旧布局；南侧原门廊与主门 (6, 2, 13)
+house/white_gable	15x16x15	旧布局；南侧原门廊与主门 (7, 2, 11)
+imported/airship_short_wing	17x40x38	悬空飞船；无地面入户路
+imported/airship_station_tower	41x57x41	飞行驿站；西侧开放踏步；r5 街区不选
+imported/azure_cherry_manor	55x43x47	南侧 (15,2,20) 双门外半砖下到碎石地，另有内门
+imported/azure_house	49x63x69	山体住宅，门位于模板第 44 层起；r5 街区不选，不能从底部硬接
+imported/bandel_tavern	29x33x33	北侧门和原踏步
+imported/barrel_cabin	13x8x11	北侧门廊下行至 (5,1,0)，不能按门扇面向接路
+imported/cattle_barn	73x46x62	牛舍；东侧并排栅门和土径，选 (66,1,28)，不穿围栏
+imported/cherry_farmhouse	16x10x19	西侧双门与外沿踏步，东门不是主路入口
+imported/cherry_park_tree	71x61x95	樱花树景观；周边公共步行区，不接单一屋门
+imported/cherry_pond	21x20x21	花园而非住宅；从 (8,4,20) 向南沿原步道接入，避开竹丛
+imported/chinese_street_lantern	3x10x7	路灯；街道边缘件，不接路
+imported/civic_exchange	41x33x48	交易所；东侧开口 (39,1,12) 与三格石英踏步；旋转镜像后分别接南北前场
+imported/crying_creeper_temple	33x59x41	东侧低层门与木台阶；上层门不可作地面入口
+imported/dragon_watchtower	27x63x27	龙形装饰塔，无常规地面门；无 r5 普通宅地落位
+imported/earth_tree_statue	13x18x13	开敞景观平台；南缘砂岩半砖，不造门洞
+imported/farm_cottage_1	26x20x24	南侧 (17,1,12) 主门，另有房间或侧门
+imported/farm_cottage_2	24x19x28	西侧 (9,1,23) 主门，高层门和圈栏独立
+imported/farm_windmill	29x40x20	南侧正门及草径
+imported/farm_windmill_1	32x31x32	无门扇；南侧圆塔入口台阶 (15,2,22) 与草地
+imported/farm_windmill_2	11x24x15	北侧正门及草坪
+imported/farm_windmill_3	14x26x16	无门扇；东侧开口 (11,1,7)
+imported/fisher_cottage	28x34x36	水上鱼屋；南侧 (8,5,26) 门接木栈桥，不接陆地直路
+imported/flower_ship	52x36x31	船只；靠水域泊位与舷梯连接，船舱门不接陆路
+imported/grand_guild_warehouse	21x28x59	东侧开放装卸口 (18,1,29)，不是背墙
+imported/grand_medieval_tavern	36x54x73	西侧低层正门；另有两扇庭院栅门；r5 街区不选
+imported/guild_hall	45x67x86	南侧主双门和双级台阶；另有东侧门
+imported/harbor_lighthouse	7x20x7	灯塔；低层西侧铜门接码头，高层四门不接地面路
+imported/hearth_cottage	36x35x41	西侧 (12,4,20) 正门外有长平台和下行石阶
+imported/jungle_pavilion	11x9x12	四面开敞凉亭；楼梯是入口，常用东侧 (9,2,6)
+imported/leviathan_lighthouse	33x88x42	东侧低层橡木双门，外侧临水；r5 街区不选
+imported/matched_watchtower	26x29x16	墙用哨塔；高层门接专用塔台/巡逻道
+imported/medieval_bakery	14x16x21	面包坊；(5,1,9) 门外碎石及土径通向西侧草坪出口 (0,1,6)，不穿北侧围栏
+imported/medieval_bridge	7x13x39	纵向桥；南北桥头与桥面标高相接
+imported/medieval_field_cottage	30x19x28	东侧低层正门；地形版街区通常换用炉边住宅
+imported/medieval_grand_warehouse	44x20x25	西侧开放装卸口 (5,1,13)，不是东侧后墙
+imported/medieval_residential	23x28x20	南侧 (13,4,14) 主门外三段原梯
+imported/oak_wall_watchtower	9x7x9	墙头瞭望台；接墙上步道，无地面入户门
+imported/oak_watchtower	9x16x9	独立哨塔；西侧低层门和塔梯；用于城门/道路哨塔
+imported/sakura_cottage	31x49x48	樱花住宅；主门外经折返门廊和西侧石阶，出口 (1,2,16) 向西
+imported/sculk_temple	38x62x71	西侧沿原梯接向 (15,6,24)，与门扇方向相反；r5 街区不选
+imported/stone_brick_clocktower	29x91x29	南侧开放入口 (14,1,24)；没有门扇
+imported/strawberry_cottage	21x21x19	东侧 (13,1,9) 铜门外石台，非门扇面向
+imported/tea_house	38x34x39	南侧门厅和原有半砖入门道
+imported/town_gate	19x28x27	贯通式门洞；南北两端衔接主路，留出门卫盘查空间
+imported/town_hall	39x30x27	市政厅；西侧中央主门 (7,3,14) 外有栏杆及前庭；两侧小门不引主街
+imported/trading_hall	45x67x86	南侧主双门和双级台阶；另有东侧门
+imported/warehouse_forge	33x28x22	南侧开放入口；原土径在 (16,1,17) 以南
+imported/watchtower_cottage	26x29x16	墙用哨塔；高层门接专用塔台/巡逻道
+market/canopy	15x8x11	开放市集棚，沿广场步道绕行
+market/fountain	13x9x13	广场喷泉，入口不适用
+market/stall_blue	7x6x5	开放摊位，客侧留空
+market/stall_green	7x6x5	开放摊位，客侧留空
+market/stall_red	7x6x5	开放摊位，客侧留空
+market/stall_yellow	7x6x5	开放摊位，客侧留空

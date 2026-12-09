@@ -55,8 +55,10 @@ final class ServerStory {
 
     static void load(MinecraftServer server) {
         reset();
+        var addon = com.starsleap.townmarket.api.FriendExtension.content();
+        if (addon == null || !SpecialFriend.enabledIn(server)) return;
         try {
-            tasks = ServerStoryPlan.load();
+            tasks = ServerStoryPlan.load(addon.story().get());
             var world = server.getWorldPath(LevelResource.ROOT);
             ledger = ServerStoryLedger.open(world);
             rotationDays = rotationDays(world);

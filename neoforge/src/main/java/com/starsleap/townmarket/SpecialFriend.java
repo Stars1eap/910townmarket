@@ -35,12 +35,14 @@ final class SpecialFriend {
 
     static void load(MinecraftServer current) {
         reset();
+        var addon = com.starsleap.townmarket.api.FriendExtension.content();
+        if (addon == null) return;
         server = current;
         Path world = current.getWorldPath(LevelResource.ROOT);
         Path config = world.resolve("data/townmarket910/config/special-friend.properties");
         try {
             if (Files.notExists(config)) {
-                try (var bundled = SpecialFriend.class.getResourceAsStream("/townmarket910/special-friend.properties")) {
+                try (var bundled = addon.defaults().get()) {
                     if (bundled == null) throw new IOException("Missing bundled special-friend configuration");
                     AtomicFiles.writeString(config, new String(bundled.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8), false);
                 }

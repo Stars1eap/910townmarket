@@ -110,12 +110,16 @@ public final class ModItems {
                             .icon(() -> new ItemStack(MARKET_TERMINAL.get()))
                             .displayItems((parameters, output) -> {
                                 output.accept(MARKET_TERMINAL.get());
-                                if (TownMarketMod.aeAvailable()) output.accept(AE_WAREHOUSE_LINK.get());
+                                if (com.starsleap.townmarket.api.FriendExtension.content() != null && TownMarketMod.aeAvailable()) {
+                                    output.accept(AE_WAREHOUSE_LINK.get());
+                                }
                                 output.accept(GUIDE_BOOK.get());
                                 output.accept(TOWN_JOURNAL.get());
-                                output.accept(INN_RIVERFISH_MEAL.get());
-                                output.accept(ORCHARD_PRESERVES.get());
-                                output.accept(NIGHT_MARKET_PASTRY.get());
+                                if (com.starsleap.townmarket.api.FriendExtension.content() != null) {
+                                    output.accept(INN_RIVERFISH_MEAL.get());
+                                    output.accept(ORCHARD_PRESERVES.get());
+                                    output.accept(NIGHT_MARKET_PASTRY.get());
+                                }
                                 output.accept(TOWN_TOKEN.get());
                                 output.accept(TERMINAL_CORE.get());
                                 output.accept(EMERALD_BUNDLE.get());

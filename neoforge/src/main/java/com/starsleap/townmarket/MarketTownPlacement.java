@@ -25,7 +25,14 @@ final class MarketTownPlacement implements StructurePlacement {
     private static final String CONTOURED_LAYOUT = "10";
     private static final String CHAPTER_TWO_LAYOUT = "11";
     private static final String CONTOUR_STREETS_LAYOUT = "12";
+    // The Friend branch shipped layout 13 as contour streets with structure protection.
     private static final String STRUCTURE_SAFE_LAYOUT = "13";
+    private static final String SIX_RINGS_LAYOUT = "14";
+    private static final String LEGACY_GATE_TOWN_LAYOUT = "15";
+    private static final String GATE_TOWN_LAYOUT = "16";
+    private static final String LIVED_IN_TOWN_LAYOUT = "17";
+    private static final String RURAL_SETTLEMENTS_LAYOUT = "19";
+    private static final String TERRACE_STREETS_LAYOUT = "18";
     private static final String REPAIR_LAYOUT = "8";
     private static final String TOWN_HALL_LAYOUT = "7";
     private static final String CIVIC_LAYOUT = "6";
@@ -68,7 +75,7 @@ final class MarketTownPlacement implements StructurePlacement {
     }
 
     static void writeAdaptiveLayout(Path world, MarketOutpostStructure.LandscapeSite survey) throws IOException {
-        String contents = STRUCTURE_SAFE_LAYOUT + "\n";
+        String contents = RURAL_SETTLEMENTS_LAYOUT + "\n";
         if (survey != null) {
             BlockPos pos = survey.origin();
             contents += pos.getX() + " " + pos.getY() + " " + pos.getZ() + "\n" + survey.extent() + "\n";
@@ -110,6 +117,10 @@ final class MarketTownPlacement implements StructurePlacement {
         if (!usesLandscape(state)) return vanillaOrigin;
         BlockPos site = landscapeSite(state);
         return site == null ? null : ChunkPos.containing(site);
+    }
+
+    static Layout activeLayout(ServerLevel level) {
+        return TILED_WORLDS.get(level.getChunkSource().randomState());
     }
 
     static BlockPos landscapeSite(RandomState state) {
@@ -184,17 +195,71 @@ final class MarketTownPlacement implements StructurePlacement {
     }
 
     private static boolean hasChapterTwo(String version) {
-        return CHAPTER_TWO_LAYOUT.equals(version) || CONTOUR_STREETS_LAYOUT.equals(version) || STRUCTURE_SAFE_LAYOUT.equals(version);
+        return CHAPTER_TWO_LAYOUT.equals(version) || hasContourStreets(version);
+    }
+
+    private static boolean hasContourStreets(String version) {
+        return CONTOUR_STREETS_LAYOUT.equals(version) || STRUCTURE_SAFE_LAYOUT.equals(version) || SIX_RINGS_LAYOUT.equals(version)
+                || LEGACY_GATE_TOWN_LAYOUT.equals(version) || GATE_TOWN_LAYOUT.equals(version) || LIVED_IN_TOWN_LAYOUT.equals(version)
+                || hasTerraceStreets(version);
+    }
+
+    static boolean usesCivicTerrain(RandomState state) {
+        Layout layout = TILED_WORLDS.get(state);
+        return layout != null && SIX_RINGS_LAYOUT.equals(layout.version());
+    }
+
+    static boolean protectsOtherStructures(RandomState state) {
+        Layout layout = TILED_WORLDS.get(state);
+        return layout != null && protectsOtherStructures(layout);
+    }
+
+    static boolean protectsOtherStructures(Layout layout) {
+        return STRUCTURE_SAFE_LAYOUT.equals(layout.version()) || RURAL_SETTLEMENTS_LAYOUT.equals(layout.version());
+    }
+
+    static boolean usesGateTown(RandomState state) {
+        Layout layout = TILED_WORLDS.get(state);
+        return layout != null && (LEGACY_GATE_TOWN_LAYOUT.equals(layout.version()) || GATE_TOWN_LAYOUT.equals(layout.version()) || LIVED_IN_TOWN_LAYOUT.equals(layout.version()) || hasTerraceStreets(layout.version()));
+    }
+
+    static boolean usesCivicCrossroads(RandomState state) {
+        Layout layout = TILED_WORLDS.get(state);
+        return layout != null && GATE_TOWN_LAYOUT.equals(layout.version());
+    }
+
+    private static boolean hasTerraceStreets(String version) {
+        return TERRACE_STREETS_LAYOUT.equals(version) || RURAL_SETTLEMENTS_LAYOUT.equals(version);
+    }
+
+    static boolean usesRuralSettlements(RandomState state) {
+        Layout layout = TILED_WORLDS.get(state);
+        return layout != null && RURAL_SETTLEMENTS_LAYOUT.equals(layout.version());
+    }
+
+    static boolean usesTerraceStreets(RandomState state) {
+        Layout layout = TILED_WORLDS.get(state);
+        return layout != null && TERRACE_STREETS_LAYOUT.equals(layout.version());
+    }
+
+    static boolean usesLivedInTown(RandomState state) {
+        Layout layout = TILED_WORLDS.get(state);
+        return layout != null && LIVED_IN_TOWN_LAYOUT.equals(layout.version());
+    }
+
+    static String registrationAdvice(ServerLevel level) {
+        return usesGateTown(level.getChunkSource().randomState())
+                ? "到南门或北门门口找门卫登记" : "到南门或北门外的边境站登记";
+    }
+
+    static boolean usesSixRings(RandomState state) {
+        Layout layout = TILED_WORLDS.get(state);
+        return layout != null && SIX_RINGS_LAYOUT.equals(layout.version());
     }
 
     static boolean usesContourStreets(RandomState state) {
         Layout layout = TILED_WORLDS.get(state);
-        return layout != null && (CONTOUR_STREETS_LAYOUT.equals(layout.version()) || STRUCTURE_SAFE_LAYOUT.equals(layout.version()));
-    }
-
-    static boolean protectsOtherStructures(RandomState state) {
-        var layout = TILED_WORLDS.get(state);
-        return layout != null && STRUCTURE_SAFE_LAYOUT.equals(layout.version());
+        return layout != null && hasContourStreets(layout.version());
     }
 
     static int landscapeExtent(RandomState state) {

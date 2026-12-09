@@ -50,6 +50,8 @@ import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -1007,7 +1009,10 @@ public final class TownMarketMod {
     // Server-thread session state, never inherited by another world or written to disk.
     private static final java.util.Set<java.util.UUID> PLAYERS_IN_TOWN = new java.util.HashSet<>();
 
+    private static final Map<java.util.UUID, TownRegionPresence> REGION_PRESENCE = new HashMap<>();
+
     private static void onPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        REGION_PRESENCE.remove(event.getEntity().getUUID());
         PLAYERS_IN_TOWN.remove(event.getEntity().getUUID());
         TownVisits.forgetWarning(event.getEntity().getUUID());
         if (aePresent && event.getEntity() instanceof ServerPlayer p) AeIntegration.closeWarehouseQuote(p);
@@ -1026,12 +1031,41 @@ public final class TownMarketMod {
                     position.getX(), position.getZ())) {
                 if (PLAYERS_IN_TOWN.add(player.getUUID())) {
                     TownVisits.sync(player, hasCheckpoints && !TownVisits.registered(player)
-                            ? TownVisitPayload.ENTER_UNREGISTERED : TownVisitPayload.ENTER_REGISTERED);
+                            ? (terrain.gateTown() ? TownVisitPayload.ENTER_GATE_REGISTRATION : TownVisitPayload.ENTER_UNREGISTERED)
+                            : TownVisitPayload.ENTER_REGISTERED);
                 }
             } else {
                 PLAYERS_IN_TOWN.remove(player.getUUID());
             }
             if (hasCheckpoints) TownVisits.checkEntry(overworld, player);
+        }
+    }
+
+    private static void updateTownRegions(MinecraftServer server) {
+        ServerLevel overworld = server.overworld();
+        var index = TownNpcLoader.currentRegions(overworld);
+        if (index == null) return;
+        BlockPos origin = MarketOutpostWorldgen.resolvedOrigin(overworld);
+        if (origin == null) return;
+        MarketTownHeightGrid terrain = MarketOutpostWorldgen.compactTerrain(overworld);
+        int extent = terrain == null ? MarketTownHeightGrid.LEGACY_EXTENT : terrain.extent();
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            if (player.level() != overworld || player.isSpectator()
+                    || !NetworkRegistry.hasChannel(player.connection, TownRegionPayload.TYPE.id())) continue;
+            int x = player.getBlockX(), z = player.getBlockZ();
+            TownRegion region = TownRegion.NONE;
+            if (TownTerritory.contains(origin.getX(), origin.getZ(), extent, x, z)) {
+                int surface = terrain == null ? origin.getY() : terrain.surfaceY(x, z);
+                region = index.sample(x - origin.getX(), player.getBlockY(), z - origin.getZ(), surface);
+            }
+            var presence = REGION_PRESENCE.get(player.getUUID());
+            if (presence == null) {
+                if (region == TownRegion.NONE) continue;
+                presence = new TownRegionPresence();
+                REGION_PRESENCE.put(player.getUUID(), presence);
+            }
+            TownRegion announcement = presence.sample(region, overworld.getGameTime());
+            if (announcement != TownRegion.NONE) PacketDistributor.sendToPlayer(player, new TownRegionPayload(announcement));
         }
     }
 
@@ -1105,6 +1139,7 @@ public final class TownMarketMod {
         TownNpcLoader.reset();
         MarketOutpostWorldgen.reset();
         PLAYERS_IN_TOWN.clear();
+        REGION_PRESENCE.clear();
         TownVisits.clear();
         SkinAutoMapper.reset();
         MarketCatalog.clearCache();
@@ -1164,6 +1199,10 @@ public final class TownMarketMod {
 
     private static void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
+            REGION_PRESENCE.remove(player.getUUID());
+            if (NetworkRegistry.hasChannel(player.connection, TownRegionPayload.TYPE.id())) {
+                PacketDistributor.sendToPlayer(player, new TownRegionPayload(TownRegion.NONE));
+            }
             MarketState market = marketFor(player);
             market.recordDimension(event.getTo().identifier().toString());
             dirty = true;
@@ -1240,6 +1279,7 @@ public final class TownMarketMod {
         TownNpcLoader.tick(server);
         TownChapter.tick(server);
         updateTownPresence(server);
+        if (tickCounter % 4 == 0) updateTownRegions(server);
         tickCounter++;
         if (tickCounter % 20 == 0) {
             for (ServerPlayer player : server.getPlayerList().getPlayers()) ServerStory.survey(player);
@@ -1253,7 +1293,7 @@ public final class TownMarketMod {
             return;
         }
         tickCounter = 0;
-        long day = server.overworld().getGameTime() / 24000L;
+        long day = TownChapterRules.day(server.overworld().getOverworldClockTime());
         for (MarketState team : store.teams.values()) {
             dirty |= rollTeamDay(team, day);
             if (deliverToMailbox(team, server) > 0) {
@@ -2221,11 +2261,12 @@ public final class TownMarketMod {
     }
 
     private static boolean rollTeamDay(MarketState team, long day) {
+        boolean migrated = team.useCalendarSettlement(day);
         if (procurementEnabled()) {
-            return team.rollProcurementDay(day, marketCatalog, procurement.pricing());
+            return team.rollProcurementDay(day, marketCatalog, procurement.pricing()) || migrated;
         }
         if (day <= team.currentDay) {
-            return false;
+            return migrated;
         }
         team.rollDay(day);
         return true;
@@ -2386,7 +2427,7 @@ public final class TownMarketMod {
     }
 
     static long marketDay(ServerPlayer player) {
-        return player.level().getServer().overworld().getGameTime() / 24000L;
+        return TownChapterRules.day(player.level().getServer().overworld().getOverworldClockTime());
     }
 
     static boolean creditStorySettlement(ServerPlayer player, ServerStoryLedger.Receipt receipt) {
