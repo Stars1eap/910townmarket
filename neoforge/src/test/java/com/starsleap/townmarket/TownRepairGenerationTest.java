@@ -120,9 +120,9 @@ public final class TownRepairGenerationTest {
         MarketTownPlacement.writeAdaptiveLayout(a, flat);
         require(MarketTownPlacement.readLayout(b) == null, "layout", "a new world picked up another world's layout");
         MarketTownPlacement.writeAdaptiveLayout(b, coast);
-        require(MarketTownPlacement.readLayout(a).equals(new MarketTownPlacement.Layout("18", flat.origin(), flat.extent())),
+        require(MarketTownPlacement.readLayout(a).equals(new MarketTownPlacement.Layout("19", flat.origin(), flat.extent())),
                 "layout", "the reloaded flat world changed site or size");
-        require(MarketTownPlacement.readLayout(b).equals(new MarketTownPlacement.Layout("18", coast.origin(), coast.extent())),
+        require(MarketTownPlacement.readLayout(b).equals(new MarketTownPlacement.Layout("19", coast.origin(), coast.extent())),
                 "layout", "the coastal size did not survive independently");
         var preview = root.resolve("layout-six-rings");
         AtomicFiles.writeString(preview.resolve("data/townmarket910/compact-town-layout"), "14\n5171 72 -225\n992\n", false);
@@ -133,6 +133,10 @@ public final class TownRepairGenerationTest {
         require(MarketTownPlacement.readLayout(root.resolve("layout-11"))
                         .equals(new MarketTownPlacement.Layout("11", flat.origin(), flat.extent())),
                 "layout", "original chapter two towns must keep their layout");
+        var r7 = root.resolve("layout-r7");
+        AtomicFiles.writeString(r7.resolve("data/townmarket910/compact-town-layout"), "18\n5171 72 -225\n992\n", false);
+        require(MarketTownPlacement.readLayout(r7).equals(new MarketTownPlacement.Layout("18", flat.origin(), flat.extent())),
+                "layout", "existing r7 worlds must keep their original layout");
         var r6 = root.resolve("layout-r6");
         AtomicFiles.writeString(r6.resolve("data/townmarket910/compact-town-layout"), "17\n5171 72 -225\n992\n", false);
         require(MarketTownPlacement.readLayout(r6).equals(new MarketTownPlacement.Layout("17", flat.origin(), flat.extent())),
@@ -328,6 +332,7 @@ public final class TownRepairGenerationTest {
             require(routes.keySet().stream().filter(k -> k.startsWith("district_patrol:")).count() >= 6,
                     terrain, "district patrols did not scale with the street network");
         }
+        checkGateTown(templates, fixture.withRuralSettlements(), terrain);
         checkGateTown(templates, fixture.withTerraceStreets(), terrain);
         checkGateTown(templates, fixture.withLivedInTown(), terrain);
         checkGateTown(templates, fixture.withCivicCrossroads(), terrain);
@@ -510,8 +515,9 @@ public final class TownRepairGenerationTest {
         var blocks = new TerrainSnapshot(plan, templates, grid);
         var tasks = TownMarketTownBuilder.populationTasks(origin, grid, posts, routes);
         boolean crossroads = grid.civicCrossroads();
-        String layoutLabel = grid.terraceStreets() ? "r7 " : grid.livedInTown() ? "r6 " : crossroads ? "r5 " : "r3 ";
+        String layoutLabel = grid.ruralSettlements() ? "r8 " : grid.terraceStreets() ? "r7 " : grid.livedInTown() ? "r6 " : crossroads ? "r5 " : "r3 ";
         if (grid.livedInTown()) checkLivedInTown(grid, plan, blocks, tasks, terrain);
+        if (grid.ruralSettlements()) checkRuralSettlements(grid, plan, blocks, terrain);
         checkChapterSites(posts, blocks, layoutLabel + terrain);
         if (crossroads) checkCrossMarket(grid, blocks, terrain);
         require(tasks.stream().filter(t -> MarketGuard.GATE_REGISTRAR.equals(t.role())).count() == 2
@@ -619,6 +625,43 @@ public final class TownRepairGenerationTest {
         }
         require(captains.stream().allMatch(c -> memberCounts.getOrDefault(c.tag(), 0) == 2),
                 terrain, "each generated captain must have two followers");
+    }
+
+    private static void checkRuralSettlements(MarketTownHeightGrid grid, TownGenerationPlan plan,
+                                               TerrainSnapshot blocks, String terrain) {
+        var posts = plan.npcPosts();
+        int northGate = TownMarketTownBuilder.landscapeGate(grid, true);
+        int southGate = TownMarketTownBuilder.landscapeGate(grid, false);
+        for (var post : posts.entrySet()) {
+            String name = post.getKey();
+            if (!(name.startsWith("gate_archer:") || name.startsWith("gate_guard:") || name.startsWith("gate_registrar:"))
+                    || !name.contains(":north")) continue;
+            var south = posts.get(name.replace(":north", ":south"));
+            require(south != null && post.getValue().getX() == south.getX()
+                            && post.getValue().getZ() - grid.origin().getZ() - northGate
+                            == -(south.getZ() - grid.origin().getZ() - southGate), terrain,
+                    "gate facility is not mirrored: " + name + " " + post.getValue() + " / " + south);
+        }
+        for (String side : List.of("north", "south")) {
+            var homes = posts.keySet().stream().filter(k -> k.startsWith("rural_home:" + side + ":")).toList();
+            System.out.println("r8 " + terrain + " " + side + " houses: " + homes.size());
+            require(homes.size() >= 5, terrain, "not enough houses in the " + side + " village: " + homes);
+        }
+        for (String name : List.of("bandel_tavern", "tea_house", "jungle_pavilion")) {
+            var id = net.minecraft.resources.Identifier.fromNamespaceAndPath("townmarket910", "imported/" + name);
+            var outside = plan.placementsOf(id).stream().filter(p -> {
+                int z = p.origin().getZ() - grid.origin().getZ();
+                return z < northGate - 10 || z > southGate + 10;
+            }).toList();
+            require(!outside.isEmpty(), terrain, "missing rural blueprint " + name);
+        }
+        var bakery = net.minecraft.resources.Identifier.fromNamespaceAndPath("townmarket910", "imported/medieval_bakery");
+        for (var placement : plan.placementsOf(bakery)) {
+            var stray = placement.origin().offset(TownMarketTownBuilder.districtLocal(
+                    new BlockPos(13, 15, 20), new net.minecraft.core.Vec3i(14, 16, 21), placement.rotation(), placement.mirror()));
+            blocks.placeAround(stray, 0);
+            require(!BuiltInRegistries.BLOCK.getKey(blocks.at(stray).getBlock()).getPath().equals("lime_stained_glass"), terrain, "stray blueprint glass still floating: " + stray);
+        }
     }
 
     private static void checkLivedInTown(MarketTownHeightGrid grid, TownGenerationPlan plan, TerrainSnapshot blocks,
