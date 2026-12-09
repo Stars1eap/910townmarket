@@ -9632,6 +9632,12 @@ final class TownMarketTownBuilder {
 
     static List<PopulationTask> populationTasks(BlockPos floor, MarketTownHeightGrid terrain,
                                                  Map<String, BlockPos> posts, Map<String, List<BlockPos>> routes) {
+        return populationTasks(floor, terrain, posts, routes, false);
+    }
+
+    static List<PopulationTask> populationTasks(BlockPos floor, MarketTownHeightGrid terrain,
+                                                 Map<String, BlockPos> posts, Map<String, List<BlockPos>> routes,
+                                                 boolean friendResidents) {
         boolean compact = terrain != null;
         List<PopulationTask> tasks = new ArrayList<>();
         tasks.add(new PopulationTask(
@@ -9757,8 +9763,8 @@ final class TownMarketTownBuilder {
             }
         }
         for (int index = 0; index < SPECIAL_NAMES.size(); index++) {
-            if (terrain.repairLayout() && specialRoles[index].equals("clerk")) continue;
-            if (terrain.adaptiveLayout() && specialRoles[index].equals("gatekeeper")) continue;
+            if ((!friendResidents || compact) && terrain.repairLayout() && specialRoles[index].equals("clerk")) continue;
+            if ((!friendResidents || compact) && terrain.adaptiveLayout() && specialRoles[index].equals("gatekeeper")) continue;
             if (landscaped && index != 8 && !posts.containsKey(specialRoles[index])) continue;
             tasks.add(new PopulationTask(
                     PopulationKind.SPECIAL,
@@ -9870,7 +9876,9 @@ final class TownMarketTownBuilder {
             });
         }
         if (terrain != null && terrain.livedInTown()) {
-            tasks.removeIf(task -> task.kind() != PopulationKind.GUARD && task.kind() != PopulationKind.VENDOR);
+            tasks.removeIf(task -> task.kind() != PopulationKind.GUARD && task.kind() != PopulationKind.VENDOR
+                    && !(friendResidents && task.kind() == PopulationKind.SPECIAL
+                    && !task.role().startsWith("tavern_")));
             if (terrain.terraceStreets()) routes.entrySet().stream()
                     .filter(entry -> entry.getKey().startsWith("terrace_lane:"))
                     .sorted(Map.Entry.comparingByKey()).limit(4).forEach(entry -> {
@@ -10265,6 +10273,8 @@ final class TownMarketTownBuilder {
                 }
                 resident.addTag(task.tag());
                 resident.setNpcType(task.role());
+                var storyProfile = ServerStoryResidents.forRole(task.role());
+                if (storyProfile != null) resident.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(storyProfile.prop()));
                 if (task.role().equals("tavern_drinker")) {
                     resident.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.GLASS_BOTTLE));
                 }

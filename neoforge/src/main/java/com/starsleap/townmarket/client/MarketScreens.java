@@ -88,6 +88,9 @@ public final class MarketScreens {
             Component title
     ) {
         String value = title.getString();
+        if (value.equals("910菜市场 · AE 仓库")) {
+            return new AeWarehouseScreen(menu, inventory, title);
+        }
         if (value.startsWith("910菜市场 · 团队管理")) {
             return new TeamManageScreen(menu, inventory, title);
         }

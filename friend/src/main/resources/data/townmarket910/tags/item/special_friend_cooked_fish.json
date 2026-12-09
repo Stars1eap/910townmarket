@@ -1,0 +1,14 @@
+{
+  "values": [
+    "minecraft:cooked_cod",
+    "minecraft:cooked_salmon",
+    {
+      "id": "aquaculture:fish_fillet_cooked",
+      "required": false
+    },
+    {
+      "id": "pantryforblockheads:fish_fillet",
+      "required": false
+    }
+  ]
+}

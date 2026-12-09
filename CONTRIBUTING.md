@@ -24,6 +24,8 @@ Windows 使用 `./gradlew.bat :neoforge:build`。构建产物在 `neoforge/build
 
 离线需要本地 Minecraft 26.3 客户端及依赖库；AE2 编译依赖置于 `libs/`，这不意味着玩家安装时有 AE2 强制前置。
 
+构建 `r10` 及后续主包和附属包时用 `./gradlew :neoforge:build :friend:build`。每次发新版都同步 [README 依赖速查](README.md#主模组与-friend-附属模组依赖)及[安装说明](docs/development/friend-addon.md#依赖与安装组合)，用 `tools/verify_friend_jars.py` 和 `tools/smoke_friend_compatibility.py` 检查可安装产物；历史 Friend 样本只能用原始二进制，不能重编替换。
+
 ## 验证改动
 
 - **地形与城镇**：用彼此独立的随机新档，启用结构生成；记录出生点、选址、布局与复现坐标。检查不同地形下入口、半砖坡道、跨水道路、城墙边坡与港口条件，不只用同一个固定种子。

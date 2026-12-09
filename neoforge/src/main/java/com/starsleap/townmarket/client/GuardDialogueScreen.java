@@ -245,7 +245,7 @@ public final class GuardDialogueScreen extends AbstractContainerScreen<TownMarke
     private List<Option> options(Font font) {
         List<Option> result = new ArrayList<>();
         int textWidth = OPTION_WIDTH - 49;
-        for (int slot = 10; slot <= 18; slot++) {
+        for (int slot = 10; slot <= 25; slot++) {
             ItemStack stack = menu.getSlot(slot).getItem();
             if (stack.isEmpty()) {
                 continue;

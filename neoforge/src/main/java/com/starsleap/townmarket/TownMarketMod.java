@@ -118,12 +118,21 @@ public final class TownMarketMod {
         defaultMarket = store.defaultTeam();
         market = defaultMarket;
         aePresent = ModList.get().isLoaded("ae2");
+        if (aePresent) modBus.addListener((net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent event) ->
+                event.enqueueWork(AeIntegration::registerDevices));
         NeoForge.EVENT_BUS.addListener(TownMarketMod::registerCommands);
         NeoForge.EVENT_BUS.addListener(TownDefense::checkSpawn);
         NeoForge.EVENT_BUS.addListener(TownDefense::checkMobPosition);
         NeoForge.EVENT_BUS.addListener(TownDefense::protectResident);
         NeoForge.EVENT_BUS.addListener(TownDefense::checkGuardArrow);
         NeoForge.EVENT_BUS.addListener(TownMarketMod::onPlayerLogin);
+        NeoForge.EVENT_BUS.addListener(SpecialFriend::copyDebitWitnesses);
+        NeoForge.EVENT_BUS.addListener(ServerStory::copyWitnesses);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, ServerStory::inspectDeliveryBox);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, ServerStory::inspectWorksite);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, ServerStory::inspectHarvest);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, ServerStory::inspectAnimal);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, ServerStory::inspectPlacement);
         NeoForge.EVENT_BUS.addListener(TownMarketMod::onPlayerLogout);
         NeoForge.EVENT_BUS.addListener(TownMarketMod::onChangedDimension);
         NeoForge.EVENT_BUS.addListener(TownMarketMod::onServerTick);
@@ -132,7 +141,7 @@ public final class TownMarketMod {
         NeoForge.EVENT_BUS.addListener(VillageMarketEvents::onEntityInteract);
         NeoForge.EVENT_BUS.addListener(TownMarketMod::onAdvancement);
         NeoForge.EVENT_BUS.addListener(TownMarketMod::onItemPickup);
-        NeoForge.EVENT_BUS.addListener(TownMarketMod::onItemFished);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, TownMarketMod::onItemFished);
         NeoForge.EVENT_BUS.addListener(TownMarketMod::onItemCrafted);
         NeoForge.EVENT_BUS.addListener(SkinAutoMapper::onLogin);
         NeoForge.EVENT_BUS.addListener(SkinAutoMapper::onServerTick);
@@ -1006,6 +1015,7 @@ public final class TownMarketMod {
         REGION_PRESENCE.remove(event.getEntity().getUUID());
         PLAYERS_IN_TOWN.remove(event.getEntity().getUUID());
         TownVisits.forgetWarning(event.getEntity().getUUID());
+        if (aePresent && event.getEntity() instanceof ServerPlayer p) AeIntegration.closeWarehouseQuote(p);
     }
 
     private static void updateTownPresence(MinecraftServer server) {
@@ -1061,6 +1071,8 @@ public final class TownMarketMod {
 
     private static void onPlayerLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
+            SpecialFriend.onLogin(player);
+            ServerStory.onLogin(player);
             TownVisits.sync(player, TownVisitPayload.SYNC_ONLY);
             MarketState team = store.teamFor(player.getUUID());
             boolean firstEntry = store.guideDeliveredPlayers.add(player.getUUID().toString());
@@ -1096,6 +1108,8 @@ public final class TownMarketMod {
     private static void onServerStarted(ServerStartedEvent event) {
         loadWorldData(event.getServer());
         TownChapter.load(event.getServer());
+        SpecialFriend.load(event.getServer());
+        ServerStory.load(event.getServer());
         try {
             if (!procurementEnabled()) {
                 initializeLegacyCatalog(event.getServer());
@@ -1163,6 +1177,9 @@ public final class TownMarketMod {
         MarketOutpostDecorations.discardCanopyCleanups(event.getServer());
         save();
         TownChapter.close();
+        SpecialFriend.reset();
+        ServerStory.reset();
+        if (aePresent) AeIntegration.resetWarehouseQuotes();
     }
 
     private static void onAdvancement(AdvancementEvent.AdvancementEarnEvent event) {
@@ -1210,6 +1227,7 @@ public final class TownMarketMod {
         if (!(event.getEntity() instanceof ServerPlayer player)) {
             return;
         }
+        ServerStory.inspectCatch(player, event);
         for (ItemStack stack : event.getDrops()) {
             recordAcquisition(player, stack, stack.getCount());
         }
@@ -1263,6 +1281,9 @@ public final class TownMarketMod {
         updateTownPresence(server);
         if (tickCounter % 4 == 0) updateTownRegions(server);
         tickCounter++;
+        if (tickCounter % 20 == 0) {
+            for (ServerPlayer player : server.getPlayerList().getPlayers()) ServerStory.survey(player);
+        }
         if (procurementEnabled() && tickCounter % 20 == 0) {
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
                 MarketMenu.refreshAjiuDay(player);
@@ -2233,7 +2254,7 @@ public final class TownMarketMod {
 
     static void rollDay(ServerPlayer player) {
         MarketState market = marketFor(player);
-        long day = TownChapterRules.day(player.level().getServer().overworld().getOverworldClockTime());
+        long day = marketDay(player);
         if (rollTeamDay(market, day)) {
             save();
         }
@@ -2387,6 +2408,59 @@ public final class TownMarketMod {
 
     static EconomyConfig economyConfig() {
         return economyConfig == null ? new EconomyConfig() : economyConfig.effective();
+    }
+
+    static boolean setWarehouseGrant(ServerPlayer p, TeamWarehouse.Grant grant) {
+        return !p.isSpectator() && store.setWarehouseGrant(teamFile, p.getUUID(), grant);
+    }
+
+    static boolean reconcileDeposit(java.util.UUID id, int observed, String operator, String evidence) {
+        return store.reconcileDeposit(teamFile, id, observed, operator, evidence);
+    }
+
+    static boolean saveWarehouse() {
+        return teamFile != null && store.save(teamFile);
+    }
+
+    static boolean hasStorySettlement(java.util.UUID receipt) {
+        return store.storySettlements != null && store.storySettlements.containsKey(receipt.toString());
+    }
+
+    static long marketDay(ServerPlayer player) {
+        return TownChapterRules.day(player.level().getServer().overworld().getOverworldClockTime());
+    }
+
+    static boolean creditStorySettlement(ServerPlayer player, ServerStoryLedger.Receipt receipt) {
+        long day = marketDay(player);
+        MarketState original = store.storyMarket(receipt.account());
+        if (original != null) rollTeamDay(original, day);
+        return store.creditStory(teamFile, receipt, procurementEnabled(), day);
+    }
+
+    static MarketState nightMarketFor(ServerPlayer player) {
+        var market = store.storyMarket(SpecialFriend.team(player));
+        rollTeamDay(market, marketDay(player));
+        return market;
+    }
+
+    static long nightMarketLineCents(ServerPlayer player, String itemId, int maxStackSize, int count) {
+        MarketState market = nightMarketFor(player);
+        long regular = Math.round(sellValue(player, market, itemId, maxStackSize, count) * 100);
+        boolean listed = isTradableId(itemId);
+        long value = listed && dailyMarketLimit(itemId, false) > 0 ? regular : Math.min(regular > 0 ? regular : 25L * count, 25L * count);
+        if (!economyConfig().freeBuyChannel(itemId).isBlank()) return 0;
+        if (listed && dailyMarketLimit(itemId, true) > 0) {
+            double buy = procurementEnabled() ? procurementQuote(market, itemId, true, count, true)
+                    : market.buyCost(itemId, maxStackSize, count);
+            value = Math.min(value, Math.round(buy * 50));
+        }
+        return Math.max(0, value);
+    }
+
+    static long remainingNightMarketLimit(ServerPlayer player, String itemId) {
+        long limit = isTradableId(itemId) && dailyMarketLimit(itemId, false) > 0 ? dailyMarketLimit(itemId, false) : 16L;
+        return Math.max(0, limit - nightMarketFor(player).tradePrice(itemId, procurementEnabled()).soldToday
+                - ServerStory.pendingMarketCount(player, itemId));
     }
 
     static MarketState marketFor(ServerPlayer player) {
@@ -2979,7 +3053,8 @@ public final class TownMarketMod {
 
     static long remainingDailySellLimit(ServerPlayer player, String itemId) {
         MarketState.PriceData price = marketFor(player).tradePrice(itemId, procurementEnabled());
-        return Math.max(0L, dailyMarketLimit(itemId, false) - price.soldToday);
+        return Math.max(0L, dailyMarketLimit(itemId, false) - price.soldToday
+                - ServerStory.pendingMarketCount(player, itemId));
     }
 
     static boolean isItemMarketUnlocked(ServerPlayer player, String itemId) {

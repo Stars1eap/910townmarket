@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#townmarket910:story_fruit",
+    "#townmarket910:story_fruit",
+    "minecraft:honey_bottle",
+    "minecraft:glass_bottle"
+  ],
+  "result": {
+    "id": "townmarket910:orchard_preserves",
+    "count": 1
+  }
+}

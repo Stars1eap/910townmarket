@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - integration/r10-friend-api
     tags:
       - "v*"
   pull_request:
@@ -34,11 +35,40 @@ jobs:
         run: chmod +x ./gradlew
 
       - name: Build
-        run: ./gradlew :neoforge:build --stacktrace
+        run: ./gradlew :neoforge:build :friend:build --stacktrace
+
+      - name: Verify JAR separation
+        run: python3 tools/verify_friend_jars.py
+
+      - name: Check Friend binary compatibility
+        run: |
+          mkdir -p "$RUNNER_TEMP/townmarket-neoforge"
+          curl --fail --location --retry 3 https://maven.neoforged.net/releases/net/neoforged/neoforge/26.3.0.119/neoforge-26.3.0.119-installer.jar -o "$RUNNER_TEMP/neoforge-installer.jar"
+          java -jar "$RUNNER_TEMP/neoforge-installer.jar" --installServer "$RUNNER_TEMP/townmarket-neoforge"
+          python3 tools/smoke_friend_compatibility.py "$RUNNER_TEMP/townmarket-neoforge" "$RUNNER_TEMP/townmarket-friend-smoke"
+
+      - name: Upload smoke logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: friend-smoke-logs
+          path: ${{ runner.temp }}/townmarket-friend-smoke/*/console.txt
+          if-no-files-found: ignore
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7
         with:
           name: townmarket910-neoforge
-          path: neoforge/build/libs/*.jar
+          path: |
+            neoforge/build/libs/*.jar
+            !neoforge/build/libs/*-sources.jar
+          if-no-files-found: error
+
+      - name: Upload Friend candidate
+        uses: actions/upload-artifact@v7
+        with:
+          name: townmarket910-friend
+          path: |
+            friend/build/libs/*.jar
+            !friend/build/libs/*-sources.jar
           if-no-files-found: error

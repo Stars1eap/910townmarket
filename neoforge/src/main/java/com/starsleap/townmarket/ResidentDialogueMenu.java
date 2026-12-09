@@ -84,11 +84,18 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
         ));
     }
 
+    private ServerStory.Offer storyOffer;
+    private ServerStory.WarehouseOffer warehouseOffer;
+    private ServerStory.NightOffer nightOffer;
+
     private void rebuildRoot() {
         replied = false;
         setNodeIfAbsent("resident:root");
         clear();
-        container.setItem(4, named(Items.EMERALD, residentName,
+        var profile = ServerStoryResidents.forRole(role);
+        if (profile != null) container.setItem(4, named(profile.prop(), residentName,
+                ServerStory.residentLine(player, profile, false)));
+        else container.setItem(4, named(Items.EMERALD, residentName,
                 TownVisits.acquaintanceLine(player, resident.getStringUUID(),
                         "“" + character.greeting() + "”", "“" + TownCharacters.familiar(resident, role) + "”")));
         topicOption(10, character.work());
@@ -110,6 +117,30 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
         String chapter = special ? TownChapterDialogue.option(player, role) : null;
         if (chapter != null) {
             option(18, Items.WRITABLE_BOOK, chapter, TownChapterDialogue.description(player, role));
+        }
+        storyOffer = special ? ServerStory.offer(player, role, resident.blockPosition()) : null;
+        if (storyOffer != null) {
+            if (ServerStory.choice(storyOffer)) {
+                option(21, ModItems.INN_RIVERFISH_MEAL.get(), "选择暖汤", ServerStory.label(storyOffer));
+                option(22, ModItems.NIGHT_MARKET_PASTRY.get(), "选择果点", ServerStory.label(storyOffer));
+            } else {
+                option(21, Items.WRITABLE_BOOK, ServerStory.label(storyOffer), ServerStory.detail(storyOffer));
+                if (ServerStory.canRevise(storyOffer)) option(22, Items.PAPER, "改选试卖品", "重新验收试卖备货，改选时不会扣料。");
+            }
+        }
+        var exhibit = special && role.equals("innkeeper") ? ServerStory.exhibit(player) : null;
+        if (exhibit != null) option(26, exhibit.item(), "查看旅店展台 · " + exhibit.title(), "只读查看签收商品和开市轮次，不会扣料或发货。");
+        warehouseOffer = ServerStory.warehouseOffer(player, storyOffer);
+        if (warehouseOffer != null) option(25, Items.BARREL, "从团队授权 AE 仓提交果箱单", ServerStory.warehouseDetail(warehouseOffer));
+        nightOffer = special ? ServerStory.nightOffer(player, role, resident.blockPosition()) : null;
+        if (nightOffer != null) {
+            String theme = nightOffer.period().theme().title();
+            option(23, Items.LANTERN, theme + " · 路线一", "确认交付 · " + ServerStory.nightRoute(nightOffer, false));
+            option(24, Items.BARREL, theme + " · 路线二", "确认交付 · " + ServerStory.nightRoute(nightOffer, true));
+        }
+        if (specialFriendPost()) {
+            option(19, ModItems.INN_RIVERFISH_MEAL.get(), SpecialFriend.option(player), SpecialFriend.TITLE);
+            if (SpecialFriend.hasSecondReply(player)) option(20, Items.BOOK, "问问送餐以后", "送餐回访 · 记入手册");
         }
         if (special) {
             option(14, roleIcon(), TownNpcServices.optionLabel(role), TownNpcServices.description(role));
@@ -189,6 +220,24 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
         } else if (slotId == 18 && !replied && special) {
             showReply(Items.WRITABLE_BOOK, TownChapterDialogue.TITLE,
                     TownChapterDialogue.talk(player, role, resident.getStringUUID()));
+        } else if (slotId == 26 && !replied && special && role.equals("innkeeper")) {
+            var exhibit = ServerStory.exhibit(player);
+            if (exhibit != null && ServerStory.viewExhibit(player, resident.blockPosition()))
+                showReply(exhibit.item(), exhibit.title(), exhibit.lines());
+        } else if (slotId == 25 && !replied && warehouseOffer != null) {
+            showReply(Items.BARREL, "果箱单 · 团队授权 AE 仓", ServerStory.fulfillWarehouse(player, role, resident.blockPosition(), warehouseOffer));
+        } else if ((slotId == 23 || slotId == 24) && !replied && nightOffer != null) {
+            showReply(Items.LANTERN, nightOffer.period().theme().title(),
+                    ServerStory.deliverNight(player, role, resident.blockPosition(), nightOffer, slotId == 24));
+        } else if (slotId == 22 && !replied && ServerStory.canRevise(storyOffer)) {
+            showReply(Items.PAPER, "试卖品", ServerStory.revise(player, role, resident.blockPosition(), storyOffer));
+        } else if ((slotId == 21 || slotId == 22 && ServerStory.choice(storyOffer)) && !replied && storyOffer != null) {
+            showReply(Items.WRITABLE_BOOK, ServerStory.label(storyOffer),
+                    ServerStory.act(player, role, resident.blockPosition(), storyOffer, slotId == 22 ? "pastry" : "soup"));
+        } else if (slotId == 19 && !replied && specialFriendPost()) {
+            showReply(ModItems.INN_RIVERFISH_MEAL.get(), SpecialFriend.TITLE, SpecialFriend.talk(player, role, resident.blockPosition()));
+        } else if (slotId == 20 && !replied && specialFriendPost() && SpecialFriend.hasSecondReply(player)) {
+            showReply(Items.BOOK, "送餐后记", SpecialFriend.secondReply(player, role));
         } else if (slotId == 14 && !replied) {
             if (special) performService();
             else if (!TownNpcLoader.visitorPosts(player).isEmpty()) TownJournalMenu.open(player, 13);
@@ -198,6 +247,11 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
         } else if (slotId == 13 || slotId == 53) {
             player.closeContainer();
         }
+    }
+
+    private boolean specialFriendPost() {
+        if (!special || !(role.equals("innkeeper") || role.equals("vendor"))) return false;
+        return SpecialFriend.atPost(player, role, resident.blockPosition());
     }
 
     private void performService() {

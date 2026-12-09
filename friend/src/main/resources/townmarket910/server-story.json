@@ -1,0 +1,417 @@
+[
+  {
+    "number": 1,
+    "title": "桥通以后",
+    "speaker": "innkeeper",
+    "evidence": "talk",
+    "supplies": [],
+    "outcome": "",
+    "hint": "玛拉在旅店等人送菜，跟她聊聊那张断了线的货签。"
+  },
+  {
+    "number": 2,
+    "title": "给断线的货签认字",
+    "speaker": "vendor",
+    "evidence": "talk",
+    "supplies": [],
+    "outcome": "",
+    "hint": "找阿玖看九号窗留下的旧账：来货先登记，再过公秤。"
+  },
+  {
+    "number": 3,
+    "title": "迟到的一锅鱼",
+    "speaker": "innkeeper",
+    "evidence": "first_supply",
+    "supplies": [],
+    "outcome": "",
+    "hint": "在玛拉的首单菜单交一份炖鱼，或使用已有的三份旧收据。"
+  },
+  {
+    "number": 4,
+    "title": "灶台试营业",
+    "speaker": "innkeeper",
+    "evidence": "talk",
+    "supplies": [],
+    "outcome": "灶间",
+    "hint": "玛拉把试菜写进旅店账页，下一笔熟鱼请与岑汀过秤。"
+  },
+  {
+    "number": 5,
+    "title": "认挂秤的地方",
+    "speaker": "cen_ting",
+    "evidence": "talk",
+    "supplies": [],
+    "outcome": "",
+    "hint": "岑汀会按灶间口径验鱼：先钓鱼，在熔炉烤成熟鱼；装了钓鱼模组可用烤熟鱼片。"
+  },
+  {
+    "number": 6,
+    "title": "试吃一片",
+    "speaker": "cen_ting",
+    "evidence": "fish",
+    "supplies": [],
+    "outcome": "",
+    "hint": "出示一份熟鱼或兼容熟鱼片。它也可加马铃薯、胡萝卜做旅店炖鱼；有兼容米时见 JEI。"
+  },
+  {
+    "number": 7,
+    "title": "给厨房留份货",
+    "speaker": "cen_ting",
+    "evidence": "talk",
+    "supplies": [
+      {
+        "item": "#townmarket910:special_friend_cooked_fish",
+        "count": 2
+      }
+    ],
+    "outcome": "河埠",
+    "hint": "两份熟鱼将登记到旅店灶间。"
+  },
+  {
+    "number": 8,
+    "title": "水边留个样",
+    "speaker": "cen_ting",
+    "evidence": "aquarium",
+    "supplies": [],
+    "outcome": "",
+    "hint": "在岑汀岗位 24 格内建带水的小池，用鱼桶放活鱼，然后到水池边观察；也可在 32 格内右键有水有鱼的 Better Fishtanks 鱼缸。回岑汀处验收。"
+  },
+  {
+    "number": 9,
+    "title": "看一块能种的地",
+    "speaker": "lu_he",
+    "evidence": "harvest",
+    "supplies": [],
+    "outcome": "",
+    "hint": "打掉一株成熟胡萝卜并捡起，或采收后带一根胡萝卜右键另一株成熟作物查验，再回陆禾处。"
+  },
+  {
+    "number": 10,
+    "title": "雨棚下的早货",
+    "speaker": "lu_he",
+    "evidence": "talk",
+    "supplies": [
+      {
+        "item": "minecraft:carrot",
+        "count": 4
+      },
+      {
+        "item": "minecraft:egg",
+        "count": 2
+      }
+    ],
+    "outcome": "田牧",
+    "hint": "送菜和蛋给西市农产柜台，蛋留给烘焙。"
+  },
+  {
+    "number": 11,
+    "title": "桃牌亮了",
+    "speaker": "luo_tao",
+    "evidence": "talk",
+    "supplies": [
+      {
+        "item": "#townmarket910:story_fruit",
+        "count": 2
+      },
+      {
+        "item": "minecraft:honey_bottle",
+        "count": 1
+      }
+    ],
+    "outcome": "",
+    "hint": "用果树或原版橡树得果，营火护蜂后用玻璃瓶从满蜜蜂巢取蜜。交两份水果与一瓶蜂蜜，柜台返空瓶。"
+  },
+  {
+    "number": 12,
+    "title": "冬天也有甜的",
+    "speaker": "luo_tao",
+    "evidence": "craft",
+    "supplies": [],
+    "outcome": "蜂果",
+    "hint": "在苗圃右键一株树苗，右键一个满蜜蜂巢或蜂箱登记工位。把两份水果、一瓶蜂蜜和空玻璃瓶做成保藏酱，带成品验收。"
+  },
+  {
+    "number": 13,
+    "title": "北路牌下的信",
+    "speaker": "xu_yang",
+    "evidence": "talk",
+    "supplies": [],
+    "outcome": "",
+    "hint": "找许秧把北路写进邻里货签。"
+  },
+  {
+    "number": 14,
+    "title": "一个来往的村",
+    "speaker": "xu_yang",
+    "evidence": "village",
+    "supplies": [],
+    "outcome": "",
+    "hint": "走入城外村庄建筑、完成一次原版村民交易，展示 Village Bounties 的 Local Hero 进度，或带三块普通面包给许秧检查邻里口粮（不扣料）。"
+  },
+  {
+    "number": 15,
+    "title": "路上缺的那点料",
+    "speaker": "xu_yang",
+    "evidence": "talk",
+    "supplies": [
+      {
+        "item": "#minecraft:planks",
+        "count": 6
+      },
+      {
+        "item": "minecraft:stone_bricks",
+        "count": 8
+      }
+    ],
+    "outcome": "",
+    "hint": "木板和石砖用于路边的棚与桥。"
+  },
+  {
+    "number": 16,
+    "title": "在棚下坐坐",
+    "speaker": "xu_yang",
+    "evidence": "bridge_sample",
+    "supplies": [],
+    "outcome": "邻里",
+    "hint": "在许秧或代理岗位 24 格内放置一件木栅栏或 Macaw 木桥中段样品，保留实物后回岗验收。"
+  },
+  {
+    "number": 17,
+    "title": "石头和锭各放一边",
+    "speaker": "qiu_li",
+    "evidence": "mining",
+    "supplies": [],
+    "outcome": "",
+    "hint": "出示一块铜锭，邱砾会讲矿石和锭为什么分开计账。"
+  },
+  {
+    "number": 18,
+    "title": "第一笔工棚单",
+    "speaker": "qiu_li",
+    "evidence": "talk",
+    "supplies": [
+      {
+        "item": "minecraft:copper_ingot",
+        "count": 4
+      },
+      {
+        "item": "minecraft:iron_ingot",
+        "count": 2
+      }
+    ],
+    "outcome": "",
+    "hint": "把铜铁备料交给工棚。"
+  },
+  {
+    "number": 19,
+    "title": "两头都要通",
+    "speaker": "qiu_li",
+    "evidence": "stock",
+    "supplies": [],
+    "outcome": "",
+    "hint": "在邱砾 24 格内潜行空手右键登记一口无铜锭的箱，搬入一枚普通铜锭后打开同一口箱验收。可用 Tiny Pipes、漏斗或手搬。"
+  },
+  {
+    "number": 20,
+    "title": "把货箱的名字写上",
+    "speaker": "qiu_li",
+    "evidence": "talk",
+    "supplies": [],
+    "outcome": "工坊",
+    "hint": "在工棚登记样品箱线并让仓储柜台接手。"
+  },
+  {
+    "number": 21,
+    "title": "翻到公共仓库页",
+    "speaker": "vendor",
+    "evidence": "public_warehouse",
+    "supplies": [],
+    "outcome": "",
+    "hint": "整合包核对原主线 033；纯 910 使用柜台备货路线。"
+  },
+  {
+    "number": 22,
+    "title": "给物品留真名",
+    "speaker": "vendor",
+    "evidence": "lookup",
+    "supplies": [],
+    "outcome": "",
+    "hint": "镇志订单页选择「查 AE 仓」或「查背包」。AE 路线先在无线收发器的原生绑定槽绑定一台 910 设备，然后携带它；查完回阿玖登记。"
+  },
+  {
+    "number": 23,
+    "title": "果箱入库并过秤",
+    "speaker": "vendor",
+    "evidence": "talk",
+    "supplies": [
+      {
+        "item": "townmarket910:orchard_preserves",
+        "count": 2
+      }
+    ],
+    "outcome": "仓储",
+    "hint": "共需两罐标准果园保藏酱，支持一次交齐或每批一罐。阿玖柜台与团队授权 AE 仓共享已交量和收据。"
+  },
+  {
+    "number": 24,
+    "title": "查一笔实际入库",
+    "speaker": "vendor",
+    "evidence": "receipt",
+    "supplies": [],
+    "outcome": "",
+    "hint": "和阿玖查上一笔果箱单的实际来源、扣料和收据编号。"
+  },
+  {
+    "number": 25,
+    "title": "听祝炘报一回炉温",
+    "speaker": "zhu_xin",
+    "evidence": "talk",
+    "supplies": [],
+    "outcome": "",
+    "hint": "去主世界工棚，跟祝炘聊试炉要备的料。"
+  },
+  {
+    "number": 26,
+    "title": "走一趟下界",
+    "speaker": "zhu_xin",
+    "evidence": "nether",
+    "supplies": [],
+    "outcome": "",
+    "hint": "进入过下界的队员可以登记自己的进度或队伍见闻。"
+  },
+  {
+    "number": 27,
+    "title": "带能入炉的材料回来",
+    "speaker": "zhu_xin",
+    "evidence": "talk",
+    "supplies": [
+      {
+        "item": "minecraft:basalt",
+        "count": 4
+      },
+      {
+        "item": "minecraft:magma_cream",
+        "count": 1
+      }
+    ],
+    "outcome": "",
+    "hint": "交四块玄武岩和一枚岩浆膏；用兼容钓竿在下界岩浆实钓到的本人登记鱼获也可替代岩浆膏。两路线都齐时优先用原版材料。"
+  },
+  {
+    "number": 28,
+    "title": "第一次炉火验收",
+    "speaker": "zhu_xin",
+    "evidence": "kiln",
+    "supplies": [],
+    "outcome": "下界",
+    "hint": "在祝薪岗位 36 格内点燃原版熔炉、烟熏炉或营火，右键仍燃烧的炉具检查火候，再回岗验收。"
+  },
+  {
+    "number": 29,
+    "title": "读甲板上的半张货签",
+    "speaker": "ji_huizhou",
+    "evidence": "travel_kit",
+    "supplies": [],
+    "outcome": "",
+    "hint": "带至少一份可食用食物，以及普通火把或登记过的兼容背包、腰带、旅人罗盘，找纪回舟验收行囊，不扣物品。"
+  },
+  {
+    "number": 30,
+    "title": "登记岸线线索",
+    "speaker": "ji_huizhou",
+    "evidence": "coast",
+    "supplies": [],
+    "outcome": "",
+    "hint": "实际在海岸、沿河或港湾入水调查；无港城镇可走出城镇边界向外巡路。持地图不会自动验收。"
+  },
+  {
+    "number": 31,
+    "title": "登记末地旅客的证据",
+    "speaker": "ji_huizhou",
+    "evidence": "end",
+    "supplies": [],
+    "outcome": "",
+    "hint": "进入过末地的队员可登记见闻，已走过的路线不必重跑。"
+  },
+  {
+    "number": 32,
+    "title": "把九号窗和十号秤拼起来",
+    "speaker": "ji_huizhou",
+    "evidence": "talk",
+    "supplies": [],
+    "outcome": "航记",
+    "hint": "把两段货签拼在镇志里，写下水路断供时可换走陆路。"
+  },
+  {
+    "number": 33,
+    "title": "选本次试卖的主摊",
+    "speaker": "vendor",
+    "evidence": "trial_choice",
+    "supplies": [],
+    "outcome": "",
+    "hint": "队伍在暖汤和果点之间选择一个试卖摊。"
+  },
+  {
+    "number": 34,
+    "title": "备齐三份试卖品",
+    "speaker": "innkeeper",
+    "evidence": "trial_stock",
+    "supplies": [],
+    "outcome": "",
+    "hint": "柜台检查三份试卖品是否备齐，不会扣料。"
+  },
+  {
+    "number": 35,
+    "title": "送进同一个结算口",
+    "speaker": "vendor",
+    "evidence": "trial_delivery",
+    "supplies": [],
+    "outcome": "",
+    "hint": "只在明确确认后扣三份试卖品，收据注明夜市用途。"
+  },
+  {
+    "number": 36,
+    "title": "去看被选的摊位",
+    "speaker": "innkeeper",
+    "evidence": "trial_view",
+    "supplies": [],
+    "outcome": "",
+    "hint": "点击旅店掌柜的「查看旅店展台」或右键旅店旁的 910 布告栏，看商品和收据，再与掌柜归档。"
+  },
+  {
+    "number": 37,
+    "title": "核对九类供货成果",
+    "speaker": "vendor",
+    "evidence": "outcomes",
+    "supplies": [],
+    "outcome": "",
+    "hint": "从灶间到航记逐项检查，缺项会显示在手册中。"
+  },
+  {
+    "number": 38,
+    "title": "读完旧开张账页",
+    "speaker": "vendor",
+    "evidence": "pack_ending",
+    "supplies": [],
+    "outcome": "",
+    "hint": "完整包读取原主线 229 开张结局；纯 910 在阿玖柜台核对已完成的前置成果。"
+  },
+  {
+    "number": 39,
+    "title": "挑第一块夜市摊牌",
+    "speaker": "vendor",
+    "evidence": "opening_choice",
+    "supplies": [],
+    "outcome": "",
+    "hint": "选择本队的首摊名称：渔火暖汤或树下果点。"
+  },
+  {
+    "number": 40,
+    "title": "第一次点齐九盏灯",
+    "speaker": "vendor",
+    "evidence": "opening",
+    "supplies": [],
+    "outcome": "",
+    "hint": "阿玖归档开市结果，第一支队伍的摊牌会保留在公共公告内。"
+  }
+]

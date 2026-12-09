@@ -5,12 +5,26 @@ import com.ibm.icu.text.Transliterator;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.UnaryOperator;
 
 final class PinyinSearch {
     private static final int MAX_CACHE_SIZE = 20_000;
-    private static final Transliterator HAN_TO_LATIN = Transliterator.getInstance(
-            "Han-Latin; NFD; [:Nonspacing Mark:] Remove; NFC; Lower()"
-    );
+    private static final UnaryOperator<String> HAN_TO_LATIN = createTransliterator();
+
+    private static UnaryOperator<String> createTransliterator() {
+        try {
+            return OptionalIcu.create();
+        } catch (LinkageError unavailableOnDedicatedServer) {
+            return UnaryOperator.identity();
+        }
+    }
+
+    // Keep ICU references out of the class that must load on a dedicated server.
+    private static final class OptionalIcu {
+        static UnaryOperator<String> create() {
+            return Transliterator.getInstance("Han-Latin; NFD; [:Nonspacing Mark:] Remove; NFC; Lower()")::transliterate;
+        }
+    }
     private static final Map<String, MatchIndex> INDEX_CACHE = new ConcurrentHashMap<>();
 
     private PinyinSearch() {
@@ -49,7 +63,7 @@ final class PinyinSearch {
         }
         String source = normalize(value);
         String pinyin = containsHan(value)
-                ? normalize(HAN_TO_LATIN.transliterate(value))
+                ? normalize(HAN_TO_LATIN.apply(value))
                 : source;
         StringBuilder initials = new StringBuilder();
         for (String part : pinyin.split("\\s+")) {

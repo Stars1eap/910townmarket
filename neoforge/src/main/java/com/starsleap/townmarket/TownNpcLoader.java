@@ -188,7 +188,7 @@ final class TownNpcLoader {
 
     private static boolean spawnIfVacant(ServerLevel level, TownCenter center, TownPopulation population,
                                          TownMarketTownBuilder.PopulationTask task) {
-        if (!taskChunkLoaded(level, task.pos()) || population.occupied(level, task.tag())) {
+        if (!ServerStory.spawnAllowed(level, task.role()) || !taskChunkLoaded(level, task.pos()) || population.occupied(level, task.tag())) {
             return false;
         }
         BlockPos spawnPos = center.expanded ? TownMarketTownBuilder.findTownNpcSpawn(level, task)
@@ -255,10 +255,10 @@ final class TownNpcLoader {
                     ? TownGenerationPlan.get(level.getStructureTemplateManager(), level.getSeed(), terrain) : null;
             Map<String, BlockPos> plannedPosts = plan == null ? Map.of() : plan.npcPosts();
             this.regions = TownRegionIndex.from(origin, terrain, plannedPosts, plan == null ? null : plan.builtHarbor());
-            this.tasks = TownMarketTownBuilder.populationTasks(origin, terrain,
-                    plannedPosts, plan == null ? Map.of() : plan.npcRoutes());
+            var physical = TownMarketTownBuilder.populationTasks(origin, terrain,
+                    plannedPosts, plan == null ? Map.of() : plan.npcRoutes(), SpecialFriend.enabledIn(level.getServer()));
             var posts = new java.util.HashMap<String, BlockPos>();
-            for (var task : tasks) {
+            for (var task : physical) {
                 if (task.kind() == TownMarketTownBuilder.PopulationKind.VENDOR
                         && (terrain == null || !terrain.expanded() || plan.npcPost("vendor") != null)) {
                     posts.putIfAbsent("vendor", task.pos());
@@ -270,6 +270,14 @@ final class TownNpcLoader {
                     if (key.startsWith("works:") || key.startsWith("routine:")) posts.put(key, post);
                 });
             }
+            var population = new ArrayList<>(physical);
+            if (SpecialFriend.enabledIn(level.getServer())) {
+                for (var task : ServerStoryResidents.plan(origin, posts)) {
+                    posts.putIfAbsent(task.role(), task.pos());
+                    population.add(task);
+                }
+            }
+            this.tasks = List.copyOf(population);
             this.destinations = Map.copyOf(posts);
         }
 

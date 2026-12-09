@@ -26,6 +26,8 @@ public final class ModItems {
             MarketTerminalItem::new,
             properties -> properties.stacksTo(1).rarity(Rarity.RARE)
     );
+    public static final DeferredItem<Item> AE_WAREHOUSE_LINK = ITEMS.registerItem(
+            "ae_warehouse_link", MarketTerminalItem::new, properties -> properties.stacksTo(1).rarity(Rarity.UNCOMMON));
     public static final DeferredItem<Item> GUIDE_BOOK = ITEMS.registerItem(
             "guide_book",
             GuideBookItem::new,
@@ -34,6 +36,16 @@ public final class ModItems {
     public static final DeferredItem<Item> TOWN_JOURNAL = ITEMS.registerItem(
             "town_journal", TownJournalItem::new, properties -> properties.stacksTo(1)
     );
+    public static final DeferredItem<Item> INN_RIVERFISH_MEAL = ITEMS.registerItem(
+            SpecialFriend.MEAL, Item::new, properties -> properties.stacksTo(16)
+                    .food(new net.minecraft.world.food.FoodProperties.Builder().nutrition(7).saturationModifier(0.6F).build())
+    );
+    public static final DeferredItem<Item> ORCHARD_PRESERVES = ITEMS.registerItem(
+            "orchard_preserves", Item::new, properties -> properties.stacksTo(16)
+                    .food(new net.minecraft.world.food.FoodProperties.Builder().nutrition(3).saturationModifier(0.5F).build()));
+    public static final DeferredItem<Item> NIGHT_MARKET_PASTRY = ITEMS.registerItem(
+            "night_market_pastry", Item::new, properties -> properties.stacksTo(16)
+                    .food(new net.minecraft.world.food.FoodProperties.Builder().nutrition(6).saturationModifier(0.65F).build()));
     public static final DeferredItem<Item> TOWN_TOKEN = ITEMS.registerItem(
             "town_token", Item::new, properties -> properties.stacksTo(1).rarity(Rarity.UNCOMMON)
     );
@@ -98,8 +110,16 @@ public final class ModItems {
                             .icon(() -> new ItemStack(MARKET_TERMINAL.get()))
                             .displayItems((parameters, output) -> {
                                 output.accept(MARKET_TERMINAL.get());
+                                if (com.starsleap.townmarket.api.FriendExtension.content() != null && TownMarketMod.aeAvailable()) {
+                                    output.accept(AE_WAREHOUSE_LINK.get());
+                                }
                                 output.accept(GUIDE_BOOK.get());
                                 output.accept(TOWN_JOURNAL.get());
+                                if (com.starsleap.townmarket.api.FriendExtension.content() != null) {
+                                    output.accept(INN_RIVERFISH_MEAL.get());
+                                    output.accept(ORCHARD_PRESERVES.get());
+                                    output.accept(NIGHT_MARKET_PASTRY.get());
+                                }
                                 output.accept(TOWN_TOKEN.get());
                                 output.accept(TERMINAL_CORE.get());
                                 output.accept(EMERALD_BUNDLE.get());

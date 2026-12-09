@@ -393,6 +393,24 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
         return worldPlans.computeIfAbsent(key, ignored -> new TownGenerationPlan(templates, key.seed(), heights));
     }
 
+    /** Lowest possible write before the canopy-to-sky pass; no world reads or loads. */
+    int affectedFloor(ChunkPos chunk) {
+        long key = chunk.pack();
+        var placements = chunks.get(key);
+        if (placements == null) return Integer.MAX_VALUE;
+        int floor = Integer.MAX_VALUE;
+        for (int bottom : clearColumns.getOrDefault(key, Map.of()).values()) floor = Math.min(floor, bottom - 1);
+        for (var column : townFoundations.getOrDefault(key, Map.of()).values()) floor = Math.min(floor, column.bottom());
+        for (long interval : clearWalkways.getOrDefault(key, Map.of()).values()) floor = Math.min(floor, (int) (interval >> 32));
+        for (var placement : placements) {
+            if (placement instanceof Fill fill) floor = Math.min(floor, Math.min(fill.y1(), fill.y2()));
+            else if (placement instanceof Template template) floor = Math.min(floor, template.origin().getY());
+            else if (placement instanceof Emblem emblem) floor = Math.min(floor, emblem.pos().getY());
+            else if (placement instanceof Sign sign) floor = Math.min(floor, sign.pos().getY());
+        }
+        return floor;
+    }
+
     Set<BlockPos> placeChunk(WorldGenLevel world, ChunkPos chunk, BoundingBox bounds) {
         return placeChunk(world, chunk, bounds, TownMarketTownBuilder.templatePlacer(world, fittedTemplates));
     }

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": ["minecraft:compass", "minecraft:copper_ingot", "minecraft:redstone"],
+  "result": {"id": "townmarket910:ae_warehouse_link", "count": 1},
+  "neoforge:conditions": [{"type": "neoforge:mod_loaded", "modid": "ae2"}]
+}
