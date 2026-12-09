@@ -24,6 +24,8 @@
 
 ---
 
+> **开发者与 AI 接手必读：** 先读 [AGENTS.md](AGENTS.md)；涉及主包、Friend 或发版时，再读[主包与 Friend 兼容准则](docs/development/core-friend-compatibility.md)。
+
 > **朋友服专属篇 · 开发候选**：`v0.0.6-special-friend` 在独立分支开发，未作为正式版发布。它在现有城镇剧情之后加入镇民供货、旅店试卖、夜市轮换和可选 AE2 团队仓。[从哪里开始](docs/guides/playing.md#服务器专属篇开发候选) · [双包安装与依赖](docs/development/friend-addon.md) · [当前验收状态](docs/development/friend-addon-verification.md)
 
 ## 来看看 910

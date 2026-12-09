@@ -1,5 +1,7 @@
 # 贡献与构建
 
+> **开始前必读：** [仓库开发准则（AGENTS.md）](AGENTS.md) · [主包与 Friend 兼容准则](docs/development/core-friend-compatibility.md)。这一要求也适用于只读分析与 AI 接手。
+
 [项目首页](README.md) · [开发记录](docs/development/README.md) · [版本归档](docs/releases/README.md)
 
 欢迎报告生成、通行、对话、交易和存档问题，也欢迎提出镇民故事、室内布置与长期经营的改进。先搜索 [现有 Issues](https://github.com/Stars1eap/townmarket910/issues)，然后使用[问题或提议模板](https://github.com/Stars1eap/townmarket910/issues/new/choose)。不要在公开附件里放个人账户、令牌、真实服务器备份或未脱敏日志。
