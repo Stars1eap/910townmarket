@@ -9,6 +9,7 @@ public final class ProcurementPreviewTest {
     public static void main(String[] args) throws Exception {
         Path root = Files.createTempDirectory("910-procurement-test-").toRealPath();
         try {
+            verifyFirstDayRollover(root);
             verifySlowerContribution(root);
             verifyWorldIsolationAndStages(root);
             verifyPricing(root);
@@ -26,6 +27,18 @@ public final class ProcurementPreviewTest {
                 }
             }
         }
+    }
+
+    private static void verifyFirstDayRollover(Path root) {
+        Path file = root.resolve("first-day/data/townmarket910/teams.json");
+        var actor = UUID.randomUUID();
+        var store = TeamStore.load(file);
+        var team = store.createTeam(actor, "Day zero");
+        team.recordPurchase("minecraft:stone", 64);
+        check(store.save(file), "persist first day's purchases");
+        team = TeamStore.load(file).teamFor(actor);
+        team.rollDay(1);
+        check(team.tradePrice("minecraft:stone", false).boughtToday == 0, "day zero's quota is reset on day one");
     }
 
     private static void verifySlowerContribution(Path root) throws Exception {

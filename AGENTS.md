@@ -18,6 +18,13 @@
 
 ## Release workflow
 
+- For every completed change, run the relevant checks, commit the intended
+  changes, and push them to the repository requested by the maintainer:
+  `https://github.com/Stars1eap/910townmarket.git`. Verify the remote branch
+  points to the pushed commit. Never force-push over another change.
+- For current `x.x.x-rX` local test builds, deploy the verified JAR to the
+  explicitly requested Minecraft instance without modifying any save worlds.
+- The following historical stabilization rules apply to `0.0.4` only:
 - During the current stabilization phase, keep the mod at `0.0.4` until the user
   explicitly asks to begin `0.0.5` development.
 - Every stabilization build must increment `buildRevision` in

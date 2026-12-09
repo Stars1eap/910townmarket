@@ -9,8 +9,6 @@ import java.util.Random;
 import java.util.function.BiPredicate;
 
 final class AjiuStock {
-    private static final int DAY_TICKS = 24_000;
-    private static final int MIDNIGHT = 18_000;
     private static final List<Shelf> SHELVES = List.of(
             new Shelf(ProcurementRules.BASIC, 5, 8, 16),
             new Shelf(ProcurementRules.WORKSHOP, 2, 3, 8),
@@ -22,8 +20,7 @@ final class AjiuStock {
 
     boolean refresh(long overworldTime, Map<String, List<String>> pools, long worldSeed,
                     BiPredicate<String, String> eligible) {
-        long nextDay = Math.floorDiv(overworldTime, DAY_TICKS)
-                + (Math.floorMod(overworldTime, DAY_TICKS) >= MIDNIGHT ? 1 : 0);
+        long nextDay = TownChapterRules.day(overworldTime);
         if (nextDay <= day) {
             return false;
         }

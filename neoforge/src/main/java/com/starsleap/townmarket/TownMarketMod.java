@@ -1016,7 +1016,8 @@ public final class TownMarketMod {
                     position.getX(), position.getZ())) {
                 if (PLAYERS_IN_TOWN.add(player.getUUID())) {
                     TownVisits.sync(player, hasCheckpoints && !TownVisits.registered(player)
-                            ? TownVisitPayload.ENTER_UNREGISTERED : TownVisitPayload.ENTER_REGISTERED);
+                            ? (terrain.gateTown() ? TownVisitPayload.ENTER_GATE_REGISTRATION : TownVisitPayload.ENTER_UNREGISTERED)
+                            : TownVisitPayload.ENTER_REGISTERED);
                 }
             } else {
                 PLAYERS_IN_TOWN.remove(player.getUUID());
@@ -1232,7 +1233,7 @@ public final class TownMarketMod {
             return;
         }
         tickCounter = 0;
-        long day = server.overworld().getGameTime() / 24000L;
+        long day = TownChapterRules.day(server.overworld().getOverworldClockTime());
         for (MarketState team : store.teams.values()) {
             dirty |= rollTeamDay(team, day);
             if (deliverToMailbox(team, server) > 0) {
@@ -2193,18 +2194,19 @@ public final class TownMarketMod {
 
     static void rollDay(ServerPlayer player) {
         MarketState market = marketFor(player);
-        long day = player.level().getServer().overworld().getGameTime() / 24000L;
+        long day = TownChapterRules.day(player.level().getServer().overworld().getOverworldClockTime());
         if (rollTeamDay(market, day)) {
             save();
         }
     }
 
     private static boolean rollTeamDay(MarketState team, long day) {
+        boolean migrated = team.useCalendarSettlement(day);
         if (procurementEnabled()) {
-            return team.rollProcurementDay(day, marketCatalog, procurement.pricing());
+            return team.rollProcurementDay(day, marketCatalog, procurement.pricing()) || migrated;
         }
         if (day <= team.currentDay) {
-            return false;
+            return migrated;
         }
         team.rollDay(day);
         return true;

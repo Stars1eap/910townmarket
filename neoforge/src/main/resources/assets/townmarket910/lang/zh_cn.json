@@ -4,6 +4,7 @@
   "message.townmarket910.enter_town": "您已进入城镇范围。",
   "message.townmarket910.enter_town.rules": "请遵守城镇规则。",
   "message.townmarket910.enter_town.register": "进城前请在北门或南门外的边境哨塔登记。",
+  "message.townmarket910.enter_town.register_gate": "进城前请到北门或南门门口找门卫登记。",
   "message.townmarket910.enter_town.guard_warning": "未登记进入城墙内，城防卫兵将警告并攻击。",
   "gui.townmarket910.people_journal": "城镇图鉴",
   "itemGroup.townmarket910": "910 菜市场",

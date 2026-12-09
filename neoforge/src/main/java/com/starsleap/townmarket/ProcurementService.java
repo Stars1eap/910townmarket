@@ -120,7 +120,16 @@ final class ProcurementService {
     }
 
     static long day(ServerPlayer player) {
-        return player.level().getServer().overworld().getGameTime() / 24_000L;
+        return runtime(player) / 24_000L;
+    }
+
+    private static long runtime(ServerPlayer player) {
+        return player.level().getServer().overworld().getGameTime();
+    }
+
+    static String untilNextDay(ServerPlayer player) {
+        long seconds = (24_000L - Math.floorMod(runtime(player), 24_000L) + 19) / 20;
+        return "距下一采购日约 " + (seconds / 60) + " 分 " + (seconds % 60) + " 秒（20 TPS，睡觉不加速）";
     }
 
     static Item contractItem(ProcurementRules.Contract contract) {
@@ -136,7 +145,7 @@ final class ProcurementService {
         long day = day(player);
         var progress = team.procurement;
         if (!progress.canDeliver(contract, day)) {
-            tell(player, "团队今天已经交付过这项补给。", ChatFormatting.RED);
+            tell(player, "团队本采购日已交付。" + untilNextDay(player) + "。", ChatFormatting.RED);
             return;
         }
         Item item = contractItem(contract);

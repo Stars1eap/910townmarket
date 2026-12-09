@@ -115,12 +115,16 @@ record TownWorksPlot(Project project, BlockPos entry, Direction inward) {
     }
 
     static boolean matches(List<Cell> cells, Function<BlockPos, BlockState> actual, Phase from, Phase to) {
+        return firstConflict(cells, actual, from, to) == null;
+    }
+
+    static Cell firstConflict(List<Cell> cells, Function<BlockPos, BlockState> actual, Phase from, Phase to) {
         for (Cell cell : cells) {
             BlockState state = actual.apply(cell.pos());
             // 'to' makes a partial world save replayable. A third state is never overwritten.
-            if (!cell.matches(state, from) && !cell.matches(state, to)) return false;
+            if (!cell.matches(state, from) && !cell.matches(state, to)) return cell;
         }
-        return true;
+        return null;
     }
 
     private BlockState rail() {

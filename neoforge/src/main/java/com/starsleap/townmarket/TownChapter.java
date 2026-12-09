@@ -103,7 +103,7 @@ final class TownChapter {
         boolean terminal = personal(player).terminal();
         return List.of(chapterOne(registered, met, terminal) ? "已完成 · 你已取得自己的 910 菜市场终端。"
                         : "第一章主线 · 从访客名册走到自己的 910 菜市场终端。",
-                mark(registered) + "在南门或北门外的边境站登记。",
+                mark(registered) + MarketTownPlacement.registrationAdvice(player.level().getServer().overworld()) + "。城外可用 /910 town-trail 打听方向。",
                 mark(met) + "进市政厅和镇长阿玖见面。",
                 mark(terminal) + (TownMarketMod.procurementEnabled()
                         ? "通过采购公函满足团队资格，在阿玖柜台组装终端。"
@@ -116,7 +116,7 @@ final class TownChapter {
 
     static List<String> journal(ServerPlayer player) {
         if (!available(player.level())) return List.of("剧情存档暂不可写，请联系管理员检查存档。", "采购、旧灯与原有服务仍可使用。");
-        if (!introduced(player)) return List.of("先完成边境登记，再去市政厅见阿玖。", "第二章从旅店的送餐簿开始。" );
+        if (!introduced(player)) return List.of("先完成访客登记，再去市政厅见阿玖。", "第二章从旅店的送餐簿开始。" );
         var posts = TownNpcLoader.visitorPosts(player);
         if (posts.isEmpty()) return List.of("回到 910 菜市场范围后，手册会列出工程和实际岗位。", "当前线索：" + personal(player).beat().goal);
         if (!hasCast(posts)) return List.of("这座城没有配齐第二章的工地和接应人，暂无法接这条线。", "已生成的旧版城镇不回填、不改地形；新建启用结构的世界可体验。");
@@ -136,10 +136,34 @@ final class TownChapter {
         if (target == works.phase()) return text;
         var plot = TownWorksPlot.find(TownNpcLoader.visitorPosts(player), project);
         if (plot == null || !loaded(player.level(), plot.cells())) return text + "（工地未加载）";
-        if (!TownWorksPlot.matches(plot.cells(), player.level()::getBlockState, works.phase(), target)) {
-            return text + "（预留方块已改动，已暂停）";
+        return text + "（" + plotStatus(player.level(), plot, works, target) + "）";
+    }
+
+    private static String plotStatus(ServerLevel level, TownWorksPlot plot, Works works, Phase target) {
+        var cells = plot.cells();
+        if (!loaded(level, cells)) return "工地未全部加载，请靠近工程入口 " + plot.entry().toShortString();
+        var conflict = TownWorksPlot.firstConflict(cells, level::getBlockState, works.phase(), target);
+        if (conflict != null) {
+            return "暂停：" + conflict.pos().toShortString() + " 应为 "
+                    + conflict.at(works.phase()).getBlock().getName().getString();
         }
-        return text + "（等待现场安全确认）";
+        var occupied = occupiedCell(level, cells, target);
+        return occupied == null ? "等待现场写入" : "请让开施工位置 " + occupied.toShortString();
+    }
+
+    static String retry(ServerLevel level, Project project) {
+        if (!available(level)) return "剧情存档未加载。";
+        var center = MarketOutpostWorldgen.resolvedOrigin(level);
+        var plot = TownWorksPlot.find(TownNpcLoader.currentPosts(level), project);
+        if (center == null || plot == null) return "没有已登记的工程现场。";
+        var current = works(level, project);
+        if (current.phase() == Phase.OPEN) return project.title + " · 尚未收料。";
+        var target = current.target(today(level));
+        if (target == current.phase()) return project.title + " · " + target.title;
+        advancePlot(level, center, plot);
+        var result = works(level, project);
+        return project.title + " · " + result.phase().title + (result.phase() == target ? ""
+                : " · " + plotStatus(level, plot, current, target));
     }
 
     static Works works(ServerLevel level, Project project) {
@@ -164,7 +188,8 @@ final class TownChapter {
                 || plot == null || center == null || player.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(plot.desk())) > 144) return List.of("这笔工程材料不能再收；请查看手册上的当前进度。");
         var cells = plot.cells();
         if (!loaded(level, cells)) return List.of("还有一角工地没加载。请先到工程入口，材料没有扣除。");
-        if (!TownWorksPlot.matches(cells, level::getBlockState, Phase.OPEN, Phase.OPEN)) return List.of("预留工地已改动。先恢复现场，再来交料；材料没有扣除。");
+        var conflict = TownWorksPlot.firstConflict(cells, level::getBlockState, Phase.OPEN, Phase.OPEN);
+        if (conflict != null) return List.of("预留工地已改动。材料没有扣除。", plotStatus(level, plot, current, Phase.OPEN));
         Inventory inventory = player.getInventory();
         var supplies = SUPPLIES.get(project);
         for (Supply supply : supplies) if (supply.available(inventory) < supply.count) {
@@ -210,11 +235,7 @@ final class TownChapter {
         if (target == current.phase()) return;
         var cells = plot.cells();
         if (!loaded(level, cells) || !TownWorksPlot.matches(cells, level::getBlockState, current.phase(), target)) return;
-        for (var cell : cells) {
-            var replacement = cell.at(target);
-            if (!cell.matches(level.getBlockState(cell.pos()), target) && !replacement.isAir()
-                    && !level.getEntitiesOfClass(LivingEntity.class, new AABB(cell.pos()), LivingEntity::isAlive).isEmpty()) return;
-        }
+        if (occupiedCell(level, cells, target) != null) return;
         // Bottom-up, and never rewrite unchanged cells, block entities, or player decorations.
         var ordered = cells.stream().sorted(java.util.Comparator.comparingInt(cell -> cell.pos().getY())).toList();
         for (var cell : ordered) if (!cell.matches(level.getBlockState(cell.pos()), target)) {
@@ -227,6 +248,14 @@ final class TownChapter {
         } catch (IOException error) {
             report(error);
         }
+    }
+
+    private static BlockPos occupiedCell(ServerLevel level, List<TownWorksPlot.Cell> cells, Phase target) {
+        for (var cell : cells) {
+            if (!cell.matches(level.getBlockState(cell.pos()), target) && !cell.at(target).isAir()
+                    && !level.getEntitiesOfClass(LivingEntity.class, new AABB(cell.pos()), LivingEntity::isAlive).isEmpty()) return cell.pos();
+        }
+        return null;
     }
 
     private static boolean loaded(ServerLevel level, List<TownWorksPlot.Cell> cells) {

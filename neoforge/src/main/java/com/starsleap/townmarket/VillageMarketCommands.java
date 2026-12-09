@@ -27,6 +27,33 @@ public final class VillageMarketCommands {
 
     static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         var admin = dispatcher.getRoot().getChild("910").getChild("admin");
+        var root = dispatcher.getRoot().getChild("910");
+        root.addChild(Commands.literal("town-trail").executes(context -> {
+            var player = context.getSource().getPlayerOrException();
+            player.sendSystemMessage(Component.literal(travelRumor(player)).withStyle(ChatFormatting.GOLD));
+            return 1;
+        }).build());
+        var migration = Commands.literal("terrain").requires(VillageMarketCommands::isAdmin);
+        for (String action : new String[]{"preview", "apply", "rollback"}) {
+            var z = Commands.argument("chunkZ", com.mojang.brigadier.arguments.IntegerArgumentType.integer(-1875000, 1875000));
+            if (action.equals("preview")) z.executes(context -> terrainCommand(context, action, ""));
+            else z.then(Commands.argument("confirmation", com.mojang.brigadier.arguments.StringArgumentType.word())
+                    .executes(context -> terrainCommand(context, action,
+                            com.mojang.brigadier.arguments.StringArgumentType.getString(context, "confirmation"))));
+            migration.then(Commands.literal(action).then(Commands.argument("chunkX",
+                    com.mojang.brigadier.arguments.IntegerArgumentType.integer(-1875000, 1875000)).then(z)));
+        }
+        admin.addChild(migration.build());
+        var works = Commands.literal("works-retry").requires(VillageMarketCommands::isAdmin);
+        for (var project : TownChapterRules.Project.values()) {
+            works.then(Commands.literal(project.name().toLowerCase(java.util.Locale.ROOT)).executes(context -> {
+                var source = context.getSource();
+                String result = TownChapter.retry(source.getServer().overworld(), project);
+                source.sendSuccess(() -> Component.literal(result), false);
+                return 1;
+            }));
+        }
+        admin.addChild(works.build());
         admin.addChild(Commands.literal("stall")
                 .requires(VillageMarketCommands::isAdmin)
                 .then(Commands.literal("locate").executes(context -> {
@@ -54,6 +81,44 @@ public final class VillageMarketCommands {
                     return 1;
                 }))
                 .build());
+    }
+
+    private static int terrainCommand(com.mojang.brigadier.context.CommandContext<CommandSourceStack> context,
+                                      String action, String token) {
+        var source = context.getSource();
+        try {
+            var chunk = new ChunkPos(com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(context, "chunkX"),
+                    com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(context, "chunkZ"));
+            var message = TownTerrainMaintenance.run(source.getServer().overworld(), chunk, action, token);
+            source.sendSuccess(() -> Component.literal(message), !action.equals("preview"));
+            return 1;
+        } catch (java.io.IOException error) {
+            TownMarketMod.LOGGER.error("Could not read or write the 910 terrain snapshot", error);
+            source.sendFailure(Component.literal("无法安全读写地表快照；请检查服务器日志。"));
+            return 0;
+        }
+    }
+
+    static String travelRumor(ServerPlayer player) {
+        var level = player.level().getServer().overworld();
+        if (player.level() != level) return "回到主世界后，再向旅人打听 910 的方向。";
+        var layout = MarketTownPlacement.activeLayout(level);
+        var center = MarketOutpostWorldgen.resolvedOrigin(level);
+        if (center == null && layout != null) center = layout.site();
+        if (center == null) return "本存档暂无可靠的 910 城镇消息。";
+        double dx = (double) center.getX() - player.getBlockX(), dz = (double) center.getZ() - player.getBlockZ();
+        if (Math.hypot(dx, dz) < 450) return "你已经到了 910 附近。沿城外主路前行，"
+                + MarketTownPlacement.registrationAdvice(level) + "。";
+        return travelRumor(dx, dz);
+    }
+
+    static String travelRumor(double dx, double dz) {
+        double distance = Math.hypot(dx, dz);
+        if (distance < 450) return "你已经到了 910 附近。沿城外主路找南门或北门，到边境站登记。";
+        String[] direction = {"北", "东北", "东", "东南", "南", "西南", "西", "西北"};
+        int bearing = Math.floorMod((int) Math.round(Math.atan2(dx, -dz) / (Math.PI / 4)), 8);
+        String range = distance > 3000 ? "还有几千格" : distance > 1200 ? "还有一段长路" : "已经不远了";
+        return "旅人说：910 在你的" + direction[bearing] + "面，" + range + "。接近后留意田带和城外哨塔。";
     }
 
     private static boolean isAdmin(CommandSourceStack source) {
@@ -132,7 +197,7 @@ public final class VillageMarketCommands {
         }
         BlockPos arrived = BlockPos.containing(target);
         player.sendSystemMessage(Component.literal((airborne ? "已抵达 910 城镇北门外道路上空（" : "已抵达 910 城镇北门外道路附近（")
-                + arrived.getX() + ", " + arrived.getZ() + "）。沿道路向南走，先到北境边检站登记，再进城。")
+                + arrived.getX() + ", " + arrived.getZ() + "）。沿道路向南走，到北门方向办理访客登记，再进城。")
                 .withStyle(ChatFormatting.GREEN));
     }
 

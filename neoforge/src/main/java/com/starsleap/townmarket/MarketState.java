@@ -38,6 +38,7 @@ public final class MarketState {
     public long currentDay = 0;
     public Map<String, PriceData> prices = new HashMap<>();
     private long procurementPriceDay;
+    private boolean calendarSettlement;
     private Map<String, PriceData> procurementPrices = new HashMap<>();
     public Map<String, Double> categoryTrends = new HashMap<>();
     public List<PendingOrder> orders = new ArrayList<>();
@@ -204,6 +205,15 @@ public final class MarketState {
         return true;
     }
 
+    boolean useCalendarSettlement(long day) {
+        if (calendarSettlement) return false;
+        // Legacy values measured runtime days. Preserve today's counters when the clock is behind them.
+        currentDay = Math.min(currentDay, day);
+        procurementPriceDay = Math.min(procurementPriceDay, day);
+        calendarSettlement = true;
+        return true;
+    }
+
     boolean rollProcurementDay(long day, MarketCatalog catalog, ProcurementPricing.Settings settings) {
         if (day <= procurementPriceDay) {
             return false;
@@ -243,10 +253,6 @@ public final class MarketState {
     }
 
     public void rollDay(long day) {
-        if (currentDay <= 0) {
-            currentDay = day;
-            return;
-        }
         if (day <= currentDay) {
             return;
         }

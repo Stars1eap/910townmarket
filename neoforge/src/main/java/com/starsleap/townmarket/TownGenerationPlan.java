@@ -1,6 +1,7 @@
 package com.starsleap.townmarket;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.nbt.CompoundTag;
@@ -48,6 +49,8 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
     private final Map<Identifier, List<BlockPos>> occupiedColumns = new HashMap<>();
     private final Map<Identifier, StructureTemplate> fittedTemplates = new HashMap<>();
     private final Map<Identifier, Vec3i> sizes = new HashMap<>();
+    private final Map<Identifier, Set<BlockPos>> thresholdBlocks = new HashMap<>();
+    private final Map<Identifier, Map<BlockPos, BlockState>> entranceBlocks = new HashMap<>();
     private BlockPos northTrailhead;
 
     @Override
@@ -59,6 +62,12 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
         return northTrailhead;
     }
 
+    private static final int CIVIC_PATCH_RADIUS = 116;
+    private final Set<Long> civicOccupied = new HashSet<>();
+    private final Map<Long, List<CivicColumn>> civicColumns = new HashMap<>();
+    private final BlockPos origin;
+    private boolean planningLandscape = true;
+    private final boolean civicTerrain;
     private final int townX;
     private final boolean finishedRoads;
     private final boolean adaptiveLayout;
@@ -81,7 +90,8 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
                 }
             });
         }
-        BlockPos origin = heights.origin();
+        origin = heights.origin();
+        civicTerrain = heights.civicTerrain();
         townX = origin.getX();
         finishedRoads = heights.finishedRoads();
         adaptiveLayout = heights.adaptiveLayout();
@@ -89,6 +99,51 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
         BoundingBox area = new BoundingBox(origin.getX() - extent, Integer.MIN_VALUE,
                 origin.getZ() - extent, origin.getX() + extent, Integer.MAX_VALUE, origin.getZ() + extent);
         TownMarketTownBuilder.plan(origin, RandomSource.create(seed ^ origin.asLong()), this, area, heights, this);
+        thresholdBlocks.clear();
+        entranceBlocks.clear();
+        if (heights.contouredLayout()) collectCivicColumns(heights);
+        civicOccupied.clear();
+    }
+
+    record CivicColumn(int x, int z, int natural, int legacy, int target) {}
+
+    List<CivicColumn> civicColumns(ChunkPos chunk) {
+        return civicColumns.getOrDefault(chunk.pack(), List.of());
+    }
+
+    private void collectCivicColumns(MarketTownHeightGrid heights) {
+        int floor = TownMarketTownBuilder.marketSquareFloor(heights);
+        for (int z = TownLandform.CIVIC_NORTH - 30; z <= TownLandform.CIVIC_SOUTH + 30; z++) {
+            for (int x = -CIVIC_PATCH_RADIUS; x <= CIVIC_PATCH_RADIUS; x++) {
+                if (TownLandform.civicWeight(x, z) == 0) continue;
+                int wx = origin.getX() + x, wz = origin.getZ() + z;
+                if (heights.waterDepth(wx, wz) > 0) continue;
+                int nearest = 9;
+                for (int dz = -8; dz <= 8; dz++) for (int dx = -8; dx <= 8; dx++) {
+                    int distance = Math.max(Math.abs(dx), Math.abs(dz));
+                    if (distance < nearest && civicOccupied.contains(ChunkPos.pack(wx + dx, wz + dz))) nearest = distance;
+                }
+                int natural = heights.surfaceY(wx, wz);
+                int legacy = TownMarketTownBuilder.landscapeY(heights, x, z, floor);
+                int target = TownLandform.relaxedSurface(natural, legacy, nearest, TownLandform.civicWeight(x, z));
+                if (target != legacy) civicColumns.computeIfAbsent(ChunkPos.pack(wx >> 4, wz >> 4), ignored -> new ArrayList<>())
+                        .add(new CivicColumn(wx, wz, natural, legacy, target));
+            }
+        }
+    }
+
+    private void protectCivic(int x1, int z1, int x2, int z2) {
+        if (planningLandscape) return;
+        int minX = Math.max(x1, origin.getX() - CIVIC_PATCH_RADIUS - 9);
+        int maxX = Math.min(x2, origin.getX() + CIVIC_PATCH_RADIUS + 9);
+        int minZ = Math.max(z1, origin.getZ() + TownLandform.CIVIC_NORTH - 39);
+        int maxZ = Math.min(z2, origin.getZ() + TownLandform.CIVIC_SOUTH + 39);
+        for (int z = minZ; z <= maxZ; z++) for (int x = minX; x <= maxX; x++) civicOccupied.add(ChunkPos.pack(x, z));
+    }
+
+    @Override
+    public void finishLandscape() {
+        planningLandscape = false;
     }
 
     private void captureDetail(StructureTemplate source, Identifier id, BlockPos minimum, Vec3i size) {
@@ -236,6 +291,14 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
             }
             kept.add(block);
             var column = new BlockPos(x, y, z);
+            if (heights.gateTown() && y <= 8 && !isSceneryBase(path, materialId)) {
+                thresholdBlocks.computeIfAbsent(id, ignored -> new HashSet<>()).add(column);
+            }
+            if (heights.civicCrossroads() && y <= 14) {
+                var state = net.minecraft.nbt.NbtUtils.readBlockState(net.minecraft.core.registries.BuiltInRegistries.BLOCK,
+                        palette.getCompoundOrEmpty(block.getIntOr("state", 0)));
+                if (!state.isAir()) entranceBlocks.computeIfAbsent(id, ignored -> new HashMap<>()).put(column, state);
+            }
             long key = ChunkPos.pack(x, z);
             occupied.merge(key, column, (first, second) -> first.getY() <= second.getY() ? first : second);
             int groundLayer = path.endsWith("hearth_cottage") ? 3 : 1;
@@ -308,7 +371,7 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
         Key key = new Key(seed, heights.origin(), heights.extent(), heights.farmApproaches(),
                 heights.gradedStreets(), heights.finishedRoads(), heights.connectedFrontages(), heights.furnishedFrontages(),
                 heights.civicLayout(), heights.townHallLayout(), heights.repairLayout(), heights.adaptiveLayout(),
-                heights.contouredLayout(), heights.chapterTwoLayout(), heights.contourStreets());
+                heights.contouredLayout(), heights.chapterTwoLayout(), heights.contourStreets(), heights.civicTerrain(), heights.sixRings(), heights.gateTown(), heights.civicCrossroads());
         return worldPlans.computeIfAbsent(key, ignored -> new TownGenerationPlan(templates, key.seed(), heights));
     }
 
@@ -385,6 +448,9 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
                 MarketOutpostDecorations.nameStockChest(chest, townX);
             }
         }
+        if (civicTerrain) for (CivicColumn column : civicColumns(chunk)) {
+            CivicSurfacePatch.applyGenerated(world, bounds, column);
+        }
         if (!finishedRoads || columns.isEmpty()) return Set.of();
         var placedLogs = new HashSet<BlockPos>();
         scanCanopy(world, columns, (pos, state) -> {
@@ -444,6 +510,7 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
 
     @Override
     public void clearWalkway(int x, int z, int bottom, int top) {
+        protectCivic(x, z, x, z);
         // The latest road design owns the interval. In particular, do not merge a
         // low cut with a high bridge deck and accidentally punch through the deck.
         clearWalkways.computeIfAbsent(ChunkPos.pack(x >> 4, z >> 4), ignored -> new HashMap<>())
@@ -452,6 +519,7 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
 
     @Override
     public void clearAbove(int x, int y, int z) {
+        protectCivic(x, z, x, z);
         clearColumns.computeIfAbsent(ChunkPos.pack(x >> 4, z >> 4), ignored -> new HashMap<>())
                 .merge(ChunkPos.pack(x, z), y, Math::min);
     }
@@ -467,6 +535,7 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
 
     @Override
     public void townFoundation(int x, int z, int bottom, int top) {
+        protectCivic(x, z, x, z);
         townFoundations.computeIfAbsent(ChunkPos.pack(x >> 4, z >> 4), ignored -> new HashMap<>())
                 .merge(ChunkPos.pack(x, z), new FoundationColumn(bottom, top), (old, next) ->
                         new FoundationColumn(Math.min(old.bottom(), next.bottom()), Math.max(old.top(), next.top())));
@@ -513,6 +582,104 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
     }
 
     @Override
+    public TownMarketTownBuilder.AuthoredEntrance authoredEntrance(Identifier id, Vec3i size, Rotation rotation,
+                                                                  Mirror mirror, BlockPos door, Direction front) {
+        var walkway = new HashMap<BlockPos, BlockState>();
+        Direction across = front.getClockWise();
+        entranceBlocks.getOrDefault(id, Map.of()).forEach((pos, state) -> {
+            BlockPos delta = TownMarketTownBuilder.districtLocal(pos, size, rotation, mirror).subtract(door);
+            int forward = delta.getX() * front.getStepX() + delta.getZ() * front.getStepZ();
+            int lateral = delta.getX() * across.getStepX() + delta.getZ() * across.getStepZ();
+            if (forward > 0 && Math.abs(lateral) <= 1) {
+                walkway.put(new BlockPos(forward, delta.getY(), lateral), state);
+            }
+        });
+        // An explicitly audited outlet can itself stand on a descending stair or
+        // slab. Keep the handoff at that grade rather than one full block higher.
+        int level = 0;
+        if (TownMarketTownBuilder.r5DistrictOutlet(id.getPath().substring(id.getPath().lastIndexOf('/') + 1)) != null) {
+            var support = entranceBlocks.getOrDefault(id, Map.of()).get(
+                    inverseDistrictLocal(door.below(), size, rotation, mirror));
+            if (support != null && hasHalfStep(support)) level = -1;
+        }
+        int length = 0;
+        for (int step = 1; step <= Math.max(size.getX(), size.getZ()); step++) {
+            Integer next = null;
+            for (int y = Math.floorDiv(level, 2); y >= Math.floorDiv(level, 2) - 2; y--) {
+                BlockState state = walkway.get(new BlockPos(step, y, 0));
+                if (state == null || !isEntranceSurface(state)) continue;
+                boolean half = hasHalfStep(state);
+                int height = 2 * (y + 1) - (half ? 1 : 0);
+                if (Math.abs(level - height) > 2) continue;
+                BlockState head = walkway.get(new BlockPos(step, y + 1, 0));
+                if ((head == null || head.getBlock() instanceof net.minecraft.world.level.block.FenceGateBlock)
+                        && !walkway.containsKey(new BlockPos(step, y + 2, 0))) {
+                    next = height;
+                    break;
+                }
+            }
+            if (next == null) break;
+            level = next;
+            length = step;
+        }
+        Set<BlockPos> protectedColumns = new HashSet<>();
+        int landing = Math.floorDiv(level - 1, 2);
+        walkway.forEach((pos, state) -> {
+            // Only preserve material at foot/head level. A porch roof above an empty
+            // column must not prevent us from putting a landing underneath it.
+            if (pos.getY() >= landing && pos.getY() <= landing + 2
+                    && !state.is(Blocks.GRASS_BLOCK) && !state.is(Blocks.DIRT)) {
+                protectedColumns.add(pos.atY(0));
+            }
+        });
+        return new TownMarketTownBuilder.AuthoredEntrance(length, 2 * door.getY() + level, protectedColumns);
+    }
+
+    private static boolean hasHalfStep(BlockState state) {
+        return state.getBlock() instanceof net.minecraft.world.level.block.StairBlock
+                && state.getValue(net.minecraft.world.level.block.StairBlock.HALF)
+                == net.minecraft.world.level.block.state.properties.Half.BOTTOM
+                || state.getBlock() instanceof net.minecraft.world.level.block.SlabBlock
+                && state.getValue(net.minecraft.world.level.block.SlabBlock.TYPE)
+                == net.minecraft.world.level.block.state.properties.SlabType.BOTTOM;
+    }
+
+    private static BlockPos inverseDistrictLocal(BlockPos pos, Vec3i size, Rotation rotation, Mirror mirror) {
+        boolean turned = rotation == Rotation.CLOCKWISE_90 || rotation == Rotation.COUNTERCLOCKWISE_90;
+        var rotatedSize = turned ? new Vec3i(size.getZ(), size.getY(), size.getX()) : size;
+        var inverse = rotation == Rotation.CLOCKWISE_90 ? Rotation.COUNTERCLOCKWISE_90
+                : rotation == Rotation.COUNTERCLOCKWISE_90 ? Rotation.CLOCKWISE_90 : rotation;
+        var local = TownMarketTownBuilder.districtLocal(pos, rotatedSize, inverse, Mirror.NONE);
+        return TownMarketTownBuilder.districtLocal(local, size, Rotation.NONE, mirror);
+    }
+
+    private static boolean isEntranceSurface(BlockState state) {
+        return !state.is(Blocks.GRASS_BLOCK) && !state.is(Blocks.DIRT)
+                && !state.is(Blocks.COARSE_DIRT) && !state.is(Blocks.ROOTED_DIRT)
+                && (state.getBlock() instanceof net.minecraft.world.level.block.StairBlock
+                || state.getBlock() instanceof net.minecraft.world.level.block.SlabBlock
+                || state.is(Blocks.DIRT_PATH)
+                || state.isCollisionShapeFullBlock(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO));
+    }
+
+    @Override
+    public Set<BlockPos> thresholdObstructions(Identifier id, Vec3i size, Rotation rotation, Mirror mirror,
+                                                BlockPos door, Direction front) {
+        var result = new HashSet<BlockPos>();
+        var across = front.getClockWise();
+        for (var block : thresholdBlocks.getOrDefault(id, Set.of())) {
+            var local = TownMarketTownBuilder.districtLocal(block, size, rotation, mirror).subtract(door);
+            int step = local.getX() * front.getStepX() + local.getZ() * front.getStepZ();
+            int side = local.getX() * across.getStepX() + local.getZ() * across.getStepZ();
+            // Preserve authored stairs, posts and railings; overhangs above headroom are fine.
+            if (step > 0 && Math.abs(side) == 1 && local.getY() >= -1 && local.getY() <= 1) {
+                result.add(new BlockPos(step, 0, side));
+            }
+        }
+        return result;
+    }
+
+    @Override
     public List<BlockPos> foundation(Identifier id) {
         return foundations.getOrDefault(id, List.of());
     }
@@ -532,6 +699,7 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
     }
 
     private void add(int x1, int z1, int x2, int z2, Placement placement) {
+        protectCivic(x1, z1, x2, z2);
         for (int x = x1 >> 4; x <= x2 >> 4; x++) {
             for (int z = z1 >> 4; z <= z2 >> 4; z++) {
                 chunks.computeIfAbsent(ChunkPos.pack(x, z), ignored -> new ArrayList<>()).add(placement);
@@ -542,7 +710,7 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
     private record Key(long seed, BlockPos origin, int extent, boolean farmApproaches, boolean gradedStreets,
                        boolean finishedRoads, boolean connectedFrontages, boolean furnishedFrontages,
                        boolean civicLayout, boolean townHallLayout, boolean repairLayout, boolean adaptiveLayout,
-                       boolean contouredLayout, boolean chapterTwoLayout, boolean contourStreets) {
+                       boolean contouredLayout, boolean chapterTwoLayout, boolean contourStreets, boolean civicTerrain, boolean sixRings, boolean gateTown, boolean civicCrossroads) {
     }
 
     private interface Placement {
@@ -564,7 +732,13 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
         }
     }
 
-    private record Template(Identifier id, BlockPos origin, Rotation rotation, Mirror mirror, long seed) implements Placement {
+    List<Template> placementsOf(Identifier id) {
+        return chunks.values().stream().flatMap(List::stream)
+                .filter(p -> p instanceof Template t && t.id().equals(id))
+                .map(Template.class::cast).distinct().toList();
+    }
+
+    record Template(Identifier id, BlockPos origin, Rotation rotation, Mirror mirror, long seed) implements Placement {
         @Override
         public void place(WorldGenLevel world, BoundingBox bounds, TownMarketTownBuilder.TemplatePlacer templates,
                           BlockPos.MutableBlockPos cursor) {

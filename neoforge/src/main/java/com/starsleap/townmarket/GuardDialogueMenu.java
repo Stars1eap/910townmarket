@@ -86,7 +86,7 @@ public final class GuardDialogueMenu extends TownMarketMenu {
             case 10 -> character.work().reply();
             case 11 -> TownVisits.registered(player)
                     ? "沿主路进入中央广场，市政厅就在两座交易所中间。"
-                    : "先到南边或北边的边境登记站办登记，再走主路去中央广场。";
+                    : "先" + MarketTownPlacement.registrationAdvice(player.level().getServer().overworld()) + "，再走主路去中央广场。";
             case 12 -> character.past().reply();
             case 13 -> "我收下你的心意。等我交班，我会把东西送到公共仓里。";
             case 15 -> TownCharacters.offDuty(guard).reply();

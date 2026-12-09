@@ -502,7 +502,7 @@ public final class MarketGuideMenu extends TownMarketMenu {
                     adminEntry(
                             "admin:outposts:force-teleport-world-town",
                             "传送到主世界城镇",
-                            "传送到主世界北门外道路，新布局从路尽头向南步行至边检站。",
+                            "传送到主世界北门外道路，从路尽头向南步行办理访客登记。",
                             Items.ENDER_PEARL
                     ),
                     adminEntry(

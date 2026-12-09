@@ -132,3 +132,11 @@ def townChapterTest = tasks.register('townChapterTest', JavaExec) {
     mainClass = 'com.starsleap.townmarket.TownChapterTest'
 }
 tasks.named('check') { dependsOn townChapterTest }
+
+def townPatrolSquadTest = tasks.register('townPatrolSquadTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    classpath = sourceSets.test.output + sourceSets.main.runtimeClasspath
+    mainClass = 'com.starsleap.townmarket.TownPatrolSquadTest'
+}
+tasks.named('check') { dependsOn townPatrolSquadTest }

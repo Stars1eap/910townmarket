@@ -4,6 +4,7 @@
   "message.townmarket910.enter_town": "You have entered the town.",
   "message.townmarket910.enter_town.rules": "Please follow the town rules.",
   "message.townmarket910.enter_town.register": "Register at the border tower on the north or south road.",
+  "message.townmarket910.enter_town.register_gate": "Register with the gate guard at the north or south entrance.",
   "message.townmarket910.enter_town.guard_warning": "Town guards warn and attack unregistered visitors inside the walls.",
   "gui.townmarket910.people_journal": "Town contacts",
   "itemGroup.townmarket910": "910 Market",

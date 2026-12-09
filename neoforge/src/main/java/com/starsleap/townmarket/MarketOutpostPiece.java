@@ -28,6 +28,10 @@ public final class MarketOutpostPiece extends StructurePiece {
     private static final String FURNISHED_FRONTAGES_KEY = "FurnishedFrontages";
     private static final String CIVIC_LAYOUT_KEY = "CivicLayout";
     private static final String TOWN_HALL_LAYOUT_KEY = "TownHallLayout";
+    private static final String SIX_RINGS_KEY = "SixRings";
+    private static final String CIVIC_CROSSROADS_KEY = "CivicCrossroads";
+    private static final String GATE_TOWN_KEY = "GateTown";
+    private static final String CIVIC_TERRAIN_KEY = "CivicTerrain";
     private static final String CONTOUR_STREETS_KEY = "ContourStreets";
     private static final String CONTOURED_LAYOUT_KEY = "ContouredLayout";
     private static final String ADAPTIVE_LAYOUT_KEY = "AdaptiveLayout";
@@ -87,7 +91,11 @@ public final class MarketOutpostPiece extends StructurePiece {
                 tag.getBooleanOr(ADAPTIVE_LAYOUT_KEY, false),
                 tag.getBooleanOr(CONTOURED_LAYOUT_KEY, false),
                 tag.getBooleanOr(CHAPTER_TWO_KEY, false),
-                tag.getBooleanOr(CONTOUR_STREETS_KEY, false)
+                tag.getBooleanOr(CONTOUR_STREETS_KEY, false),
+                tag.getBooleanOr(CIVIC_TERRAIN_KEY, false),
+                tag.getBooleanOr(SIX_RINGS_KEY, false),
+                tag.getBooleanOr(GATE_TOWN_KEY, false),
+                tag.getBooleanOr(CIVIC_CROSSROADS_KEY, false)
         );
     }
 
@@ -148,6 +156,10 @@ public final class MarketOutpostPiece extends StructurePiece {
             if (heights.townHallLayout()) tag.putBoolean(TOWN_HALL_LAYOUT_KEY, true);
             if (heights.adaptiveLayout()) tag.putBoolean(ADAPTIVE_LAYOUT_KEY, true);
             if (heights.chapterTwoLayout()) tag.putBoolean(CHAPTER_TWO_KEY, true);
+            if (heights.sixRings()) tag.putBoolean(SIX_RINGS_KEY, true);
+            if (heights.civicCrossroads()) tag.putBoolean(CIVIC_CROSSROADS_KEY, true);
+            if (heights.gateTown()) tag.putBoolean(GATE_TOWN_KEY, true);
+            if (heights.civicTerrain()) tag.putBoolean(CIVIC_TERRAIN_KEY, true);
             if (heights.contourStreets()) tag.putBoolean(CONTOUR_STREETS_KEY, true);
             if (heights.contouredLayout()) tag.putBoolean(CONTOURED_LAYOUT_KEY, true);
             if (heights.repairLayout()) tag.putBoolean(REPAIR_LAYOUT_KEY, true);
