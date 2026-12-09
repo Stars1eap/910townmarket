@@ -20,6 +20,11 @@ if hashlib.sha256(old.read_bytes()).hexdigest() != '655da15a704a19962af173b56d24
     raise SystemExit('Published Friend fixture was modified')
 
 
+published_r1 = old.with_name('townmarket910-friend-0.0.6-special-friend-r1.jar')
+if hashlib.sha256(published_r1.read_bytes()).hexdigest() != '8228f9ce30bb3d9e38ad006ed900d35caaacad75755032df55e301f49dfe0f39':
+    raise SystemExit('Delivered Friend r1 fixture was modified')
+
+
 def runtime_jar(module):
     jars = [p for p in (root / module / 'build/libs').glob('*.jar') if not p.name.endswith('-sources.jar')]
     if len(jars) != 1:
@@ -28,7 +33,8 @@ def runtime_jar(module):
 
 
 core, friend = runtime_jar('neoforge'), runtime_jar('friend')
-cases = {'core': [core], 'published-friend': [core, old], 'current-friend': [core, friend]}
+cases = {'core': [core], 'published-friend': [core, old],
+         'delivered-friend-r1': [core, published_r1], 'current-friend': [core, friend]}
 if args.guide_me:
     cases['current-friend-ae2'] = [core, friend, *sorted((root / 'libs').glob('appliedenergistics2-*.jar')), args.guide_me]
 args.output.mkdir(parents=True, exist_ok=False)

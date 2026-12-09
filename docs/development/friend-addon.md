@@ -2,6 +2,8 @@
 
 `0.0.6-r10` 是包含 Friend API 1 的主线测试候选，Friend 不是主包的必装依赖。候选构建见 [GitHub Actions](https://github.com/Stars1eap/townmarket910/actions/workflows/build.yml)；旧正式版不会随源码更新而改变。
 
+城市版主包文件名是 `townmarket910-neoforge-0.0.6-r10-city.jar`，内部版本仍为 `0.0.6-r10`；替换旧主包，不要同时保留两件。已交付的 r1 和更早独立 Friend 原件会分别与候选主包启动回归。
+
 ## 依赖与安装组合
 
 | 组件 | 模组 ID / 版本 | 前置与限制 |
@@ -21,4 +23,4 @@
 
 Friend 默认配置只会写进当前世界的 `data/townmarket910/config/special-friend.properties`，变更启用状态后重启。专属配方、剧情定义在附属包；老物品 ID、共享结算和剧情执行仍由主包提供，避免旧物品注册缺失。
 
-目前的启动验证覆盖主包单装、未重编的旧 Friend、新 Friend、新 Friend 加 AE2/GuideME。它不等于实际客户端剧情、无线终端或真实库存交易、以及带未结订单的旧档迁移已经验收。
+基础 r10 的启动验证覆盖主包单装、未重编的旧 Friend、新 Friend、新 Friend 加 AE2/GuideME。城市版产物以该提交的 Actions 或对应的独立验证记录为准。它不等于实际客户端剧情、无线终端或真实库存交易、以及带未结订单的旧档迁移已经验收。

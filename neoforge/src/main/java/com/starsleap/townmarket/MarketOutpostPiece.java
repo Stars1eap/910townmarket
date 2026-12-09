@@ -30,6 +30,7 @@ public final class MarketOutpostPiece extends StructurePiece {
     private static final String TOWN_HALL_LAYOUT_KEY = "TownHallLayout";
     private static final String SIX_RINGS_KEY = "SixRings";
     private static final String LIVED_IN_TOWN_KEY = "LivedInTown";
+    private static final String LARGE_CITY_KEY = "LargeCity";
     private static final String RURAL_SETTLEMENTS_KEY = "RuralSettlements";
     private static final String TERRACE_STREETS_KEY = "TerraceStreets";
     private static final String CIVIC_CROSSROADS_KEY = "CivicCrossroads";
@@ -104,7 +105,8 @@ public final class MarketOutpostPiece extends StructurePiece {
                 tag.getBooleanOr(CIVIC_CROSSROADS_KEY, false),
                 tag.getBooleanOr(LIVED_IN_TOWN_KEY, false),
                 tag.getBooleanOr(TERRACE_STREETS_KEY, false),
-                tag.getBooleanOr(RURAL_SETTLEMENTS_KEY, false)
+                tag.getBooleanOr(RURAL_SETTLEMENTS_KEY, false),
+                tag.getBooleanOr(LARGE_CITY_KEY, false)
         );
     }
 
@@ -168,6 +170,7 @@ public final class MarketOutpostPiece extends StructurePiece {
             if (heights.chapterTwoLayout()) tag.putBoolean(CHAPTER_TWO_KEY, true);
             if (heights.sixRings()) tag.putBoolean(SIX_RINGS_KEY, true);
             if (heights.livedInTown()) tag.putBoolean(LIVED_IN_TOWN_KEY, true);
+            if (heights.largeCity()) tag.putBoolean(LARGE_CITY_KEY, true);
             if (heights.ruralSettlements()) tag.putBoolean(RURAL_SETTLEMENTS_KEY, true);
             if (heights.terraceStreets()) tag.putBoolean(TERRACE_STREETS_KEY, true);
             if (heights.civicCrossroads()) tag.putBoolean(CIVIC_CROSSROADS_KEY, true);

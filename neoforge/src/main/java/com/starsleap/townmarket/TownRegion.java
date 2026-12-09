@@ -8,7 +8,13 @@ public enum TownRegion {
     MARKET(3, "market", 0xFFD28D),
     NORTH_VILLAGE(4, "north_village", 0xDACC85),
     SOUTH_VILLAGE(5, "south_village", 0xDACC85),
-    HARBOR(6, "harbor", 0x9ED5DE);
+    HARBOR(6, "harbor", 0x9ED5DE),
+    INNER_CIVIC(7, "inner_civic", 0xFFD28D),
+    INNER_RESIDENTIAL(8, "inner_residential", 0xF3ADCB),
+    INNER_INDUSTRY(9, "inner_industry", 0xD6AB83),
+    OUTER_FIELDS(10, "outer_fields", 0xDACC85),
+    OUTER_BORDER(11, "outer_border", 0xB5C4CD),
+    OUTER_ROAD(12, "outer_road", 0xABCFAC);
 
     private final int id;
     private final String key;

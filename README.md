@@ -110,7 +110,7 @@
 
 | 想玩什么 | 装哪些 JAR |
 | --- | --- |
-| 基础城镇与市场 | 主包 `townmarket910-neoforge-0.0.6-r10.jar` 可以单装。 |
+| 基础城镇与市场 | 主包 `townmarket910-neoforge-0.0.6-r10-city.jar` 可以单装。 |
 | Friend 剧情、委托、循环夜市 | 同一个 `r10` 主包，加 `townmarket910-friend-0.0.6-special-friend-r1.jar`；之前的独立 `0.0.6-special-friend` 也通过了启动验证，无需为 `r10` 重下。 |
 | Friend + AE2 联动 | 上述组合再加 AE2 `26.3.2-alpha` 与 GuideME `26.3.7-alpha`（启动验证用组合）。 |
 
@@ -127,3 +127,9 @@
 | 报告问题、提出建议或从源码构建 | [GitHub Issues](https://github.com/Stars1eap/townmarket910/issues) · [贡献与构建指南](CONTRIBUTING.md) |
 
 项目入口：[文档总览](docs/README.md) · [完整更新日志](CHANGELOG.md) · [CC0-1.0 许可证](LICENSE)。
+
+### r10 大城市布局
+
+- 主包文件以 `-r10-city.jar` 结尾，加载器版本仍为 `0.0.6-r10`，内含 Friend API 1。请移走 `-r9.jar` 或旧的 `-r10.jar`，不要和新主包同时安装。Friend 仍为可选独立 JAR。
+- 新存档使用布局 20。中央市政厅、交易所与四向街道保持原布局；其他模板先做覆盖补位，住宅和街区服务可以重复。实际地块随地形、道路、城墙和水域变化。没有天然泊位时会尝试在干地开建花船船坞。
+- 进入城门及各环会显示居中的区域牌匾。旧布局不会自动重铺；服务器升级先备份，在存档副本上验证。

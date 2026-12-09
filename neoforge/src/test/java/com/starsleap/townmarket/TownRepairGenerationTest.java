@@ -57,7 +57,7 @@ public final class TownRepairGenerationTest {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
         registerBlocks();
-        if (args.length > 1 || (args.length == 1 && !List.of("flat", "rolling", "bay", "two_rivers").contains(args[0]))) {
+        if (args.length > 1 || (args.length == 1 && !List.of("flat", "rolling", "bay", "two_rivers").contains(args[0].replaceFirst("^city_", "")))) {
             throw new IllegalArgumentException("Expected no argument (shared checks) or one terrain: flat, rolling, bay, two_rivers");
         }
         Path directory = Files.createTempDirectory("910-repair-generation-");
@@ -74,7 +74,7 @@ public final class TownRepairGenerationTest {
                 checkAdaptiveTiling();
                 checkBlueprintAudit(templates);
             } else {
-                checkTown(templates, args[0]);
+                checkTown(templates, args[0].replaceFirst("^city_", ""), args[0].startsWith("city_"));
             }
         } finally {
             try (var paths = Files.walk(directory)) {
@@ -125,10 +125,14 @@ public final class TownRepairGenerationTest {
         MarketTownPlacement.writeAdaptiveLayout(a, flat);
         require(MarketTownPlacement.readLayout(b) == null, "layout", "a new world picked up another world's layout");
         MarketTownPlacement.writeAdaptiveLayout(b, coast);
-        require(MarketTownPlacement.readLayout(a).equals(new MarketTownPlacement.Layout("19", flat.origin(), flat.extent())),
+        require(MarketTownPlacement.readLayout(a).equals(new MarketTownPlacement.Layout("20", flat.origin(), flat.extent())),
                 "layout", "the reloaded flat world changed site or size");
-        require(MarketTownPlacement.readLayout(b).equals(new MarketTownPlacement.Layout("19", coast.origin(), coast.extent())),
+        require(MarketTownPlacement.readLayout(b).equals(new MarketTownPlacement.Layout("20", coast.origin(), coast.extent())),
                 "layout", "the coastal size did not survive independently");
+        var previousR10 = root.resolve("layout-19");
+        AtomicFiles.writeString(previousR10.resolve("data/townmarket910/compact-town-layout"), "19\n5171 72 -225\n992\n", false);
+        require(MarketTownPlacement.readLayout(previousR10).equals(new MarketTownPlacement.Layout("19", flat.origin(), flat.extent())),
+                "layout", "the previous r10 layout must not be upgraded implicitly");
         var preview = root.resolve("layout-six-rings");
         AtomicFiles.writeString(preview.resolve("data/townmarket910/compact-town-layout"), "14\n5171 72 -225\n992\n", false);
         require(MarketTownPlacement.readLayout(preview).equals(new MarketTownPlacement.Layout("14", flat.origin(), flat.extent())),
@@ -272,7 +276,7 @@ public final class TownRepairGenerationTest {
         System.out.println("Civic surface, conflict rejection, rollback journal and world isolation checked");
     }
 
-    private static void checkTown(StructureTemplateManager templates, String terrain) {
+    private static void checkTown(StructureTemplateManager templates, String terrain, boolean city) {
         var origin = new BlockPos(10000, 72, 10000);
         int extent = MarketOutpostStructure.adaptiveExtent(terrain.equals("flat") ? 100 : 82,
                 terrain.equals("flat") ? 0 : 27, terrain.equals("bay") ? 1248 : 0);
@@ -301,6 +305,10 @@ public final class TownRepairGenerationTest {
         }
         var fixture = new MarketTownHeightGrid(origin, step, grid, heights, ground, extent, harbor,
                 true, true, true, true, true, true, true, true, true, true, true, true);
+        if (city) {
+            checkCity(templates, fixture.withLargeCity(), terrain);
+            return;
+        }
         var plan = TownGenerationPlan.get(templates, 1048912L + terrain.hashCode(), fixture.withCivicTerrain());
         int columns = 0;
         for (int dz = -9; dz <= 9; dz++) for (int dx = -9; dx <= 9; dx++) {
@@ -510,6 +518,72 @@ public final class TownRepairGenerationTest {
             require(blocks.open(pos) && !blocks.at(pos.below()).isAir(), terrain, "routine " + entry.getKey() + " has no walkable pad at " + pos);
         }
         System.out.println("Chapter works and routine posts: " + terrain + ", " + posts.keySet().stream().filter(k -> k.startsWith("routine:")).count() + " secondary posts");
+    }
+
+    private static void checkCity(StructureTemplateManager templates, MarketTownHeightGrid grid, String terrain) {
+        var plan = TownGenerationPlan.get(templates, 2934123L, grid);
+        var world = grid.origin();
+        var homes = List.of("cherry_farmhouse", "strawberry_cottage", "hearth_cottage", "barrel_cabin",
+                "farm_cottage_1", "farm_cottage_2", "medieval_residential", "medieval_field_cottage", "sakura_cottage");
+        var counts = new int[4];
+        for (String name : homes) for (var lot : plan.placementsOf(importedId(name))) {
+            int x = lot.origin().getX() - world.getX(), z = lot.origin().getZ() - world.getZ();
+            if (TownMarketTownBuilder.terrainWallDistance(grid, x, z) < 0) counts[(x < 0 ? 0 : 2) + (z < 0 ? 0 : 1)]++;
+        }
+        var facilities = List.of("warehouse_forge", "bandel_tavern", "medieval_grand_warehouse", "medieval_bakery",
+                "tea_house", "grand_medieval_tavern", "grand_guild_warehouse", "airship_station_tower");
+        long services = facilities.stream().filter(name -> plan.placementsOf(importedId(name)).stream().anyMatch(lot ->
+                TownMarketTownBuilder.terrainWallDistance(grid, lot.origin().getX() - world.getX(),
+                        lot.origin().getZ() - world.getZ()) < 0)).count();
+        long industries = plan.npcPosts().keySet().stream().filter(k -> k.startsWith("industry_yard:")).count();
+        boolean airship = plan.placementsOf(importedId("airship_short_wing")).stream()
+                .anyMatch(lot -> lot.origin().getY() >= world.getY() + 28);
+        boolean cherry = !plan.placementsOf(importedId("cherry_park_tree")).isEmpty();
+        System.out.printf("city %s: homes by quadrant %s; services %d; industry %d; skyship %s; cherry park %s%n",
+                terrain, java.util.Arrays.toString(counts), services, industries, airship, cherry);
+        var missing = new java.util.ArrayList<String>();
+        try (var files = java.nio.file.Files.walk(java.nio.file.Path.of("src/main/resources/data/townmarket910/structure"))) {
+            var root = java.nio.file.Path.of("src/main/resources/data/townmarket910/structure");
+            files.filter(path -> path.toString().endsWith(".nbt")).sorted().forEach(path -> {
+                String key = root.relativize(path).toString().replace('\\', '/').replace(".nbt", "");
+                if (plan.placementsOf(net.minecraft.resources.Identifier.fromNamespaceAndPath("townmarket910", key)).isEmpty()) missing.add(key);
+            });
+        } catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
+        require(missing.isEmpty(), terrain, "missing blueprints: " + missing);
+        require(java.util.Arrays.stream(counts).min().orElse(0) >= 10, terrain, "a city quadrant has fewer than ten homes");
+        require(services >= 6, terrain, "fewer than six distinct service blueprints inside the walls");
+        require(industries >= 8, terrain, "fewer than eight connected production yards");
+        require(airship && cherry, terrain, "missing airborne airship or authored cherry park");
+        require(plan.placementsOf(importedId("town_hall")).size() == 4 && plan.placementsOf(importedId("civic_exchange")).size() == 4,
+                terrain, "the mirrored market precinct was not kept");
+        for (var id : TownBlueprintCatalog.IDS) {
+            if (!TownBlueprintCatalog.residence(id)) continue;
+            var outlet = TownBlueprintCatalog.outlet(TownBlueprintCatalog.name(id));
+            require(outlet != null, terrain, "unclassified residential entry: " + id);
+            for (var placed : plan.placementsOf(id)) {
+                var face = placed.rotation().rotate(placed.mirror().mirror(outlet.outward()));
+                require(face.getAxis() == Direction.Axis.Z, terrain, "residential entry does not face north or south: " + id);
+            }
+        }
+        var regions = TownRegionIndex.from(world, grid, java.util.Map.of(), null);
+        int gate = TownMarketTownBuilder.landscapeGate(grid, false);
+        require(regions.sample(0, world.getY(), gate, world.getY()) == TownRegion.SOUTH_GATE, terrain, "no south gate plaque");
+        require(regions.sample(0, world.getY(), 0, world.getY()) == TownRegion.INNER_CIVIC, terrain, "no civic ring plaque");
+        for (int d : new int[]{100, 183, 221}) {
+            int z = gate + d;
+            int x = TownMarketTownBuilder.farmApproachX(grid, gate, z);
+            var expected = d < 176 ? TownRegion.OUTER_FIELDS : d < 195 ? TownRegion.OUTER_BORDER : TownRegion.OUTER_ROAD;
+            require(regions.sample(x, world.getY(), z, world.getY()) == expected, terrain, "wrong outer ring plaque: " + d);
+        }
+        if (terrain.equals("flat")) {
+            var blocks = new TerrainSnapshot(plan, templates, grid);
+            checkCivicWings(templates, grid, blocks, terrain);
+            checkGeneratedBlueprintOutlets(templates, plan, blocks, terrain);
+        }
+    }
+
+    private static net.minecraft.resources.Identifier importedId(String name) {
+        return net.minecraft.resources.Identifier.fromNamespaceAndPath("townmarket910", "imported/" + name);
     }
 
     private static void checkGateTown(StructureTemplateManager templates, MarketTownHeightGrid grid, String terrain) {

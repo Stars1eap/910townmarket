@@ -419,8 +419,10 @@ final class TownMarketTownBuilder {
                 }
             }
             buildHarbor(city);
+            if (city.terrain.largeCity() && !placeLargeCherryPark(city)) buildCherryPark(city);
             if (city.terrain.contourStreets()) buildContourCollectors(city, random.fork());
             else if (city.terrain.adaptiveLayout()) buildDistrictCollectors(city);
+            if (city.terrain.largeCity()) buildLargeCityServices(city, random.fork());
             if (city.terrain.sixRings()) {
                 buildExchangeAnnex(city, random.fork());
                 buildCivicFunctions(city, random.fork());
@@ -429,9 +431,14 @@ final class TownMarketTownBuilder {
                 buildChapterFallbackStations(city);
                 buildChapterWorks(city);
             }
-            if (city.landscaped() && !city.terrain.sixRings() && !city.terrain.livedInTown()) placeSkyAirship(city);
+            if (city.terrain.largeCity() || city.landscaped() && !city.terrain.sixRings() && !city.terrain.livedInTown()) {
+                placeSkyAirship(city);
+            }
+            if (city.terrain.largeCity()) buildShoreNeighborhoodStreets(city);
             if (city.terrain.terraceStreets()) buildTerraceLinks(city);
+            if (city.terrain.largeCity()) buildCompleteBlueprintDistricts(city, random.fork());
             if (city.terrain.sixRings()) buildSixRingDistricts(city, random.fork());
+            else if (city.terrain.largeCity()) buildLargeCityNeighborhoods(city, random);
             else if (city.terrain.contourStreets()) buildContourNeighborhoods(city, random);
             else if (city.terrain.adaptiveLayout()) buildAdaptiveNeighborhoods(city, random);
             else if (city.terrain.wide()) buildOuterNeighborhoods(city, random);
@@ -450,7 +457,9 @@ final class TownMarketTownBuilder {
                 city.paintPlannedRoads();
                 if (city.gradedStreets()) connectBuildingFrontages(city);
             }
-            if (city.expanded() && city.terrain.wide() && !city.terrain.sixRings()) buildProductionBelt(city, random);
+            if (city.expanded() && city.terrain.wide() && !city.terrain.sixRings() && !city.terrain.largeCity()) {
+                buildProductionBelt(city, random);
+            }
             if (!city.terrain.sixRings()) buildTownAmenities(city);
         }
         placeRoadJunctionPlazas(city, random);
@@ -491,6 +500,10 @@ final class TownMarketTownBuilder {
             planGroundGuards(city);
             if (city.terrain.gateTown()) planCivicPatrols(city);
             if (city.terrain.terraceStreets()) planMarketWatch(city);
+        }
+        if (city.terrain.largeCity()) {
+            var missing = TownBlueprintCatalog.IDS.stream().filter(id -> !city.templatePlacer.hasPlaced(id)).toList();
+            if (!missing.isEmpty()) TownMarketMod.LOGGER.warn("910 city at {} could not fit these blueprints: {}", city.floor, missing);
         }
         return floor.offset(0, 1, -10);
     }
@@ -627,6 +640,7 @@ final class TownMarketTownBuilder {
 
     static List<Identifier> templateIds(MarketTownHeightGrid terrain) {
         List<Identifier> ids = new ArrayList<>();
+        if (terrain.largeCity()) ids.addAll(TownBlueprintCatalog.IDS);
         ids.add(CENTRAL_TRADING_HALL);
         ids.add(WATCHTOWER_COTTAGE);
         ids.add(TOWN_GATE);
@@ -1318,7 +1332,10 @@ final class TownMarketTownBuilder {
         int side = Integer.signum(ruinHillX(city.terrain));
         int x = -side * 85;
         int z = 64;
-        int ground = city.maxGround(x - 24, x + 24, z - 24, z + 24);
+        int ground = city.terrain.largeCity()
+                ? Math.max(0, city.maxGround(x - size.getZ() / 2, x + size.getZ() / 2,
+                        z - size.getX() / 2, z + size.getX() / 2))
+                : city.maxGround(x - 24, x + 24, z - 24, z + 24);
         Rotation rotation = side > 0 ? Rotation.CLOCKWISE_90 : Rotation.COUNTERCLOCKWISE_90;
         BlockPos anchor = city.floor.offset(x - size.getZ() / 2, ground + 45, z - size.getX() / 2);
         city.templatePlacer.place(id, anchor, rotation, city.bounds, RandomSource.create(anchor.asLong()));
@@ -1380,9 +1397,10 @@ final class TownMarketTownBuilder {
         if (city.terrain.civicLayout()) {
             placeDistrictLot(city, new DistrictLot("cattle_barn", 126, 99, Rotation.NONE, null), false);
             placeDistrictLot(city, new DistrictLot("earth_tree_statue", 48, 51, Rotation.NONE, null), false);
-            buildCherryPark(city);
+            if (!city.terrain.largeCity()) buildCherryPark(city);
         }
         for (DistrictLot lot : DISTRICT_LOTS) {
+            if (city.terrain.largeCity() && isLargeCityService(lot)) continue;
             if (city.terrain.civicLayout() && lot.name().equals("trading_hall")) continue;
             if (city.terrain.civicLayout() && lot.name().equals("leviathan_lighthouse")) continue;
             if (city.terrain.civicLayout() && lot.name().equals("stone_brick_clocktower")) {
@@ -1490,7 +1508,7 @@ final class TownMarketTownBuilder {
         int extent = Math.abs(city.gate(true));
         var layout = new SplittableRandom(random.nextLong());
         for (int side : new int[]{-1, 1}) {
-            for (var guide : TownNeighborhoodStreets.corridors(extent, layout.split(), city.terrain.sixRings())) {
+            for (var guide : TownNeighborhoodStreets.corridors(extent, layout.split(), city.terrain.sixRings() || city.terrain.largeCity())) {
                 // Shorten at rough ground instead of forcing the same town length on both flanks.
                 for (int retreat : new int[]{0, 19, 42, 64}) {
                     int reach = guide.reach() - retreat;
@@ -1502,6 +1520,26 @@ final class TownMarketTownBuilder {
                         addCollector(city, route, city.collectors.size());
                         break;
                     }
+                }
+            }
+        }
+    }
+
+    private static void buildShoreNeighborhoodStreets(Builder city) {
+        if (city.terrain.harbor() == null) return;
+        var shore = city.terrain.harbor();
+        int side = shore.x() < 0 ? -1 : 1;
+        int radius = Math.abs(city.gate(shore.z() < 0));
+        // Follow the dry shoulders on either side of the harbor inlet. A short branch
+        // can join an existing collector rather than forcing a new road across water.
+        for (int end : new int[]{-1, 1}) {
+            for (int distance : new int[]{119, 151, 184, 216}) {
+                int row = shore.z() + end * distance;
+                if (Math.abs(row) >= radius - 27) continue;
+                for (int reach : new int[]{Math.min(radius, 237), 187, 135, 92}) {
+                    var guide = new TownNeighborhoodStreets.Corridor(row, reach, -end * 3, end * 6, end * 12);
+                    var route = city.planContourCollector(side * reach, guide.center(reach), guide);
+                    if (route != null) { addCollector(city, route, city.collectors.size()); break; }
                 }
             }
         }
@@ -1563,6 +1601,333 @@ final class TownMarketTownBuilder {
 
     private static final List<String> DISTRICT_HOUSES = List.of("cherry_farmhouse", "strawberry_cottage", "hearth_cottage",
             "barrel_cabin", "farm_cottage_1", "farm_cottage_2");
+
+    private static boolean isLargeCityService(DistrictLot lot) {
+        return isCoreRole(lot.role()) || switch (lot.name()) {
+            case "grand_medieval_tavern", "grand_guild_warehouse", "airship_station_tower", "sculk_temple" -> true;
+            default -> false;
+        };
+    }
+
+    private static void buildLargeCityServices(Builder city, RandomSource random) {
+        var sites = parcelFronts(city, random, true);
+        for (DistrictLot lot : DISTRICT_LOTS) {
+            if (!isLargeCityService(lot) || placeDistrictLot(city, variedDistrictLot(city, lot), false)) continue;
+            var nearest = new ArrayList<>(sites);
+            nearest.sort(Comparator.comparingInt(site -> Math.abs(site.row().x() - lot.x())
+                    + Math.abs(site.row().z() - lot.z())));
+            int attempts = 0;
+            for (var site : nearest) {
+                if (insideCivicCourt(site.row().x(), site.row().z())) continue;
+                if (placeOrientedCollectorLot(city, site.row(), site.front(), 9, lot.name(), lot.role()) || ++attempts >= 100) break;
+            }
+        }
+    }
+
+    /** Reserve scarce sites before the ordinary (repeatable) housing pass. */
+    private static void buildCompleteBlueprintDistricts(Builder city, RandomSource random) {
+        var sites = new ArrayList<>(parcelFronts(city, random, true));
+        for (var link : city.terraceLinks) {
+            for (int i = 5; i < link.steps().size() - 4; i += 8) {
+                var row = link.steps().get(i).cell();
+                for (var face : Direction.Plane.HORIZONTAL) sites.add(new ParcelFront(row, face));
+            }
+        }
+        // The radial streets also serve neighborhoods where a collector retreated from a bay.
+        for (var row : city.mainRoads) {
+            if (pathHash(row.x(), row.z(), 1811) >= 9 || insideCivicCourt(row.x(), row.z())) continue;
+            for (var face : Direction.Plane.HORIZONTAL) sites.add(new ParcelFront(row, face));
+        }
+        var catalogue = TownBlueprintCatalog.IDS.stream().filter(id -> city.templatePlacer.size(id) != null)
+                .sorted(Comparator.<Identifier>comparingInt(id -> {
+                    var size = city.templatePlacer.size(id);
+                    return -(size.getX() * size.getZ());
+                }).thenComparing(Identifier::getPath)).toList();
+        for (Identifier id : catalogue) {
+            if (city.templatePlacer.hasPlaced(id)) continue;
+            String name = TownBlueprintCatalog.name(id);
+            // Fixed precinct pieces must never move to a residential street.
+            if (name.equals("town_gate") || name.equals("town_hall") || name.equals("civic_exchange")
+                    || name.equals("airship_short_wing")) continue;
+            for (boolean outside : new boolean[]{false, true}) {
+                if (city.templatePlacer.hasPlaced(id)) break;
+                for (ParcelFront site : sites) {
+                    if (insideCivicCourt(site.row().x(), site.row().z())
+                            || (city.wallDistance(site.row().x(), site.row().z()) > 0) != outside) continue;
+                    if (TownBlueprintCatalog.residence(id) && site.front().getAxis() != Direction.Axis.Z) continue;
+                    if (tryCatalogueLot(city, id, site, outside)) break;
+                }
+            }
+        }
+    }
+
+    private static boolean tryCatalogueLot(Builder city, Identifier id, ParcelFront site, boolean outside) {
+        String name = TownBlueprintCatalog.name(id);
+        var size = city.templatePlacer.size(id);
+        var front = site.front();
+        var rotation = rotationBetween(roadDistrictFront(city, name), front);
+        boolean turned = rotation == Rotation.CLOCKWISE_90 || rotation == Rotation.COUNTERCLOCKWISE_90;
+        int width = turned ? size.getZ() : size.getX(), depth = turned ? size.getX() : size.getZ();
+        int length = front.getAxis() == Direction.Axis.X ? width : depth;
+        var outlet = TownBlueprintCatalog.outlet(name);
+        var door = outlet == null ? new BlockPos(width / 2, 1, depth / 2)
+                : districtLocal(outlet.foot(), size, rotation, Mirror.NONE);
+        // Align the authored outlet, not the centre of the bounding box, to the local street.
+        for (int margin : new int[]{7, 13, 21, 33}) {
+            int distance = length / 2 + margin;
+            int cx = site.row().x() - distance * front.getStepX();
+            int cz = site.row().z() - distance * front.getStepZ();
+            if (front.getAxis() == Direction.Axis.Z) cx += width / 2 - door.getX();
+            else cz += depth / 2 - door.getZ();
+            int x1 = cx - width / 2, x2 = x1 + width - 1;
+            int z1 = cz - depth / 2, z2 = z1 + depth - 1;
+            if (Math.max(Math.abs(cx) + width, Math.abs(cz) + depth) >= city.terrain.extent()
+                    || insideCivicCourt(cx, cz) || !city.canReserve(x1 - 1, x2 + 1, z1 - 1, z2 + 1)) continue;
+            boolean clear = true;
+            for (int x : new int[]{x1, cx, x2}) for (int z : new int[]{z1, cz, z2}) {
+                if (city.waterDepth(x, z) != 0 || (outside ? city.wallDistance(x, z) < 12 : city.wallDistance(x, z) > -9)) clear = false;
+            }
+            if (!clear) continue;
+            // Market halls here are neighborhood facilities, not a second civic headquarters.
+            if (!outside && outlet != null && !isExchangeHall(name) && !id.equals(FLOWER_SHIP) && !name.equals("azure_house")
+                    && placeDistrictLotAt(city, new DistrictLot(name, cx, cz, rotation, null), false, id, size, cx, cz, rotation)) return true;
+            if (placeCatalogueTerrace(city, id, name, size, rotation, front, door, outlet != null, x1, x2, z1, z2)) return true;
+        }
+        return false;
+    }
+
+    /** Full-footprint reservation for landscape pieces, secondary market halls and extension blocks. */
+    private static boolean placeCatalogueTerrace(Builder city, Identifier id, String name, Vec3i size, Rotation rotation,
+            Direction face, BlockPos door, boolean authored, int x1, int x2, int z1, int z2) {
+        boolean basin = id.equals(FLOWER_SHIP);
+        if (basin && !city.canReserve(x1 - 1, x2 + 1, z1 - 1, z2 + 1)) return false;
+        int top = city.sampleGround(x1, x2, z1, z2) - buriedTerrainLayers(name);
+        if (basin) top -= 6;
+        int dx = x1 + door.getX(), dz = z1 + door.getZ();
+        int ex = face == Direction.EAST ? x2 + 2 : face == Direction.WEST ? x1 - 2 : dx;
+        int ez = face == Direction.SOUTH ? z2 + 2 : face == Direction.NORTH ? z1 - 2 : dz;
+        var entrance = authored ? city.templatePlacer.authoredEntrance(id, size, rotation, Mirror.NONE, door, face) : null;
+        int level = entrance == null ? 2 * (city.groundAt(ex, ez) + 1) : 2 * top + entrance.level();
+        boolean elevated = name.equals("azure_house");
+        int doorstep = top + door.getY() - 1;
+        if (basin) level = 2 * (top + 12);
+        if (elevated) level = 2 * (city.groundAt(ex, ez) + 1);
+        boolean bridge = id.equals(MEDIEVAL_BRIDGE);
+        boolean northSouth = rotation == Rotation.NONE || rotation == Rotation.CLOCKWISE_180;
+        if (bridge && (face.getAxis() == Direction.Axis.Z) != northSouth) return false;
+        if (bridge) {
+            top -= 5;
+            level = 2 * (top + 6);
+        }
+        var access = city.planFrontageAtLevel(new TownFrontageRoutes.Cell(ex, ez), level, face, 53, x1, x2, z1, z2, 1);
+        if (access == null) return false;
+        if (!city.buildableLot(x1, x2, z1, z2, top)) return false;
+        int oppositeX = face == Direction.EAST ? x1 - 2 : face == Direction.WEST ? x2 + 2 : ex;
+        int oppositeZ = face == Direction.SOUTH ? z1 - 2 : face == Direction.NORTH ? z2 + 2 : ez;
+        var rear = bridge ? city.planFrontageAtLevel(new TownFrontageRoutes.Cell(oppositeX, oppositeZ), level,
+                face.getOpposite(), 65, x1, x2, z1, z2, 1) : null;
+        if (bridge && rear == null) return false;
+        city.reserve(x1, x2, z1, z2);
+        if (basin) {
+            buildInlandShipBasin(city, x1, x2, z1, z2, top);
+            city.setter.builtHarbor(new MarketTownHeightGrid.Harbor(ex, ez, city.floor.getY() + top + 4, face.getOpposite()));
+        }
+        else if (bridge) {
+            for (int x = x1; x <= x2; x++) for (int z = z1; z <= z2; z++) {
+                int fromEnd = northSouth ? Math.min(z - z1, z2 - z) : Math.min(x - x1, x2 - x);
+                int ground = city.groundAt(x, z);
+                // Keep the underpass open; only the abutments carry solid foundations.
+                int target = fromEnd < 7 ? top - 1 : top + 2;
+                city.setter.clearAbove(city.floor.getX() + x, city.floor.getY() + target + 1, city.floor.getZ() + z);
+                if (ground > target) city.fillAtLevel(x, target + 1, z, x, ground, z, Blocks.AIR.defaultBlockState());
+                if (fromEnd < 7 && ground < top) city.fillAtLevel(x, ground, z, x, top - 1, z, Blocks.COBBLESTONE.defaultBlockState());
+            }
+        } else city.prepareDistrictFooting(id, size, rotation, x1, z1, top);
+        var anchor = city.floor.offset(x1, top, z1);
+        city.templatePlacer.place(id, anchor, rotation, city.bounds, RandomSource.create(anchor.asLong()));
+        city.registerBuilding(new BoundingBox(x1, top, z1, x2, top + size.getY() - 1, z2));
+        city.commitFrontage(access);
+        if (bridge) {
+            city.commitFrontage(rear);
+            Direction cross = face.getClockWise();
+            for (var end : List.of(new BlockPos(ex, 0, ez), new BlockPos(oppositeX, 0, oppositeZ))) {
+                Direction inward = end.getX() == ex && end.getZ() == ez ? face.getOpposite() : face;
+                for (int step = 1; step <= 2; step++) for (int side = -1; side <= 1; side++) {
+                    var cell = end.relative(inward, step).relative(cross, side);
+                    city.paveHalfStep(cell.getX(), cell.getZ(), level, Blocks.STONE_BRICKS.defaultBlockState());
+                }
+            }
+            return true;
+        }
+        var entry = new Frontage(ex, ez, TownRoadGrades.pavementY(level));
+        if (elevated) {
+            buildHighDoorwalk(city, entry, face, dx, dz, doorstep);
+            return true;
+        }
+        if (basin) {
+            paintShipGangway(city, entry, face, dx, dz);
+            return true;
+        }
+        if (entrance != null) joinAuthoredEntrance(city, entry, face, dx, dz, level, entrance);
+        else {
+            // Public viewing apron, not a fake front door through the structure.
+            Direction across = face.getClockWise();
+            for (int side = -1; side <= 1; side++) {
+                int x = ex - face.getStepX() + side * across.getStepX();
+                int z = ez - face.getStepZ() + side * across.getStepZ();
+                city.paveHalfStep(x, z, level, Blocks.POLISHED_ANDESITE.defaultBlockState());
+                city.connectedPavement.add(ChunkPos.pack(x, z));
+            }
+        }
+        return true;
+    }
+
+    private static void paintShipGangway(Builder city, Frontage entry, Direction out, int doorX, int doorZ) {
+        Direction across = out.getClockWise();
+        for (int step = 1; step < Math.abs(entry.x() - doorX) + Math.abs(entry.z() - doorZ); step++) {
+            for (int side = -1; side <= 1; side++) {
+                int x = doorX + step * out.getStepX() + side * across.getStepX();
+                int z = doorZ + step * out.getStepZ() + side * across.getStepZ();
+                city.setAtLevel(x, entry.y(), z, Blocks.SPRUCE_PLANKS.defaultBlockState());
+                city.protectWalkway(x, z, entry.y(), 2);
+                city.markPaved(x, z, entry.y());
+                city.reserve(x, x, z, z);
+            }
+        }
+    }
+
+    private static void buildHighDoorwalk(Builder city, Frontage entry, Direction out, int x, int z, int deck) {
+        Direction across = out.getClockWise();
+        int distance = Math.abs(entry.x() - x) + Math.abs(entry.z() - z);
+        // The authored home has no ground-floor door. A ladder tower
+        // at the edge of the lot meet the original upper spruce door via a catwalk.
+        for (int step = 1; step <= distance - 2; step++) {
+            BlockPos cell = new BlockPos(x, deck, z).relative(out, step);
+            setRelative(city, cell, Blocks.SPRUCE_PLANKS.defaultBlockState());
+            city.protectWalkway(cell.getX(), cell.getZ(), deck, 2);
+            if (step >= 3) for (Direction side : new Direction[]{across, across.getOpposite()}) {
+                var edge = cell.relative(side);
+                setRelative(city, edge, Blocks.SPRUCE_PLANKS.defaultBlockState());
+                setRelative(city, edge.above(), Blocks.SPRUCE_FENCE.defaultBlockState());
+                if (step == distance - 2) {
+                    city.fillAtLevel(edge.getX(), Math.min(entry.y(), city.groundAt(edge.getX(), edge.getZ())), edge.getZ(),
+                            edge.getX(), deck - 1, edge.getZ(), Blocks.STRIPPED_SPRUCE_LOG.defaultBlockState());
+                }
+            }
+        }
+        var ladder = new BlockPos(entry.x(), 0, entry.z()).relative(out.getOpposite());
+        var support = ladder.relative(across);
+        city.fillAtLevel(support.getX(), Math.min(entry.y(), city.groundAt(support.getX(), support.getZ())), support.getZ(),
+                support.getX(), deck, support.getZ(), Blocks.STRIPPED_SPRUCE_LOG.defaultBlockState());
+        city.fillAtLevel(ladder.getX(), entry.y() + 1, ladder.getZ(), ladder.getX(), deck + 1, ladder.getZ(),
+                Blocks.LADDER.defaultBlockState().setValue(net.minecraft.world.level.block.LadderBlock.FACING, across.getOpposite()));
+        city.reserve(ladder.getX(), ladder.getX(), ladder.getZ(), ladder.getZ());
+        city.reserve(support.getX(), support.getX(), support.getZ(), support.getZ());
+    }
+
+    private static void buildInlandShipBasin(Builder city, int x1, int x2, int z1, int z2, int top) {
+        int surface = top + 4;
+        for (int x = x1 - 1; x <= x2 + 1; x++) for (int z = z1 - 1; z <= z2 + 1; z++) {
+            boolean rim = x == x1 - 1 || x == x2 + 1 || z == z1 - 1 || z == z2 + 1;
+            int ground = city.groundAt(x, z);
+            city.reserve(x, x, z, z);
+            city.setAtLevel(x, top - 1, z, Blocks.STONE_BRICKS.defaultBlockState());
+            city.fillAtLevel(x, top, z, x, surface + (rim ? 1 : 0), z,
+                    (rim ? Blocks.STONE_BRICKS : Blocks.WATER).defaultBlockState());
+            city.fillAtLevel(x, surface + (rim ? 2 : 1), z, x, Math.max(surface + 2, ground), z, Blocks.AIR.defaultBlockState());
+        }
+    }
+
+    private static boolean placeLargeCherryPark(Builder city) {
+        var id = templateId("imported/cherry_park_tree");
+        var size = city.templatePlacer.size(id);
+        if (size == null) return false;
+        // This template is a tree and landscape, not a building with a door.
+        // Reserve the whole park before the local streets subdivide the land.
+        int radius = Math.abs(city.gate(true));
+        var candidates = new ArrayList<ParcelFront>();
+        for (int z = -radius + 60; z <= radius - 60; z += 11) {
+            for (int x : new int[]{-24, -32, 94, 104, -54, 126, -76, 148}) {
+                candidates.add(new ParcelFront(new TownFrontageRoutes.Cell(x, z), Direction.EAST));
+            }
+        }
+        for (var site : candidates) {
+            int x1 = site.row().x() - size.getX() - 3, z1 = site.row().z() - size.getZ() / 2;
+            int x2 = x1 + size.getX() - 1, z2 = z1 + size.getZ() - 1;
+            int z = site.row().z();
+            if (!city.insideWallFootprint(x1, x2, z1, z2)) continue;
+            int ground = city.sampleGround(x1 + 26, x1 + 52, z1 + 25, z1 + 55);
+            if (!city.buildableLot(x1, x2, z1, z2, ground)) continue;
+            if (!city.canReserve(x1, x2, z1, z2)) continue;
+            var entry = new Frontage(x2 + 2, z, ground);
+            var route = city.planFrontage(entry, Direction.EAST, 44, x1, x2, z1, z2);
+            if (route == null) continue;
+            city.reserve(x1, x2, z1, z2);
+            city.prepareDistrictFooting(id, size, Rotation.NONE, x1, z1, ground);
+            var anchor = city.floor.offset(x1, ground, z1);
+            city.templatePlacer.place(id, anchor, Rotation.NONE, city.bounds, RandomSource.create(anchor.asLong()));
+            city.commitFrontage(route);
+            placeDistrictMarker(city, entry, Direction.EAST, "cherry_park_tree");
+            return true;
+        }
+        return false;
+    }
+
+    private static void buildLargeCityNeighborhoods(Builder city, RandomSource random) {
+        var sites = new ArrayList<>(parcelFronts(city, random.fork(), false));
+        for (var link : city.terraceLinks) {
+            var steps = link.steps();
+            for (int i = 8 + random.nextInt(5); i < steps.size() - 8; i += 12 + random.nextInt(7)) {
+                var row = steps.get(i).cell();
+                sites.add(new ParcelFront(row, Direction.NORTH));
+                sites.add(new ParcelFront(row, Direction.SOUTH));
+            }
+        }
+        // The industry ring goes first: the large yards cannot fit into residual cottage plots.
+        int[] yards = new int[4];
+        int industry = 0;
+        for (var site : sites) {
+            int quadrant = cityQuadrant(site.row());
+            if (yards[quadrant] >= 4 || townRing(city.terrain, site.row().x(), site.row().z()) < 2) continue;
+            if (tryIndustryYard(city, site, industry)) { yards[quadrant]++; industry++; }
+        }
+        int[] houses = new int[4];
+        int[] parks = new int[4];
+        for (var row : city.mainRoads) {
+            if (pathHash(row.x(), row.z(), 812) < 7) {
+                sites.add(new ParcelFront(row, Direction.NORTH));
+                sites.add(new ParcelFront(row, Direction.SOUTH));
+            }
+        }
+        for (var site : sites) {
+            var row = site.row();
+            if (insideCivicCourt(row.x(), row.z()) || city.wallDistance(row.x(), row.z()) > -16) continue;
+            int quadrant = cityQuadrant(row);
+            if (parks[quadrant] < 5 && random.nextInt(5) == 0
+                    && tryPocketGarden(city, site, townRing(city.terrain, row.x(), row.z()),
+                            "city_cherry_court:" + quadrant + ":" + parks[quadrant])) {
+                parks[quadrant]++;
+                continue;
+            }
+            if (houses[quadrant] >= 42) continue;
+            Direction front = site.front().getAxis() == Direction.Axis.Z ? site.front()
+                    : random.nextBoolean() ? Direction.NORTH : Direction.SOUTH;
+            String house = LARGE_CITY_HOUSES.get(random.nextInt(LARGE_CITY_HOUSES.size()));
+            // This is a building address only, not a population role.
+            String role = "residential_lot:" + quadrant + ":" + houses[quadrant];
+            int setback = 6 + random.nextInt(7);
+            if (placeOrientedCollectorLot(city, row, front, setback, house, role)
+                    || placeOrientedCollectorLot(city, row, front, 6, "barrel_cabin", role)
+                    || placeOrientedCollectorLot(city, row, front.getOpposite(), 7, "barrel_cabin", role)) houses[quadrant]++;
+        }
+    }
+
+    private static int cityQuadrant(TownFrontageRoutes.Cell row) {
+        return (row.x() < 0 ? 0 : 2) + (row.z() < 0 ? 0 : 1);
+    }
+
+    private static final List<String> LARGE_CITY_HOUSES = List.of("cherry_farmhouse", "strawberry_cottage",
+            "hearth_cottage", "barrel_cabin", "farm_cottage_1", "farm_cottage_2", "sakura_cottage", "medieval_residential");
 
     private static void buildContourNeighborhoods(Builder city, RandomSource random) {
         int parcel = 0;
@@ -1782,7 +2147,7 @@ final class TownMarketTownBuilder {
             int r = 3;
             if (!city.canReserve(x - r, x + r, z - r, z + r) || !inRing(city, ring, x - r, x + r, z - r, z + r)) continue;
             int y = city.groundAt(x, z);
-            if (!dryPad(city, x, z, r, r, y, 3)) continue;
+            if (!dryPad(city, x, z, r, r, y, city.terrain.largeCity() ? 10 : 3)) continue;
             var route = city.planFrontageAtLevel(new TownFrontageRoutes.Cell(x + 4 * toward.getStepX(), z + 4 * toward.getStepZ()),
                     2 * (y + 1), toward, 23, x - r, x + r, z - r, z + r, 1);
             if (route == null) continue;
@@ -1796,6 +2161,10 @@ final class TownMarketTownBuilder {
             }
             city.setAtLevel(x, y + 1, z, Blocks.MOSSY_STONE_BRICK_WALL.defaultBlockState());
             city.setAtLevel(x, y + 2, z, Blocks.LANTERN.defaultBlockState());
+            if (role.startsWith("city_cherry_court:")) {
+                // Keep the lamp, but place the tree over a separate planted corner.
+                buildSmallTree(city, x + 2, z + 2, y, true);
+            }
             city.setter.npcPost(role, city.floor.offset(x, y + 1, z));
             return true;
         }
@@ -1812,15 +2181,15 @@ final class TownMarketTownBuilder {
     private static boolean tryIndustryYard(Builder city, ParcelFront site, int index) {
         int kind = index % 3;
         int rx = kind == 1 ? 10 : 8, rz = kind == 0 ? 11 : 8;
-        for (int setback : new int[]{15, 21, 28}) {
+        for (int setback : city.terrain.largeCity() ? new int[]{15, 21, 28, 38, 48} : new int[]{15, 21, 28}) {
             int x = site.row().x() - site.front().getStepX() * setback;
             int z = site.row().z() - site.front().getStepZ() * setback;
             if (!city.canReserve(x - rx - 1, x + rx + 1, z - rz - 2, z + rz + 1)
                     || !inRing(city, 3, x - rx, x + rx, z - rz, z + rz)) continue;
             int y = city.sampleGround(x - rx, x + rx, z - rz, z + rz);
-            if (!dryPad(city, x, z, rx, rz, y, 4)) continue;
+            if (!dryPad(city, x, z, rx, rz, y, city.terrain.largeCity() ? 13 : 4)) continue;
             var route = city.planFrontageAtLevel(new TownFrontageRoutes.Cell(x, z - rz - 1), 2 * (y + 1),
-                    Direction.NORTH, 35, x - rx, x + rx, z - rz, z + rz, 1, true);
+                    Direction.NORTH, city.terrain.largeCity() ? 64 : 35, x - rx, x + rx, z - rz, z + rz, 1, !city.terrain.largeCity());
             if (route == null) continue;
             buildProductionYard(city, x, z, y, rx, rz, kind, index);
             city.commitFrontage(route);
@@ -2100,7 +2469,8 @@ final class TownMarketTownBuilder {
     }
 
     private static Direction roadDistrictFront(Builder city, String name) {
-        BlueprintOutlet outlet = city.terrain.civicCrossroads() ? r5DistrictOutlet(name) : null;
+        BlueprintOutlet outlet = city.terrain.largeCity() ? TownBlueprintCatalog.outlet(name)
+                : city.terrain.civicCrossroads() ? r5DistrictOutlet(name) : null;
         if (outlet != null) return outlet.outward();
         if (city.terrain.civicLayout()) {
             switch (name) {
@@ -2129,7 +2499,7 @@ final class TownMarketTownBuilder {
         int depth = quarterTurn ? size.getX() : size.getZ();
         Direction baseFront = roadDistrictFront(city, lot.name());
         Direction front = rotation.rotate(city.terrain.civicCrossroads() ? mirror.mirror(baseFront) : baseFront);
-        if (city.terrain.civicCrossroads() && isResidentialLot(lot) && front.getAxis() != Direction.Axis.Z) return false;
+        if (city.terrain.civicCrossroads() && (isResidentialLot(lot) || city.terrain.largeCity() && TownBlueprintCatalog.residence(id)) && front.getAxis() != Direction.Axis.Z) return false;
         int x1 = cx - width / 2;
         int z1 = cz - depth / 2;
         int x2 = x1 + width - 1;
@@ -2185,7 +2555,8 @@ final class TownMarketTownBuilder {
                 default -> door;
             };
         }
-        BlueprintOutlet outlet = city.terrain.civicCrossroads() ? r5DistrictOutlet(lot.name()) : null;
+        BlueprintOutlet outlet = city.terrain.largeCity() ? TownBlueprintCatalog.outlet(lot.name())
+                : city.terrain.civicCrossroads() ? r5DistrictOutlet(lot.name()) : null;
         if (outlet != null) door = outlet.foot();
         BlockPos rotatedDoor = door == null ? null : districtLocal(door, size, rotation, mirror);
         if (rotatedDoor != null) {
@@ -2215,7 +2586,8 @@ final class TownMarketTownBuilder {
             if (rotatedDoor == null || (authored == null ? !city.clearEntranceEdge(entry, front)
                     : city.waterDepth(entry.x(), entry.z()) > 0)) return false;
             connection = city.planFrontageAtLevel(new TownFrontageRoutes.Cell(entry.x(), entry.z()), entryLevel,
-                    front, collectorAccess ? 38 : farm ? 105 : city.terrain.sixRings() ? 68 : 140, x1, x2, z1, z2, halfWidth, collectorAccess);
+                    front, collectorAccess ? (city.terrain.largeCity() ? 52 : 38) : farm ? 105 : city.terrain.sixRings() ? 68 : 140,
+                    x1, x2, z1, z2, halfWidth, collectorAccess && !city.terrain.largeCity());
             if (connection == null) return false;
         }
         if (footprint.isEmpty()) city.reserve(x1 - 1, x2 + 1, z1 - 1, z2 + 1);
@@ -3578,21 +3950,21 @@ final class TownMarketTownBuilder {
         return (north ? -1 : 1) * ((int) Math.round(WIDE_GATE_DISTANCE * terrain.cityScale()) + offset);
     }
 
-    private static int fieldReach(MarketTownHeightGrid terrain) {
+    static int fieldReach(MarketTownHeightGrid terrain) {
         return terrain.wide() ? 176 : FIELD_REACH;
     }
 
-    private static int checkpointDistance(MarketTownHeightGrid terrain) {
+    static int checkpointDistance(MarketTownHeightGrid terrain) {
         if (terrain.sixRings()) return 198 + Math.floorMod((int) (terrain.origin().asLong() ^ (terrain.origin().asLong() >>> 32)), 21);
         return terrain.wide() ? 195 : OUTER_CHECKPOINT;
     }
 
-    private static int outerRoadDistance(MarketTownHeightGrid terrain, int gate) {
+    static int outerRoadDistance(MarketTownHeightGrid terrain, int gate) {
         int variety = pathHash(terrain.origin().getX(), terrain.origin().getZ(), gate * 43) % 25;
         return checkpointDistance(terrain) + (gate < 0 ? 55 : 43) + variety;
     }
 
-    private static int farmApproachX(MarketTownHeightGrid terrain, int gate, int z) {
+    static int farmApproachX(MarketTownHeightGrid terrain, int gate, int z) {
         int direction = Integer.signum(gate);
         if (!terrain.landscaped()) return gradedFarmRoadX(direction, gate, z);
         int distance = Math.max(0, (z - gate) * direction);
@@ -10553,6 +10925,8 @@ final class TownMarketTownBuilder {
     interface TemplatePlacer {
         Vec3i size(Identifier id);
 
+        default boolean hasPlaced(Identifier id) { return false; }
+
         default AuthoredEntrance authoredEntrance(Identifier id, Vec3i size, Rotation rotation, Mirror mirror,
                                                    BlockPos door, Direction front) {
             return new AuthoredEntrance(0, 2 * door.getY(), Set.of());
@@ -10913,7 +11287,8 @@ final class TownMarketTownBuilder {
                 }
             }
             boolean shore = lot.name().equals("leviathan_lighthouse") || lot.name().contains("airship");
-            return wet <= (shore ? 7 : 2) && rise <= (lot.role() == null ? 18 : 14);
+            int earthwork = terrain.largeCity() ? 25 : lot.role() == null ? 18 : 14;
+            return wet <= (shore ? 7 : 2) && rise <= earthwork;
         }
 
         private boolean buildableLot(int x1, int x2, int z1, int z2, int top) {
@@ -10927,7 +11302,7 @@ final class TownMarketTownBuilder {
                     maxSlope = Math.max(maxSlope, Math.abs(groundAt(x, z) - top));
                 }
             }
-            return wet <= 1 && maxSlope <= 15;
+            return wet <= 1 && maxSlope <= (terrain.largeCity() ? 25 : 15);
         }
 
         private int waterDepth(int x, int z) {
@@ -11899,7 +12274,7 @@ final class TownMarketTownBuilder {
                                 && canPaintRoad(x, x, z, z) && waterDepth(x, z) == 0
                                 && !pavedGrounds.containsKey(ChunkPos.pack(x, z));
                     }, next -> groundAt(next.x(), next.z()));
-            return districtOnly || terrain.civicCrossroads() ? fitDistrictGrade(route, 6) : route;
+            return districtOnly || terrain.civicCrossroads() ? fitDistrictGrade(route, terrain.largeCity() ? 12 : 6) : route;
         }
 
         private TownFrontageRoutes.Route planCollector(int x, int z, IntUnaryOperator bend) {
@@ -11999,7 +12374,7 @@ final class TownMarketTownBuilder {
                                 && !pavedGrounds.containsKey(ChunkPos.pack(next.x(), next.z()));
                     }, next -> groundAt(next.x(), next.z()),
                     next -> Math.abs(next.z() - guide.center(side * next.x())));
-            return route != null && route.steps().size() >= 25 ? fitDistrictGrade(route, 8) : null;
+            return route != null && route.steps().size() >= 25 ? fitDistrictGrade(route, terrain.largeCity() ? 14 : 8) : null;
         }
 
         private TownFrontageRoutes.Route fitDistrictGrade(TownFrontageRoutes.Route route, int maxEarthwork) {

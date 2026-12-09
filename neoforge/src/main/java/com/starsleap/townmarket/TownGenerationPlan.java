@@ -51,6 +51,8 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
     private final Map<Identifier, List<BlockPos>> foundations = new HashMap<>();
     private final Map<Identifier, List<BlockPos>> occupiedColumns = new HashMap<>();
     private final Map<Identifier, StructureTemplate> fittedTemplates = new HashMap<>();
+    private final boolean largeCity;
+    private final Set<Identifier> placedBlueprints = new HashSet<>();
     private final Map<Identifier, Vec3i> sizes = new HashMap<>();
     private final Map<Identifier, Set<BlockPos>> thresholdBlocks = new HashMap<>();
     private final Map<Identifier, Map<BlockPos, BlockState>> entranceBlocks = new HashMap<>();
@@ -88,11 +90,12 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
 
     private TownGenerationPlan(StructureTemplateManager templates, long seed,
                                MarketTownHeightGrid heights) {
+        largeCity = heights.largeCity();
         for (Identifier id : TownMarketTownBuilder.templateIds(heights)) {
             if (sizes.containsKey(id)) continue;
             templates.get(id).ifPresent(template -> {
                 sizes.put(id, template.getSize());
-                if (heights.expanded() && id.getPath().startsWith("imported/")) {
+                if (heights.largeCity() || heights.expanded() && id.getPath().startsWith("imported/")) {
                     captureFoundation(id, template, heights);
                 }
                 if (heights.wide() && id.getPath().endsWith("chinese_street_lantern")) {
@@ -389,7 +392,7 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
         Key key = new Key(seed, heights.origin(), heights.extent(), heights.farmApproaches(),
                 heights.gradedStreets(), heights.finishedRoads(), heights.connectedFrontages(), heights.furnishedFrontages(),
                 heights.civicLayout(), heights.townHallLayout(), heights.repairLayout(), heights.adaptiveLayout(),
-                heights.contouredLayout(), heights.chapterTwoLayout(), heights.contourStreets(), heights.civicTerrain(), heights.sixRings(), heights.gateTown(), heights.civicCrossroads(), heights.livedInTown(), heights.terraceStreets(), heights.ruralSettlements());
+                heights.contouredLayout(), heights.chapterTwoLayout(), heights.contourStreets(), heights.civicTerrain(), heights.sixRings(), heights.gateTown(), heights.civicCrossroads(), heights.livedInTown(), heights.terraceStreets(), heights.ruralSettlements(), heights.largeCity());
         return worldPlans.computeIfAbsent(key, ignored -> new TownGenerationPlan(templates, key.seed(), heights));
     }
 
@@ -640,6 +643,9 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
     }
 
     @Override
+    public boolean hasPlaced(Identifier id) { return placedBlueprints.contains(id); }
+
+    @Override
     public List<BlockPos> occupiedColumns(Identifier id) {
         return occupiedColumns.getOrDefault(id, List.of());
     }
@@ -660,7 +666,7 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
         // An explicitly audited outlet can itself stand on a descending stair or
         // slab. Keep the handoff at that grade rather than one full block higher.
         int level = 0;
-        if (TownMarketTownBuilder.r5DistrictOutlet(id.getPath().substring(id.getPath().lastIndexOf('/') + 1)) != null) {
+        if (largeCity || TownMarketTownBuilder.r5DistrictOutlet(TownBlueprintCatalog.name(id)) != null) {
             var support = entranceBlocks.getOrDefault(id, Map.of()).get(
                     inverseDistrictLocal(door.below(), size, rotation, mirror));
             if (support != null && hasHalfStep(support)) level = -1;
@@ -756,6 +762,7 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
         boolean turned = rotation == Rotation.CLOCKWISE_90 || rotation == Rotation.COUNTERCLOCKWISE_90;
         int width = turned ? size.getZ() : size.getX();
         int depth = turned ? size.getX() : size.getZ();
+        placedBlueprints.add(id);
         add(origin.getX(), origin.getZ(), origin.getX() + width - 1, origin.getZ() + depth - 1,
                 new Template(id, origin, rotation, mirror, random.nextLong()));
         return true;
@@ -773,7 +780,7 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
     private record Key(long seed, BlockPos origin, int extent, boolean farmApproaches, boolean gradedStreets,
                        boolean finishedRoads, boolean connectedFrontages, boolean furnishedFrontages,
                        boolean civicLayout, boolean townHallLayout, boolean repairLayout, boolean adaptiveLayout,
-                       boolean contouredLayout, boolean chapterTwoLayout, boolean contourStreets, boolean civicTerrain, boolean sixRings, boolean gateTown, boolean civicCrossroads, boolean livedInTown, boolean terraceStreets, boolean ruralSettlements) {
+                       boolean contouredLayout, boolean chapterTwoLayout, boolean contourStreets, boolean civicTerrain, boolean sixRings, boolean gateTown, boolean civicCrossroads, boolean livedInTown, boolean terraceStreets, boolean ruralSettlements, boolean largeCity) {
     }
 
     private interface Placement {

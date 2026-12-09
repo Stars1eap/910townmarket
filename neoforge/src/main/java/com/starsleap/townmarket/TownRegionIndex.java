@@ -8,7 +8,12 @@ import java.util.Map;
 
 /** Immutable location lookup from the town's existing generation plan. No chunk reads. */
 record TownRegionIndex(int northGate, int southGate, int marketFloor, boolean civicCrossroads,
-                       List<BlockPos> northVillage, List<BlockPos> southVillage, MarketTownHeightGrid.Harbor harbor) {
+                       List<BlockPos> northVillage, List<BlockPos> southVillage, MarketTownHeightGrid.Harbor harbor,
+                       MarketTownHeightGrid ringTerrain) {
+    TownRegionIndex(int northGate, int southGate, int marketFloor, boolean civicCrossroads,
+                    List<BlockPos> northVillage, List<BlockPos> southVillage, MarketTownHeightGrid.Harbor harbor) {
+        this(northGate, southGate, marketFloor, civicCrossroads, northVillage, southVillage, harbor, null);
+    }
     TownRegionIndex {
         northVillage = northVillage.stream().map(BlockPos::immutable).toList();
         southVillage = southVillage.stream().map(BlockPos::immutable).toList();
@@ -29,7 +34,8 @@ record TownRegionIndex(int northGate, int southGate, int marketFloor, boolean ci
                 landscaped ? TownMarketTownBuilder.landscapeGate(terrain, true) : TownMarketTownBuilder.townGateZ(expanded, true),
                 landscaped ? TownMarketTownBuilder.landscapeGate(terrain, false) : TownMarketTownBuilder.townGateZ(expanded, false),
                 terrain == null ? origin.getY() : TownMarketTownBuilder.marketSquareFloor(terrain),
-                terrain != null && terrain.civicCrossroads(), north, south, builtHarbor);
+                terrain != null && terrain.civicCrossroads(), north, south, builtHarbor,
+                terrain != null && (terrain.sixRings() || terrain.largeCity()) ? terrain : null);
     }
 
     TownRegion sample(int x, int y, int z, int surfaceY) {
@@ -43,6 +49,22 @@ record TownRegionIndex(int northGate, int southGate, int marketFloor, boolean ci
         boolean square = civicCrossroads ? Math.abs(x) <= 32 && z >= 32 && z <= 78
                 : TownMarketTownBuilder.isMarketSquareColumn(x, z);
         if (square && y >= marketFloor - 8 && y <= marketFloor + 22) return TownRegion.MARKET;
+        if (ringTerrain != null && y >= surfaceY - 9 && y <= surfaceY + 22) {
+            double wall = TownMarketTownBuilder.terrainWallDistance(ringTerrain, x, z);
+            if (wall <= 0) return switch (TownMarketTownBuilder.townRing(ringTerrain, x, z)) {
+                case 1 -> TownRegion.INNER_CIVIC;
+                case 2 -> TownRegion.INNER_RESIDENTIAL;
+                default -> TownRegion.INNER_INDUSTRY;
+            };
+            int gate = z < 0 ? northGate : southGate;
+            int distance = (z - gate) * Integer.signum(gate);
+            if (distance >= 0 && distance <= TownMarketTownBuilder.outerRoadDistance(ringTerrain, gate)
+                    && Math.abs(x - TownMarketTownBuilder.farmApproachX(ringTerrain, gate, z)) <= 88) {
+                if (distance <= TownMarketTownBuilder.fieldReach(ringTerrain)) return TownRegion.OUTER_FIELDS;
+                if (distance <= TownMarketTownBuilder.checkpointDistance(ringTerrain)) return TownRegion.OUTER_BORDER;
+                return TownRegion.OUTER_ROAD;
+            }
+        }
         return TownRegion.NONE;
     }
 
