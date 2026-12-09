@@ -40,6 +40,7 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
     private static final Map<StructureTemplateManager, Map<Key, TownGenerationPlan>> PLANS = new WeakHashMap<>();
 
     private final boolean livedInTown;
+    private final boolean terraceStreets;
     private final Map<Long, Map<Long, Integer>> groundAnchors = new HashMap<>();
     private final Map<Long, List<Placement>> chunks = new HashMap<>();
     private final Map<Long, Map<Long, Long>> clearWalkways = new HashMap<>();
@@ -93,6 +94,7 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
             });
         }
         livedInTown = heights.livedInTown();
+        terraceStreets = heights.terraceStreets();
         origin = heights.origin();
         civicTerrain = heights.civicTerrain();
         townX = origin.getX();
@@ -374,7 +376,7 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
         Key key = new Key(seed, heights.origin(), heights.extent(), heights.farmApproaches(),
                 heights.gradedStreets(), heights.finishedRoads(), heights.connectedFrontages(), heights.furnishedFrontages(),
                 heights.civicLayout(), heights.townHallLayout(), heights.repairLayout(), heights.adaptiveLayout(),
-                heights.contouredLayout(), heights.chapterTwoLayout(), heights.contourStreets(), heights.civicTerrain(), heights.sixRings(), heights.gateTown(), heights.civicCrossroads(), heights.livedInTown());
+                heights.contouredLayout(), heights.chapterTwoLayout(), heights.contourStreets(), heights.civicTerrain(), heights.sixRings(), heights.gateTown(), heights.civicCrossroads(), heights.livedInTown(), heights.terraceStreets());
         return worldPlans.computeIfAbsent(key, ignored -> new TownGenerationPlan(templates, key.seed(), heights));
     }
 
@@ -426,7 +428,7 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
         });
         groundAnchors.getOrDefault(chunk.pack(), Map.of()).forEach((position, start) -> {
             int x = ChunkPos.getX(position), z = ChunkPos.getZ(position);
-            int bottom = Math.max(bounds.minY(), start - 20);
+            int bottom = Math.max(bounds.minY(), start - (terraceStreets ? 48 : 20));
             for (int y = Math.min(start, bounds.maxY()); y >= bottom; y--) {
                 cursor.set(x, y, z);
                 BlockState existing = world.getBlockState(cursor);
@@ -740,7 +742,7 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
     private record Key(long seed, BlockPos origin, int extent, boolean farmApproaches, boolean gradedStreets,
                        boolean finishedRoads, boolean connectedFrontages, boolean furnishedFrontages,
                        boolean civicLayout, boolean townHallLayout, boolean repairLayout, boolean adaptiveLayout,
-                       boolean contouredLayout, boolean chapterTwoLayout, boolean contourStreets, boolean civicTerrain, boolean sixRings, boolean gateTown, boolean civicCrossroads, boolean livedInTown) {
+                       boolean contouredLayout, boolean chapterTwoLayout, boolean contourStreets, boolean civicTerrain, boolean sixRings, boolean gateTown, boolean civicCrossroads, boolean livedInTown, boolean terraceStreets) {
     }
 
     private interface Placement {

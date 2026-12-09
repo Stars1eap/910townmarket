@@ -120,9 +120,9 @@ public final class TownRepairGenerationTest {
         MarketTownPlacement.writeAdaptiveLayout(a, flat);
         require(MarketTownPlacement.readLayout(b) == null, "layout", "a new world picked up another world's layout");
         MarketTownPlacement.writeAdaptiveLayout(b, coast);
-        require(MarketTownPlacement.readLayout(a).equals(new MarketTownPlacement.Layout("17", flat.origin(), flat.extent())),
+        require(MarketTownPlacement.readLayout(a).equals(new MarketTownPlacement.Layout("18", flat.origin(), flat.extent())),
                 "layout", "the reloaded flat world changed site or size");
-        require(MarketTownPlacement.readLayout(b).equals(new MarketTownPlacement.Layout("17", coast.origin(), coast.extent())),
+        require(MarketTownPlacement.readLayout(b).equals(new MarketTownPlacement.Layout("18", coast.origin(), coast.extent())),
                 "layout", "the coastal size did not survive independently");
         var preview = root.resolve("layout-six-rings");
         AtomicFiles.writeString(preview.resolve("data/townmarket910/compact-town-layout"), "14\n5171 72 -225\n992\n", false);
@@ -133,6 +133,10 @@ public final class TownRepairGenerationTest {
         require(MarketTownPlacement.readLayout(root.resolve("layout-11"))
                         .equals(new MarketTownPlacement.Layout("11", flat.origin(), flat.extent())),
                 "layout", "original chapter two towns must keep their layout");
+        var r6 = root.resolve("layout-r6");
+        AtomicFiles.writeString(r6.resolve("data/townmarket910/compact-town-layout"), "17\n5171 72 -225\n992\n", false);
+        require(MarketTownPlacement.readLayout(r6).equals(new MarketTownPlacement.Layout("17", flat.origin(), flat.extent())),
+                "layout", "existing r6 worlds must keep their original layout");
         var r5 = root.resolve("layout-r5");
         AtomicFiles.writeString(r5.resolve("data/townmarket910/compact-town-layout"), "16\n5171 72 -225\n992\n", false);
         require(MarketTownPlacement.readLayout(r5).equals(new MarketTownPlacement.Layout("16", flat.origin(), flat.extent())),
@@ -324,6 +328,7 @@ public final class TownRepairGenerationTest {
             require(routes.keySet().stream().filter(k -> k.startsWith("district_patrol:")).count() >= 6,
                     terrain, "district patrols did not scale with the street network");
         }
+        checkGateTown(templates, fixture.withTerraceStreets(), terrain);
         checkGateTown(templates, fixture.withLivedInTown(), terrain);
         checkGateTown(templates, fixture.withCivicCrossroads(), terrain);
         checkGateTown(templates, fixture.withGateTown(), terrain);
@@ -505,7 +510,7 @@ public final class TownRepairGenerationTest {
         var blocks = new TerrainSnapshot(plan, templates, grid);
         var tasks = TownMarketTownBuilder.populationTasks(origin, grid, posts, routes);
         boolean crossroads = grid.civicCrossroads();
-        String layoutLabel = grid.livedInTown() ? "r6 " : crossroads ? "r5 " : "r3 ";
+        String layoutLabel = grid.terraceStreets() ? "r7 " : grid.livedInTown() ? "r6 " : crossroads ? "r5 " : "r3 ";
         if (grid.livedInTown()) checkLivedInTown(grid, plan, blocks, tasks, terrain);
         checkChapterSites(posts, blocks, layoutLabel + terrain);
         if (crossroads) checkCrossMarket(grid, blocks, terrain);
@@ -524,6 +529,23 @@ public final class TownRepairGenerationTest {
             require(blocks.open(post) && blocks.at(post.below()).is(Blocks.POLISHED_ANDESITE), terrain,
                     "gate registrar has unsafe platform: " + post);
             for (int side : new int[]{-1, 1}) {
+                if (grid.terraceStreets()) {
+                    var inspection = posts.get("gate_guard:" + section + ":inspection:" + side);
+                    require(inspection != null, terrain, "missing " + section + " inspection platform on flank " + side);
+                    require(Math.abs(inspection.getX() - origin.getX()) >= 7, terrain, "inspection guard occupies the main street");
+                    blocks.placeAround(inspection, 10);
+                    for (int dx = 0; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) {
+                        var cell = inspection.offset(-dx * side, 0, dz);
+                        boolean walkable = false;
+                        for (int dy = -2; dy <= 2; dy++) {
+                            var foot = cell.above(dy);
+                            var tread = blocks.at(foot.below());
+                            if (blocks.open(foot) && (tread.is(Blocks.POLISHED_ANDESITE) || tread.is(Blocks.STONE_BRICK_SLAB)))
+                                walkable = true;
+                        }
+                        require(walkable, terrain, "inspection area is blocked or too narrow at " + cell);
+                    }
+                }
                 require(posts.containsKey("gate_archer:" + section + ":" + side), terrain, "missing gate watchtower");
                 require(posts.containsKey("checkpoint_archer:" + section + ":" + side), terrain, "missing ordinary roadside watchtower");
             }
@@ -605,6 +627,16 @@ public final class TownRepairGenerationTest {
                         && tasks.stream().allMatch(t -> t.kind() == TownMarketTownBuilder.PopulationKind.GUARD
                                     || t.kind() == TownMarketTownBuilder.PopulationKind.VENDOR), terrain,
                 "only guards and Ajiu should spawn in the new layout");
+        if (grid.terraceStreets()) {
+            checkTerraceLinks(grid, plan, blocks, tasks, terrain);
+            var sentries = tasks.stream().filter(t -> t.tag().contains("_market_watch_")).toList();
+            require(sentries.size() == 4 && sentries.stream().map(TownMarketTownBuilder.PopulationTask::pos).distinct().count() == 4,
+                    terrain, "market must have four separate watch posts");
+            for (var sentry : sentries) {
+                blocks.placeAround(sentry.pos(), 0);
+                require(blocks.open(sentry.pos()) && !blocks.at(sentry.pos().below()).isAir(), terrain, "blocked market watch post");
+            }
+        }
         for (String section : List.of("north", "south")) {
             var sentries = tasks.stream().filter(t -> t.tag().startsWith("townmarket910_population_gate_guard_" + section)).toList();
             require(sentries.size() >= 6, terrain, "not enough dedicated " + section + " gate guards: " + sentries.size());
@@ -648,6 +680,63 @@ public final class TownRepairGenerationTest {
                 "late mushroom cleanup must remove only the tree feature, not planned scenery");
         blocks.changes.remove(planted.asLong());
         blocks.changes.remove(planted.above().asLong());
+    }
+
+    private static void checkTerraceLinks(MarketTownHeightGrid grid, TownGenerationPlan plan, TerrainSnapshot blocks,
+                                          List<TownMarketTownBuilder.PopulationTask> tasks, String terrain) {
+        var lanes = plan.npcRoutes().entrySet().stream().filter(e -> e.getKey().startsWith("terrace_lane:")).toList();
+        require(lanes.size() >= 2 && lanes.size() <= 10, terrain, "missing or excessive terrace links: " + lanes.size());
+        int tallest = 0;
+        for (var lane : lanes) {
+            var route = lane.getValue();
+            require(route.stream().distinct().count() == route.size(), terrain, "terrace link crosses itself: " + lane.getKey());
+            int low = Integer.MAX_VALUE, high = Integer.MIN_VALUE;
+            for (int i = 0; i < route.size(); i++) {
+                var pos = route.get(i);
+                blocks.placeAround(pos, 2);
+                int level = walkLevel(blocks, pos, terrain);
+                low = Math.min(low, level);
+                high = Math.max(high, level);
+                if (i == 0) continue;
+                var prev = route.get(i - 1);
+                int dx = pos.getX() - prev.getX(), dz = pos.getZ() - prev.getZ();
+                require(Math.abs(dx) + Math.abs(dz) == 1 && Math.abs(level - walkLevel(blocks, prev, terrain)) <= 1,
+                        terrain, "broken terrace grade or junction: " + prev + " -> " + pos);
+                if (i < 3 || i >= route.size() - 3 || (i & 1) != 0) continue;
+                for (int side : new int[]{-1, 1}) {
+                    var shoulder = pos.offset(dz * side, 0, -dx * side);
+                    boolean clear = false;
+                    for (int dy = -1; dy <= 1; dy++) {
+                        var foot = shoulder.above(dy);
+                        var state = blocks.at(foot.below());
+                        if (blocks.open(foot) && (state.is(Blocks.STONE_BRICKS) || state.is(Blocks.ANDESITE)
+                                || state.is(Blocks.STONE_BRICK_SLAB) || state.is(Blocks.POLISHED_ANDESITE))) clear = true;
+                    }
+                    require(clear, terrain, "terrace lane lost its three-wide surface: " + pos + " / " + shoulder);
+                }
+            }
+            tallest = Math.max(tallest, high - low);
+        }
+        if (terrain.equals("rolling")) require(tallest >= 5, terrain, "no path crosses a meaningful height difference");
+        require(tasks.stream().anyMatch(t -> t.tag().contains("_terrace_lane_")), terrain, "no guard walks the new lanes");
+        System.out.println("r7 " + terrain + ": " + lanes.size() + " terrace links; largest half-block relief " + tallest);
+        if (terrain.equals("flat")) {
+            var foot = grid.origin().east(grid.extent() + 125).atY(72);
+            plan.anchorToGround(foot.getX(), foot.getY() - 1, foot.getZ());
+            plan.set(foot, Blocks.STONE_BRICKS.defaultBlockState());
+            for (int i = 1; i <= 31; i++) blocks.changes.put(foot.below(i).asLong(), Blocks.AIR.defaultBlockState());
+            blocks.placeAround(foot, 0);
+            for (int i = 1; i <= 31; i++) require(blocks.at(foot.below(i)).is(Blocks.COBBLESTONE), terrain,
+                    "deep cavity left a floating footing at " + foot.below(i));
+            require(blocks.at(foot.below(32)).is(Blocks.STONE), terrain, "footing must stop at native stone");
+        }
+    }
+
+    private static int walkLevel(TerrainSnapshot blocks, BlockPos foot, String terrain) {
+        var surface = blocks.at(foot.below());
+        require(blocks.open(foot) && !surface.isAir() && surface.getFluidState().isEmpty(), terrain,
+                "terrace street has a blocked or unsupported tread: " + foot);
+        return 2 * foot.getY() - (surface.is(Blocks.STONE_BRICK_SLAB) ? 1 : 0);
     }
 
     private static void checkFenceAndFooting(MarketTownHeightGrid grid, TownGenerationPlan plan,
