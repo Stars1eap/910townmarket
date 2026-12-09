@@ -409,8 +409,9 @@ final class TownMarketTownBuilder {
                     for (int gate : new int[]{city.gate(true), city.gate(false)}) {
                         if (!city.terrain.sixRings()) buildGateTowerPair(city, gate);
                         buildBorderCheckpoint(city, gate, Integer.signum(gate));
-                        if (city.terrain.civicCrossroads() && buildGateForecourt(city, gate)) continue;
-                        if (city.terrain.gateTown()) planGateRegistrar(city, gate);
+                        boolean forecourt = city.terrain.civicCrossroads() && buildGateForecourt(city, gate);
+                        if (city.terrain.gateTown() && !forecourt) planGateRegistrar(city, gate);
+                        if (city.terrain.livedInTown()) buildGateSidePosts(city, gate);
                     }
                 }
             }
@@ -425,7 +426,7 @@ final class TownMarketTownBuilder {
                 buildChapterFallbackStations(city);
                 buildChapterWorks(city);
             }
-            if (city.landscaped() && !city.terrain.sixRings()) placeSkyAirship(city);
+            if (city.landscaped() && !city.terrain.sixRings() && !city.terrain.livedInTown()) placeSkyAirship(city);
             if (city.terrain.sixRings()) buildSixRingDistricts(city, random.fork());
             else if (city.terrain.contourStreets()) buildContourNeighborhoods(city, random);
             else if (city.terrain.adaptiveLayout()) buildAdaptiveNeighborhoods(city, random);
@@ -478,6 +479,7 @@ final class TownMarketTownBuilder {
             buildStructuredLandscaping(city, random);
         }
         if (city.landscaped()) {
+            if (city.terrain.livedInTown()) lightCivicAvenues(city);
             if (city.terrain.civicCrossroads()) decorateRoadEdges(city);
             else if (city.terrain.finishedRoads()) fillStreetLightGaps(city);
             lightPavedWays(city);
@@ -885,6 +887,7 @@ final class TownMarketTownBuilder {
                 BlockPos at = harborPoint(shore, seaward, 22, side * 4).atY(deck + 1);
                 city.setter.npcPost("sector_guard:港口:" + side, city.floor.offset(at));
             }
+            if (city.terrain.livedInTown()) planHarborGateGuards(city, shore, seaward);
         } else if (city.landscaped()) {
             int boatSide = harborShipSide(city.terrain, harbor);
             if (boatSide != 0 && city.templatePlacer.size(FLOWER_SHIP) != null) buildFlowerShip(city, shore, seaward, boatSide, FLOWER_SHIP_CENTER);
@@ -899,6 +902,62 @@ final class TownMarketTownBuilder {
             if (city.landscaped()) {
                 BlockPos fishLanding = harborPoint(shore, seaward, 20, -4).atY(harborDeckY(city, 20) + 1);
                 city.setter.npcPost("fisher", city.floor.offset(fishLanding));
+            }
+        }
+    }
+
+    private static void planHarborGateGuards(Builder city, BlockPos shore, Direction sea) {
+        var harbor = city.terrain.harbor();
+        int gate = harbor.innerBay() ? harbor.waterGate() : Integer.MIN_VALUE;
+        if (!harbor.innerBay()) {
+            for (int along = city.harborApproachStart + 2; along <= 25; along++) {
+                BlockPos at = harborPoint(shore, sea, along, 0);
+                if (Math.abs(city.wallDistance(at.getX(), at.getZ())) <= 3) {
+                    gate = along;
+                    break;
+                }
+            }
+        }
+        if (gate == Integer.MIN_VALUE) return;
+        if (harbor.innerBay()) {
+            for (int side : new int[]{-1, 1}) for (int direction : new int[]{-1, 1}) {
+                for (int distance : new int[]{10, 15, 20, 24}) {
+                    BlockPos at = harborPoint(shore, sea, gate + direction * distance, side * 9);
+                    int x = at.getX(), z = at.getZ();
+                    if (Math.abs(city.wallDistance(x, z)) < 7 || !city.canReserve(x - 2, x + 2, z - 2, z + 2)) continue;
+                    int y = shore.getY() + 2;
+                    for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
+                        BlockPos plank = new BlockPos(x + dx, y, z + dz);
+                        // Fixed marine lookout on piles, with the entire marked fairway kept open.
+                        city.setAtLevel(plank.getX(), y, plank.getZ(), Blocks.SPRUCE_PLANKS.defaultBlockState());
+                        if (Math.abs(dx) == 2 && Math.abs(dz) == 2) {
+                            int bed = city.groundAt(x + dx, z + dz) - city.waterDepth(x + dx, z + dz);
+                            city.fillAtLevel(x + dx, Math.min(bed, y - 1), z + dz, x + dx, y - 1, z + dz,
+                                    Blocks.STRIPPED_DARK_OAK_LOG.defaultBlockState());
+                        }
+                    }
+                    city.setAtLevel(x + 1, y + 1, z + 1, Blocks.STONE_BRICK_WALL.defaultBlockState());
+                    city.setAtLevel(x + 1, y + 2, z + 1, Blocks.LANTERN.defaultBlockState());
+                    city.reserve(x - 2, x + 2, z - 2, z + 2);
+                    city.setter.npcPost("harbor_gate_guard:" + side + ":" + direction, city.floor.offset(x, y + 1, z));
+                    break;
+                }
+            }
+            return;
+        }
+        for (int side : new int[]{-1, 1}) {
+            for (int direction : new int[]{-1, 1}) {
+                for (int distance = 4; distance <= 24; distance++) {
+                    int along = gate + direction * distance;
+                    if (along <= city.harborApproachStart || along > 25) continue;
+                    BlockPos at = harborPoint(shore, sea, along, side * (harborHalfWidth(along) - 1));
+                    var y = city.pavedGrounds.get(ChunkPos.pack(at.getX(), at.getZ()));
+                    if (y == null || Math.abs(city.wallDistance(at.getX(), at.getZ())) <= 3
+                            || harbor.inGateLane(at.getX(), at.getZ())) continue;
+                    city.setter.npcPost("harbor_gate_guard:" + side + ":" + direction,
+                            city.floor.offset(at.atY(y + 1)));
+                    break;
+                }
             }
         }
     }
@@ -1468,6 +1527,15 @@ final class TownMarketTownBuilder {
                     Direction direction = Direction.valueOf(tangent.getFirst().name());
                     Direction front = side < 0 ? direction.getClockWise() : direction.getCounterClockWise();
                     int setback = 8 + random.nextInt(9);
+                    if (city.terrain.livedInTown()) {
+                        // Alternate short clusters, small courts and deeper hillside lots.
+                        int here = city.groundAt(row.x(), row.z());
+                        int relief = Math.abs(here - city.groundAt(row.x() - 9 * front.getStepX(), row.z() - 9 * front.getStepZ()));
+                        int cluster = pathHash(row.x() >> 4, row.z() >> 4, 818);
+                        setback = cluster < 35 ? 5 + random.nextInt(5) : 10 + random.nextInt(12);
+                        if (relief >= 3 && tryPocketGarden(city, new ParcelFront(row, front),
+                                townRing(city.terrain, row.x(), row.z()), "slope_court:" + parcel)) continue;
+                    }
                     if (random.nextInt(6) == 0 && placeOrientedCollectorLot(city, row, front, setback,
                             random.nextBoolean() ? "earth_tree_statue" : "jungle_pavilion", "district_park:" + parcel)) continue;
                     var variant = DISTRICT_HOUSES.get(random.nextInt(DISTRICT_HOUSES.size()));
@@ -7533,6 +7601,56 @@ final class TownMarketTownBuilder {
         return true;
     }
 
+    private static void buildGateSidePosts(Builder city, int gate) {
+        int outward = Integer.signum(gate);
+        String section = gate < 0 ? "north" : "south";
+        for (int side : new int[]{-1, 1}) {
+            for (int local : new int[]{-22, -14, 13, 22}) {
+                int z = gate + outward * local;
+                int middle = city.approachCenter(gate, z);
+                BlockPos post = city.pavedPost(middle + side * 3, z, 0);
+                if (post != null) city.setter.npcPost("gate_guard:" + section + ":" + side + ":" + local, post);
+            }
+            // Small open-sided shelter on each usable flank, admitting players from the road side.
+            // Sample several setbacks instead of flattening a strip through the surrounding hills.
+            for (int local : new int[]{-20, 20, -29, 29, 34, -36}) {
+                int z = gate + outward * local;
+                int middle = city.approachCenter(gate, z);
+                int edge = middle + side * 4;
+                Integer y = city.pavedGrounds.get(ChunkPos.pack(edge, z));
+                if (y == null || (city.roadLevel(edge, z) & 1) != 0) continue;
+                int gap = 5;
+                while (gap <= 9 && city.pavedGrounds.containsKey(ChunkPos.pack(middle + side * gap, z))) gap++;
+                int x = middle + side * (gap + 3);
+                if (!dryPad(city, x, z, 2, 2, y, 4)) continue;
+                boolean free = true;
+                for (int u = -2; u <= 2; u++) for (int v = -2; v <= 2; v++)
+                    free &= city.canDecorateGap(x + u, z + v);
+                for (int n = gap; n < gap + 2; n++)
+                    free &= city.canDecorateGap(middle + side * n, z);
+                if (!free) continue;
+                for (int n = gap; n < gap + 2; n++) {
+                    int at = middle + side * n;
+                    city.paveHalfStep(at, z, 2 * (y + 1), Blocks.POLISHED_ANDESITE.defaultBlockState());
+                    city.reserve(at, at, z, z);
+                }
+                for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
+                    int px = x + dx, pz = z + dz;
+                    city.earthwork(px, pz, y, 5, Blocks.STONE_BRICKS.defaultBlockState());
+                    if (Math.abs(dx) == 2 && Math.abs(dz) == 2)
+                        city.fillAtLevel(px, y + 1, pz, px, y + 3, pz, Blocks.STRIPPED_SPRUCE_LOG.defaultBlockState());
+                    city.setAtLevel(px, y + 4, pz, Blocks.DARK_OAK_SLAB.defaultBlockState()
+                            .setValue(SlabBlock.TYPE, SlabType.TOP));
+                }
+                city.setAtLevel(x + side, y + 1, z + 1, Blocks.BARREL.defaultBlockState());
+                city.setAtLevel(x + side, y + 2, z + 1, Blocks.LANTERN.defaultBlockState());
+                city.reserve(x - 2, x + 2, z - 2, z + 2);
+                city.setter.npcPost("gate_guard:" + section + ":shelter:" + side, city.floor.offset(x, y + 1, z));
+                break;
+            }
+        }
+    }
+
     private static void planGateRegistrar(Builder city, int gate) {
         int direction = Integer.signum(gate);
         int half = mainStreetHalfWidth(city);
@@ -8214,8 +8332,8 @@ final class TownMarketTownBuilder {
                 if (city.pavedGrounds.containsKey(ChunkPos.pack(px + along.getStepX(), pz + along.getStepZ()))
                         || city.pavedGrounds.containsKey(ChunkPos.pack(px - along.getStepX(), pz - along.getStepZ()))) continue;
                 int row = along.getAxis() == Direction.Axis.X ? px : pz;
-                if (Math.floorMod(row, width == 9 ? 17 : 9) < 2) continue;
                 boolean inTown = city.wallDistance(px, pz) < 0;
+                if ((!city.terrain.livedInTown() || inTown) && Math.floorMod(row, width == 9 ? 17 : 9) < 2) continue;
                 if (width >= 9) {
                     city.earthwork(px, pz, y, 2, Blocks.POLISHED_DEEPSLATE.defaultBlockState());
                     city.reserve(px, px, pz, pz);
@@ -8224,7 +8342,14 @@ final class TownMarketTownBuilder {
                     if (!freeRoadVerge(city, px, pz, y)) continue;
                 }
                 city.earthwork(px, pz, y, 2, (inTown ? Blocks.GRASS_BLOCK : Blocks.COARSE_DIRT).defaultBlockState());
-                if (Math.floorMod(row, width + 6) == 4) {
+                if (city.terrain.livedInTown() && !inTown) {
+                    city.setAtLevel(px, y + 1, pz, Blocks.SPRUCE_FENCE.defaultBlockState());
+                    city.reserve(px, px, pz, pz);
+                    if (Math.floorMod(row, width + 6) == 4) {
+                        city.setAtLevel(px, y + 2, pz, Blocks.LANTERN.defaultBlockState());
+                        city.visibleStreetLamps.put(ChunkPos.pack(px, pz), y + 2);
+                    }
+                } else if (Math.floorMod(row, width + 6) == 4) {
                     placeLowStreetLantern(city, px, pz, y);
                     if (width >= 9) {
                         city.setAtLevel(px, y + 2, pz, Blocks.STONE_BRICK_WALL.defaultBlockState());
@@ -8279,6 +8404,27 @@ final class TownMarketTownBuilder {
                         && plantStreetBed(city, x, z, ground, road, random)) {
                     beds.add(here);
                 }
+            }
+        }
+    }
+
+    private static void lightCivicAvenues(Builder city) {
+        // Snap lamps to the curb at each grade; don't occupy the nine walking lanes.
+        for (long key : city.streetWidths.keySet().stream().sorted().toList()) {
+            if (city.streetWidths.get(key) != 9) continue;
+            int x = ChunkPos.getX(key), z = ChunkPos.getZ(key);
+            Integer y = city.pavedGrounds.get(key);
+            if (y == null || !city.insideDistrict(x, z, 4) || hasVisibleLampNear(city, x, z, y, 11)) continue;
+            for (Direction side : Direction.Plane.HORIZONTAL) {
+                int px = x + side.getStepX(), pz = z + side.getStepZ();
+                if (!city.pavedGrounds.containsKey(ChunkPos.pack(x - side.getStepX(), z - side.getStepZ()))
+                        || !freeRoadVerge(city, px, pz, y) || hasVisibleLampNear(city, px, pz, y, 9)) continue;
+                city.earthwork(px, pz, y, 4, Blocks.POLISHED_DEEPSLATE.defaultBlockState());
+                placeLowStreetLantern(city, px, pz, y);
+                city.setAtLevel(px, y + 2, pz, Blocks.STONE_BRICK_WALL.defaultBlockState());
+                city.setAtLevel(px, y + 3, pz, Blocks.LANTERN.defaultBlockState());
+                city.visibleStreetLamps.put(ChunkPos.pack(px, pz), y + 3);
+                break;
             }
         }
     }
@@ -9303,6 +9449,11 @@ final class TownMarketTownBuilder {
             }
         }
         if (landscaped) posts.forEach((key, post) -> {
+            if (terrain.livedInTown() && (key.startsWith("gate_guard:") || key.startsWith("harbor_gate_guard:"))) {
+                String role = key.startsWith("harbor_") ? "港门卫兵" : key.startsWith("gate_guard:north:") ? "北门卫兵" : "南门卫兵";
+                tasks.add(new PopulationTask(PopulationKind.GUARD, post, "", 0, role,
+                        "townmarket910_population_" + key.replace(':', '_')));
+            }
             if (key.startsWith("sector_guard:")) {
                 String[] sector = key.split(":");
                 tasks.add(new PopulationTask(PopulationKind.GUARD, post, "", 0,
@@ -9360,6 +9511,10 @@ final class TownMarketTownBuilder {
                         : role.startsWith("pasture:") && Integer.parseInt(role.substring(8)) % 6 < 3 ? 0 : 1,
                         "", "townmarket910_population_" + role.replace(':', '_')));
             });
+        }
+        if (terrain != null && terrain.livedInTown()) {
+            tasks.removeIf(task -> task.kind() != PopulationKind.GUARD && task.kind() != PopulationKind.VENDOR);
+            // Unserved work plots remain as scenery, with the supporting quest code intact for older layouts.
         }
         tasks.sort(Comparator.comparingInt(task -> switch (task.kind()) {
             case GUARD -> 0;
@@ -9962,6 +10117,8 @@ final class TownMarketTownBuilder {
     interface Setter {
         void set(BlockPos pos, BlockState state);
 
+        default void anchorToGround(int x, int y, int z) {}
+
         default void lightIfOpen(BlockPos pos) {
         }
 
@@ -10275,10 +10432,16 @@ final class TownMarketTownBuilder {
             setter.townFoundation(floor.getX() + x, floor.getZ() + z, worldY - 19, worldY);
         }
 
+        private void anchorToGround(int x, int y, int z) {
+            setter.anchorToGround(floor.getX() + x, floor.getY() + y, floor.getZ() + z);
+        }
+
         private void earthwork(int x, int z, int y, int clearance, BlockState paving) {
             int ground = groundAt(x, z);
             int depth = waterDepth(x, z);
             boolean foundation = hasTownFoundation(x, z);
+            if (terrain != null && terrain.livedInTown() && depth == 0)
+                anchorToGround(x, Math.min(y - 2, Math.min(ground, nativeGroundAt(x, z)) - 2), z);
             if (foundation) townFoundation(x, z, Math.min(y, ground) - 4);
             if (terrain != null && terrain.finishedRoads() && paving.is(Blocks.STONE_BRICK_SLAB)) {
                 int bed = Math.min(ground, nativeGroundAt(x, z)) - depth;
@@ -11825,6 +11988,7 @@ final class TownMarketTownBuilder {
                 if (ground < floorY) {
                     BlockState support = pathHash(x, z, 910) < 18
                             ? Blocks.MOSSY_COBBLESTONE.defaultBlockState() : Blocks.COBBLESTONE.defaultBlockState();
+                    if (terrain.livedInTown() && waterDepth(x, z) == 0) anchorToGround(x, ground - 1, z);
                     fillAtLevel(x, ground, z, x, floorY - 1, z, support);
                 }
             }
@@ -11853,6 +12017,8 @@ final class TownMarketTownBuilder {
                                 : pathHash(x, z, 910) < 18 ? Blocks.MOSSY_COBBLESTONE.defaultBlockState()
                                 : Blocks.COBBLESTONE.defaultBlockState();
                         int base = expanded() ? ground - Math.max(2, waterDepth(x, z) + 1) : ground - 2;
+                        if (terrain.livedInTown() && waterDepth(x, z) == 0)
+                            anchorToGround(x, Math.min(base, top - 1) - 1, z);
                         fillAtLevel(x, Math.min(base, top - 1), z, x, top - 1, z, support);
                     } else {
                         for (int y = ground + 1; y <= top + clearHeight; y++) {

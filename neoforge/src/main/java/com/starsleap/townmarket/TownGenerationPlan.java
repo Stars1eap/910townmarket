@@ -39,6 +39,8 @@ import java.util.concurrent.ConcurrentHashMap;
 final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMarketTownBuilder.TemplatePlacer {
     private static final Map<StructureTemplateManager, Map<Key, TownGenerationPlan>> PLANS = new WeakHashMap<>();
 
+    private final boolean livedInTown;
+    private final Map<Long, Map<Long, Integer>> groundAnchors = new HashMap<>();
     private final Map<Long, List<Placement>> chunks = new HashMap<>();
     private final Map<Long, Map<Long, Long>> clearWalkways = new HashMap<>();
     private final Map<Long, Map<Long, Integer>> clearColumns = new HashMap<>();
@@ -90,6 +92,7 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
                 }
             });
         }
+        livedInTown = heights.livedInTown();
         origin = heights.origin();
         civicTerrain = heights.civicTerrain();
         townX = origin.getX();
@@ -371,7 +374,7 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
         Key key = new Key(seed, heights.origin(), heights.extent(), heights.farmApproaches(),
                 heights.gradedStreets(), heights.finishedRoads(), heights.connectedFrontages(), heights.furnishedFrontages(),
                 heights.civicLayout(), heights.townHallLayout(), heights.repairLayout(), heights.adaptiveLayout(),
-                heights.contouredLayout(), heights.chapterTwoLayout(), heights.contourStreets(), heights.civicTerrain(), heights.sixRings(), heights.gateTown(), heights.civicCrossroads());
+                heights.contouredLayout(), heights.chapterTwoLayout(), heights.contourStreets(), heights.civicTerrain(), heights.sixRings(), heights.gateTown(), heights.civicCrossroads(), heights.livedInTown());
         return worldPlans.computeIfAbsent(key, ignored -> new TownGenerationPlan(templates, key.seed(), heights));
     }
 
@@ -421,8 +424,26 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
                 world.setBlock(cursor.set(x, y, z), Blocks.STONE_BRICKS.defaultBlockState(), 2);
             }
         });
+        groundAnchors.getOrDefault(chunk.pack(), Map.of()).forEach((position, start) -> {
+            int x = ChunkPos.getX(position), z = ChunkPos.getZ(position);
+            int bottom = Math.max(bounds.minY(), start - 20);
+            for (int y = Math.min(start, bounds.maxY()); y >= bottom; y--) {
+                cursor.set(x, y, z);
+                BlockState existing = world.getBlockState(cursor);
+                if (existing.isCollisionShapeFullBlock(world, cursor) && !vegetation(existing, true)) break;
+                world.setBlock(cursor, Blocks.COBBLESTONE.defaultBlockState(), 2);
+            }
+        });
         for (Placement placement : placements) {
+            if (livedInTown && placement instanceof OpenLight) continue;
             placement.place(world, bounds, templates, cursor);
+            if (livedInTown && placement instanceof Fill fill
+                    && fill.state().getBlock() instanceof net.minecraft.world.level.block.FenceBlock) {
+                for (int x = Math.max(fill.x1(), bounds.minX()); x <= Math.min(fill.x2(), bounds.maxX()); x++)
+                    for (int z = Math.max(fill.z1(), bounds.minZ()); z <= Math.min(fill.z2(), bounds.maxZ()); z++)
+                        for (int y = Math.max(fill.y1(), bounds.minY()); y <= Math.min(fill.y2(), bounds.maxY()); y++)
+                            world.getChunk(chunk.x(), chunk.z()).markPosForPostProcessing(cursor.set(x, y, z));
+            }
         }
         // The natural-terrain pass is deliberately first; the protected headroom pass
         // is last so no template trim or later terrain fill can cut the public path.
@@ -435,6 +456,7 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
             }
         });
         for (Placement placement : placements) {
+            if (livedInTown && placement instanceof OpenLight light) light.place(world, bounds, templates, cursor);
             if (!(placement instanceof Fill fill) || !fill.state().hasBlockEntity()) {
                 continue;
             }
@@ -454,7 +476,7 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
         if (!finishedRoads || columns.isEmpty()) return Set.of();
         var placedLogs = new HashSet<BlockPos>();
         scanCanopy(world, columns, (pos, state) -> {
-            if (state.is(net.minecraft.tags.BlockTags.LOGS)) placedLogs.add(pos.immutable());
+            if (vegetation(state, livedInTown)) placedLogs.add(pos.immutable());
         });
         return placedLogs;
     }
@@ -479,11 +501,17 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
         });
     }
 
-    void clearLateCanopy(net.minecraft.server.level.ServerLevel level, ChunkPos chunk, Set<BlockPos> placedLogs) {
+    private static boolean vegetation(BlockState state, boolean includeMushrooms) {
+        return state.is(net.minecraft.tags.BlockTags.LOGS)
+                || includeMushrooms && (state.is(Blocks.MUSHROOM_STEM) || state.is(Blocks.RED_MUSHROOM_BLOCK)
+                || state.is(Blocks.BROWN_MUSHROOM_BLOCK));
+    }
+
+    void clearLateCanopy(net.minecraft.world.level.LevelAccessor level, ChunkPos chunk, Set<BlockPos> placedLogs) {
         scanCanopy(level, clearColumns.getOrDefault(chunk.pack(), Map.of()), (pos, state) -> {
             boolean naturalLeaves = state.is(net.minecraft.tags.BlockTags.LEAVES)
                     && !state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.PERSISTENT);
-            boolean lateLog = finishedRoads && state.is(net.minecraft.tags.BlockTags.LOGS) && !placedLogs.contains(pos);
+            boolean lateLog = finishedRoads && vegetation(state, livedInTown) && !placedLogs.contains(pos);
             if (!naturalLeaves && !lateLog) return;
             level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
             if (lateLog && level.getBlockState(pos).isAir()) grassExposedDirt(level, pos.below());
@@ -526,11 +554,13 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
 
     @Override
     public void lightIfOpen(BlockPos pos) {
-        add(pos.getX(), pos.getZ(), pos.getX(), pos.getZ(), (world, bounds, templates, cursor) -> {
-            if (bounds.isInside(pos) && world.getBlockState(pos).isAir() && world.getBlockState(pos.above()).isAir()) {
-                world.setBlock(pos, Blocks.LIGHT.defaultBlockState(), 2);
-            }
-        });
+        add(pos.getX(), pos.getZ(), pos.getX(), pos.getZ(), new OpenLight(pos.immutable()));
+    }
+
+    @Override
+    public void anchorToGround(int x, int y, int z) {
+        groundAnchors.computeIfAbsent(ChunkPos.pack(x >> 4, z >> 4), ignored -> new HashMap<>())
+                .merge(ChunkPos.pack(x, z), y, Math::min);
     }
 
     @Override
@@ -710,12 +740,22 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
     private record Key(long seed, BlockPos origin, int extent, boolean farmApproaches, boolean gradedStreets,
                        boolean finishedRoads, boolean connectedFrontages, boolean furnishedFrontages,
                        boolean civicLayout, boolean townHallLayout, boolean repairLayout, boolean adaptiveLayout,
-                       boolean contouredLayout, boolean chapterTwoLayout, boolean contourStreets, boolean civicTerrain, boolean sixRings, boolean gateTown, boolean civicCrossroads) {
+                       boolean contouredLayout, boolean chapterTwoLayout, boolean contourStreets, boolean civicTerrain, boolean sixRings, boolean gateTown, boolean civicCrossroads, boolean livedInTown) {
     }
 
     private interface Placement {
         void place(WorldGenLevel world, BoundingBox bounds, TownMarketTownBuilder.TemplatePlacer templates,
                    BlockPos.MutableBlockPos cursor);
+    }
+
+    private record OpenLight(BlockPos pos) implements Placement {
+        @Override
+        public void place(WorldGenLevel world, BoundingBox bounds, TownMarketTownBuilder.TemplatePlacer templates,
+                          BlockPos.MutableBlockPos cursor) {
+            if (bounds.isInside(pos) && world.getBlockState(pos).isAir() && world.getBlockState(pos.above()).isAir()) {
+                world.setBlock(pos, Blocks.LIGHT.defaultBlockState(), 2);
+            }
+        }
     }
 
     private record Fill(int x1, int y1, int z1, int x2, int y2, int z2, BlockState state) implements Placement {
