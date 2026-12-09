@@ -1,5 +1,7 @@
 # 开发记录与验收
 
+> **接手与发版前必读：** [仓库开发准则](../../AGENTS.md) · [主包与 Friend 兼容准则](core-friend-compatibility.md)。
+
 [项目首页](../../README.md) · [完整更新日志](../../CHANGELOG.md) · [版本归档](../releases/README.md) · [开发与贡献](../../CONTRIBUTING.md)
 
 这里记录每次改动要解决的问题、选用的做法，以及它实际通过了什么验证。**Release 说明不等同于测试报告；自动化通过也不等同于已在新存档实机走完整流程。**

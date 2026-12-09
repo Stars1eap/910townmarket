@@ -24,6 +24,8 @@
 
 ---
 
+> **开发者与 AI 接手必读：** 先读 [AGENTS.md](AGENTS.md)；涉及主包、Friend 或发版时，再读[主包与 Friend 兼容准则](docs/development/core-friend-compatibility.md)。
+
 ## 来看看 910
 
 ![从空中俯瞰 910 菜市场的街区、工坊、农田与樱花绿地](docs/repairs/r3-media/civic-aerial.webp)
