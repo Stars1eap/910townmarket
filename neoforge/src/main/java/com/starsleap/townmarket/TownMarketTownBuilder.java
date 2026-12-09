@@ -825,6 +825,7 @@ final class TownMarketTownBuilder {
             maxZ = Math.max(maxZ, Math.max(inlandSide.getZ(), farSide.getZ()));
             city.commitFrontage(harborAccess);
         }
+        city.setter.builtHarbor(harbor);
         city.harborBounds = new BoundingBox(minX, Integer.MIN_VALUE, minZ, maxX, Integer.MAX_VALUE, maxZ);
         city.reserve(minX, maxX, minZ, maxZ);
         city.harborDeck = deck;
@@ -10504,6 +10505,8 @@ final class TownMarketTownBuilder {
         }
 
         default void northTrailhead(BlockPos pos) {}
+
+        default void builtHarbor(MarketTownHeightGrid.Harbor harbor) {}
 
         default void npcPost(String role, BlockPos pos) {
         }

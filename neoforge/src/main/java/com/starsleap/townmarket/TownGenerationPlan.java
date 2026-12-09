@@ -55,6 +55,16 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
     private final Map<Identifier, Set<BlockPos>> thresholdBlocks = new HashMap<>();
     private final Map<Identifier, Map<BlockPos, BlockState>> entranceBlocks = new HashMap<>();
     private BlockPos northTrailhead;
+    private MarketTownHeightGrid.Harbor builtHarbor;
+
+    @Override
+    public void builtHarbor(MarketTownHeightGrid.Harbor harbor) {
+        builtHarbor = harbor;
+    }
+
+    MarketTownHeightGrid.Harbor builtHarbor() {
+        return builtHarbor;
+    }
 
     @Override
     public void northTrailhead(BlockPos pos) {

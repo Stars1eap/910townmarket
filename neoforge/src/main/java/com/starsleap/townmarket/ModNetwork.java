@@ -14,6 +14,7 @@ public final class ModNetwork {
     }
 
     private static void onRegisterPayloads(RegisterPayloadHandlersEvent event) {
+        event.registrar("1").optional().playToClient(TownRegionPayload.TYPE, TownRegionPayload.CODEC);
         event.registrar("2").playToClient(TownVisitPayload.TYPE, TownVisitPayload.CODEC).playToServer(
                 AdminAmountPayload.TYPE,
                 AdminAmountPayload.CODEC,

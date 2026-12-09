@@ -105,7 +105,7 @@ public final class VillageMarketCommands {
         var layout = MarketTownPlacement.activeLayout(level);
         var center = MarketOutpostWorldgen.resolvedOrigin(level);
         if (center == null && layout != null) center = layout.site();
-        if (center == null) return "本存档暂无可靠的 910 城镇消息。";
+        if (center == null) return "本存档暂无可靠的 910 菜市场消息。";
         double dx = (double) center.getX() - player.getBlockX(), dz = (double) center.getZ() - player.getBlockZ();
         if (Math.hypot(dx, dz) < 450) return "你已经到了 910 附近。沿城外主路前行，"
                 + MarketTownPlacement.registrationAdvice(level) + "。";
@@ -140,7 +140,7 @@ public final class VillageMarketCommands {
                 TownMarketMod.LOGGER.error("Failed to read the overworld 910 town", error);
                 result.accept(null, "读取主世界城镇失败，请稍后重试。");
             } else if (origin == null) {
-                result.accept(null, "当前存档没有可定位的 910 城镇。建筑生成关闭或缺少合适地形时，城镇不会生成。");
+                result.accept(null, "当前存档没有可定位的 910 菜市场。建筑生成关闭或缺少合适地形时，城镇不会生成。");
             } else {
                 result.accept(new WorldTown(level, origin, MarketOutpostDecorations.northApproach(level, origin)), null);
             }
@@ -150,7 +150,7 @@ public final class VillageMarketCommands {
     static void forceTeleportWorldTown(ServerPlayer player) {
         if (!isAdmin(player.createCommandSourceStack())) return;
         player.closeContainer();
-        player.sendSystemMessage(Component.literal("正在准备 910 城镇北门外道路的落脚点…")
+        player.sendSystemMessage(Component.literal("正在准备 910 菜市场北门外道路的落脚点…")
                 .withStyle(ChatFormatting.AQUA));
         probeWorldTown(player, (town, failure) -> {
             if (town == null) {
@@ -196,7 +196,7 @@ public final class VillageMarketCommands {
             player.onUpdateAbilities();
         }
         BlockPos arrived = BlockPos.containing(target);
-        player.sendSystemMessage(Component.literal((airborne ? "已抵达 910 城镇北门外道路上空（" : "已抵达 910 城镇北门外道路附近（")
+        player.sendSystemMessage(Component.literal((airborne ? "已抵达 910 菜市场北门外道路上空（" : "已抵达 910 菜市场北门外道路附近（")
                 + arrived.getX() + ", " + arrived.getZ() + "）。沿道路向南走，到北门方向办理访客登记，再进城。")
                 .withStyle(ChatFormatting.GREEN));
     }

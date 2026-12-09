@@ -53,6 +53,11 @@ final class TownNpcLoader {
         return center == null ? Map.of() : center.destinations;
     }
 
+    static TownRegionIndex currentRegions(ServerLevel level) {
+        var center = currentCenter(level);
+        return center == null ? null : center.regions;
+    }
+
     private static TownCenter currentCenter(ServerLevel level) {
         BlockPos origin = MarketOutpostWorldgen.resolvedOrigin(level);
         if (origin == null) return null;
@@ -231,6 +236,7 @@ final class TownNpcLoader {
     private static final class TownCenter {
         private final ServerLevel level;
         private final Map<String, BlockPos> destinations;
+        private final TownRegionIndex regions;
         private final ResourceKey<Level> dimension;
         private final BlockPos origin;
         private final List<TownMarketTownBuilder.PopulationTask> tasks;
@@ -247,8 +253,10 @@ final class TownNpcLoader {
             this.extent = terrain == null ? MarketTownHeightGrid.LEGACY_EXTENT : terrain.extent();
             TownGenerationPlan plan = expanded
                     ? TownGenerationPlan.get(level.getStructureTemplateManager(), level.getSeed(), terrain) : null;
+            Map<String, BlockPos> plannedPosts = plan == null ? Map.of() : plan.npcPosts();
+            this.regions = TownRegionIndex.from(origin, terrain, plannedPosts, plan == null ? null : plan.builtHarbor());
             this.tasks = TownMarketTownBuilder.populationTasks(origin, terrain,
-                    plan == null ? Map.of() : plan.npcPosts(), plan == null ? Map.of() : plan.npcRoutes());
+                    plannedPosts, plan == null ? Map.of() : plan.npcRoutes());
             var posts = new java.util.HashMap<String, BlockPos>();
             for (var task : tasks) {
                 if (task.kind() == TownMarketTownBuilder.PopulationKind.VENDOR
