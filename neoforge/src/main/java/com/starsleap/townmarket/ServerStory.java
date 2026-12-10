@@ -47,7 +47,10 @@ final class ServerStory {
             "xu_yang", "许秧", "qiu_li", "邱砾", "zhu_xin", "祝炘", "ji_huizhou", "纪回舟");
 
     record Offer(String account, int task, String stall, Map<String, Integer> goods, long cents, long expiresAt) {}
-    record NightOffer(String account, NightMarket.Period period, NightRoute first, NightRoute second, long expiresAt) {}
+    record NightOffer(String account, NightMarket.Period period, NightRoute first, NightRoute second,
+                      long expiresAt, ServerStoryLedger.RotationStatus status) {
+        boolean open() { return status.state() == ServerStoryLedger.RotationState.OPEN; }
+    }
     record NightRoute(List<ServerStoryPlan.Need> needs, Map<String, Integer> goods, long cents, String unavailable) {}
     private record Take(int slot, int amount) {}
     private record Basket(List<Take> slots, Map<String, Integer> goods, long cents) {}
@@ -244,8 +247,10 @@ final class ServerStory {
                 || p.distanceToSqr(origin.getX() + 0.5, origin.getY(), origin.getZ() + 0.5) > 10 * 10) return null;
         String account = SpecialFriend.team(p);
         var theme = period.theme();
-        return new NightOffer(account, period, nightRoute(p, theme.first()), nightRoute(p, theme.alternate()),
-                p.level().getGameTime() + 600);
+        var status = ledger.rotationStatus(account, period.id(), p.getUUID());
+        boolean open = status.state() == ServerStoryLedger.RotationState.OPEN;
+        return new NightOffer(account, period, open ? nightRoute(p, theme.first()) : null,
+                open ? nightRoute(p, theme.alternate()) : null, p.level().getGameTime() + 600, status);
     }
 
     private static NightRoute nightRoute(ServerPlayer p, List<ServerStoryPlan.Need> needs) {
@@ -274,6 +279,20 @@ final class ServerStory {
                         : route.unavailable()) + " · 报价有效 30 秒，第 " + offer.period().expiresDay() + " 日换轮";
     }
 
+    static List<String> nightStatus(NightOffer offer) {
+        return nightStatus(offer.period(), offer.status());
+    }
+
+    private static List<String> nightStatus(NightMarket.Period period, ServerStoryLedger.RotationStatus status) {
+        var receipt = status.receipt();
+        return switch (status.state()) {
+            case OPEN -> List.of("本轮可交货；两条路线任选其一。第 " + period.expiresDay() + " 日换轮。");
+            case COMPLETED -> List.of("本轮已结单 · 货款 " + money(receipt.cents()), "收据 " + receipt.id());
+            case PENDING -> List.of("当前经营账户有待核对的交货；请原交货人重新登录。", "待核对收据 " + receipt.id());
+            case OTHER_ACCOUNT -> List.of("你已用其他经营身份提交本轮，不能重复交货。", "原收据 " + receipt.id());
+        };
+    }
+
     static int pendingMarketCount(ServerPlayer player, String itemId) {
         if (!loaded(player)) return 0;
         var pending = ledger.pending(SpecialFriend.team(player));
@@ -286,13 +305,8 @@ final class ServerStory {
         var live = nightOffer(p, role, origin);
         if (live == null || !shown.period().equals(live.period())) return List.of("委托已经换轮或收货岗不可用。");
         String order = live.period().id();
-        var past = ledger.completedRotation(live.account(), order);
-        if (past != null) return reply(past);
-        var across = ledger.actorRotation(p.getUUID(), order);
-        if (across != null) return List.of("你已用其他经营身份提交本轮，不能重复交货。", "原收据 " + across.id());
-        if (p.level().getGameTime() >= shown.expiresAt()) return List.of("报价已过期，请重新打开对话。");
-        var pending = ledger.pending(live.account());
-        if (pending != null) return List.of("本队已有待核对的交货，请交货人重新登录。", "待核对收据 " + pending.id());
+        if (!live.open()) return nightStatus(live);
+        if (!shown.open() || p.level().getGameTime() >= shown.expiresAt()) return List.of("报价已过期或状态有变化，请重新打开对话。");
         var previous = alternate ? shown.second() : shown.first();
         var route = alternate ? live.second() : live.first();
         if (!route.unavailable().isEmpty()) return List.of(route.unavailable() + "，没有扣料。", needText(route.needs()));
@@ -959,26 +973,32 @@ final class ServerStory {
                     + " · " + outcomeUse(milestone.outcome()));
         }
         if (page == 17) {
-            if (ledger.progress(account) >= 22) out.addAll(preservesHistory(account));
-            for (String evidence : List.of("catch", "aquarium", "harvest", "pasture", "orchard", "apiary", "kitchen", "village", "village_trade", "neighbor_contract", "neighbor_worksite", "waypoint", "ore_sample", BOX_EVIDENCE, LOOKUP_EVIDENCE, "nether_site", "kiln", "travel_kit", "coast", "end_site", "trial_view", "stall_sign", "player_shop", "music", "trim")) {
-                String proof = detail(p, account, evidence);
-                if (!proof.isEmpty()) out.add("实地记录 · " + proof);
-            }
             var period = period(p);
             if (period != null) {
                 var theme = period.theme();
                 var site = post(p, theme.role());
-                var receipt = ledger.completedRotation(account, period.id());
-                out.add("经营账户 · " + (account.startsWith("solo:") ? "个人夜市" : "当前队伍") + " · 余额 " + money(TownMarketMod.nightMarketFor(p).balanceCents()));
-                out.add("夜市轮换 · " + theme.title() + " · 第 " + period.expiresDay() + " 日换轮");
-                if (site != null) out.add("收货岗 · " + TownStory.destination(p, site.role()));
-                if (receipt == null) {
-                    out.add("路线一 · " + needText(theme.first()));
-                    out.add("路线二 · " + needText(theme.alternate()));
-                    out.add("两条任选其一；到收货岗查看背包来源报价，货款记入团队余额。");
-                } else out.add(theme.result());
-                for (var past : ledger.recentRotations(account, 8))
-                    out.add("游戏日 " + past.day() + " · " + NightMarket.title(past.order()) + " · " + past.goods() + " · 货款 " + money(past.cents()) + " · " + past.id() + " · " + NightMarket.result(past.order()));
+                var status = ledger.rotationStatus(account, period.id(), p.getUUID());
+                out.addFirst("夜市轮换 · " + theme.title() + " · 第 " + period.expiresDay() + " 日换轮");
+                int index = 1;
+                out.add(index++, "经营账户 · " + (account.startsWith("solo:") ? "个人夜市" : "当前队伍")
+                        + " · 余额 " + money(TownMarketMod.nightMarketFor(p).balanceCents()));
+                out.add(index++, site == null ? "收货岗暂不可用；请先找到主城。" : "收货岗 · " + TownStory.destination(p, site.role()));
+                if (status.state() == ServerStoryLedger.RotationState.OPEN && SpecialFriend.eligible(p)) {
+                    out.add(index++, "路线一 · " + needText(theme.first()));
+                    out.add(index++, "路线二 · " + needText(theme.alternate()));
+                    out.add(index, "两条任选其一；收货岗按随身背包报价，货款进当前经营账户。");
+                } else if (status.state() == ServerStoryLedger.RotationState.OPEN) {
+                    out.add(index, "先完成当前存档的 Friend 入门条件，再到收货岗交货。");
+                } else out.addAll(index, nightStatus(period, status));
+                for (var past : ledger.recentRotations(account, 8)) {
+                    out.add("游戏日 " + past.day() + " · " + NightMarket.title(past.order()) + " · " + past.goods()
+                            + " · 货款 " + money(past.cents()) + " · " + past.id() + " · " + NightMarket.result(past.order()));
+                }
+            }
+            if (ledger.progress(account) >= 22) out.addAll(preservesHistory(account));
+            for (String evidence : List.of("catch", "aquarium", "harvest", "pasture", "orchard", "apiary", "kitchen", "village", "village_trade", "neighbor_contract", "neighbor_worksite", "waypoint", "ore_sample", BOX_EVIDENCE, LOOKUP_EVIDENCE, "nether_site", "kiln", "travel_kit", "coast", "end_site", "trial_view", "stall_sign", "player_shop", "music", "trim")) {
+                String proof = detail(p, account, evidence);
+                if (!proof.isEmpty()) out.add("实地记录 · " + proof);
             }
             for (int i = ledger.progress(account); i > 0; i--) {
                 var receipt = ledger.completed(account, i);

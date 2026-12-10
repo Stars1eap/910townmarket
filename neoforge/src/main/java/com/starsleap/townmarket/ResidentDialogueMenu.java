@@ -139,8 +139,10 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
         nightOffer = special ? ServerStory.nightOffer(player, role, resident.blockPosition()) : null;
         if (nightOffer != null) {
             String theme = nightOffer.period().theme().title();
-            option(23, Items.LANTERN, theme + " · 路线一", "确认交付 · " + ServerStory.nightRoute(nightOffer, false));
-            option(24, Items.BARREL, theme + " · 路线二", "确认交付 · " + ServerStory.nightRoute(nightOffer, true));
+            if (nightOffer.open()) {
+                option(23, Items.LANTERN, theme + " · 路线一", "确认交付 · " + ServerStory.nightRoute(nightOffer, false));
+                option(24, Items.BARREL, theme + " · 路线二", "确认交付 · " + ServerStory.nightRoute(nightOffer, true));
+            } else option(23, Items.PAPER, theme + " · 查看账单状态", "只读查看，不会收取材料。");
         }
         if (specialFriendPost()) {
             option(19, ModItems.INN_RIVERFISH_MEAL.get(), SpecialFriend.option(player), SpecialFriend.TITLE);
@@ -235,7 +237,8 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
             showReply(Items.BARREL, "果箱单 · 团队授权 AE 仓", ServerStory.fulfillWarehouse(player, role, resident.blockPosition(), warehouseOffer));
         } else if ((slotId == 23 || slotId == 24) && !replied && nightOffer != null) {
             showReply(Items.LANTERN, nightOffer.period().theme().title(),
-                    ServerStory.deliverNight(player, role, resident.blockPosition(), nightOffer, slotId == 24));
+                    nightOffer.open() ? ServerStory.deliverNight(player, role, resident.blockPosition(), nightOffer, slotId == 24)
+                            : ServerStory.nightStatus(nightOffer));
         } else if (slotId == 22 && !replied && ServerStory.canRevise(storyOffer)) {
             showReply(Items.PAPER, "试卖品", ServerStory.revise(player, role, resident.blockPosition(), storyOffer));
         } else if ((slotId == 21 || slotId == 22 && ServerStory.choice(storyOffer)) && !replied && storyOffer != null) {

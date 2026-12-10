@@ -93,15 +93,28 @@ public final class ServerStoryTest {
         check(teams.creditStory(marketFile, late, false, 21), "late recovery pays original quote");
         check(team.balanceCents() == 725 && team.tradePrice("minecraft:egg", false).soldToday == 0,
                 "late recovery leaves the new day's quota alone");
+        check(story.rotationStatus("team:a", "6/road_delivery", player).state() == ServerStoryLedger.RotationState.PENDING,
+                "an older unresolved delivery still blocks the current team round");
         var solo = UUID.randomUUID();
         var solo2 = UUID.randomUUID();
+        check(story.rotationStatus("team:b", "6/road_delivery", solo).state() == ServerStoryLedger.RotationState.OPEN,
+                "new rotation is offered");
         var soloOrder = story.reserveRotation("solo:" + solo, "6/road_delivery", solo, 22,
                 java.util.Map.of("minecraft:lantern", 2), 87, 22L);
         check(soloOrder != null, "solo order is available");
+        check(story.rotationStatus(soloOrder.account(), soloOrder.order(), solo).state() == ServerStoryLedger.RotationState.PENDING,
+                "account views its pending receipt");
+        check(story.rotationStatus("team:a", soloOrder.order(), solo).state() == ServerStoryLedger.RotationState.OTHER_ACCOUNT,
+                "changing account shows the earlier receipt before buying or delivering");
         check(story.reserveRotation("team:a", soloOrder.order(), solo, 22, soloOrder.goods(), 87, 22L) == null,
                 "changing account cannot bypass pending rotation");
         check(teams.creditStory(marketFile, soloOrder, false, 22), "solo paid into isolated market");
         story.resolve(soloOrder, true);
+        var rotation = story.rotationStatus(soloOrder.account(), soloOrder.order(), solo);
+        check(rotation.state() == ServerStoryLedger.RotationState.COMPLETED && rotation.receipt().id().equals(soloOrder.id()),
+                "completed round exposes its original receipt instead of new quotes");
+        check(story.rotationStatus("team:b", soloOrder.order(), solo2).state() == ServerStoryLedger.RotationState.OPEN,
+                "an unrelated actor can fulfill the team order");
         check(story.reserveRotation("team:a", soloOrder.order(), solo, 22, soloOrder.goods(), 87, 22L) == null,
                 "changing account cannot claim a second time");
         check(story.reserveRotation("solo:" + solo2, soloOrder.order(), solo2, 22, soloOrder.goods(), 87, 22L) != null,
