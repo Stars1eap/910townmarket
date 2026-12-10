@@ -60,7 +60,7 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
             String role,
             Entity resident
     ) {
-        if (!canTalkTo(player, resident)) {
+        if (!TownVisits.requireRegistration(player) || !canTalkTo(player, resident)) {
             return;
         }
         TownVisits.meetPerson(player, resident.getStringUUID(), residentName, special ? role : "resident");
@@ -372,7 +372,7 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
     }
 
     private static boolean canTalkTo(ServerPlayer player, Entity resident) {
-        return !player.isRemoved() && resident.isAlive() && player.level() == resident.level()
+        return TownVisits.registered(player) && !player.isRemoved() && resident.isAlive() && player.level() == resident.level()
                 && player.distanceToSqr(resident) <= 64;
     }
 }

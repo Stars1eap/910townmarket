@@ -47,7 +47,7 @@ public final class GuardDialogueMenu extends TownMarketMenu {
     }
 
     static void open(ServerPlayer player, MarketGuard guard) {
-        if (!canTalk(player, guard)) return;
+        if (!TownVisits.requireRegistration(player) || !canTalk(player, guard)) return;
         boolean patrol = isPatrol(guard);
         TownVisits.meetPerson(player, patrol ? PATROL_ID : guard.getStringUUID(),
                 patrol ? PATROL_NAME : TownCharacters.guardName(guard), patrol ? PATROL_ID : "guard");
@@ -252,7 +252,7 @@ public final class GuardDialogueMenu extends TownMarketMenu {
     }
 
     private static boolean canTalk(ServerPlayer player, MarketGuard guard) {
-        return player.isAlive() && !player.isSpectator() && guard.isAlive()
+        return TownVisits.registered(player) && player.isAlive() && !player.isSpectator() && guard.isAlive()
                 && player.level() == guard.level() && player.distanceToSqr(guard) <= 36;
     }
 }

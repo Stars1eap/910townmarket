@@ -3,6 +3,8 @@ package com.starsleap.townmarket.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import com.starsleap.townmarket.TownMarketMenu;
+import com.starsleap.townmarket.GateTeamPayload;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -36,10 +38,15 @@ public final class TeamSetupScreen extends AbstractContainerScreen<TownMarketMen
 
     private final long openedAt = System.currentTimeMillis();
     private EditBox teamName;
+    private final boolean atGate;
+    private final String existingTeam;
     private boolean invalidName;
 
     public TeamSetupScreen(TownMarketMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, WIDTH, HEIGHT);
+        String prefix = "910菜市场 · 欢迎|gate|";
+        atGate = title.getString().startsWith(prefix);
+        existingTeam = atGate ? title.getString().substring(prefix.length()) : "";
     }
 
     @Override
@@ -49,7 +56,11 @@ public final class TeamSetupScreen extends AbstractContainerScreen<TownMarketMen
         if (firstOpen) {
             teamName = new EditBox(font, Component.literal("团队名称"));
             teamName.setHint(Component.literal("输入团队名称").withColor(TownUi.MUTED_INK));
-            teamName.setMaxLength(16);
+            teamName.setMaxLength(32);
+            if (!existingTeam.isEmpty()) {
+                teamName.setValue(existingTeam);
+                teamName.setEditable(false);
+            }
             teamName.setBordered(false);
             teamName.setTextColor(TownUi.INK);
             teamName.setTextShadow(false);
@@ -97,22 +108,23 @@ public final class TeamSetupScreen extends AbstractContainerScreen<TownMarketMen
         graphics.pose().scale(viewport.scale(), viewport.scale());
         TownUi.frame(graphics, 0, 0, WIDTH, HEIGHT, HEADER_HEIGHT, false, openedAt);
         TownUi.seal(graphics, INSET, 6, 27);
-        graphics.text(font, "创建团队", 50, 15, TownUi.TEXT, false);
+        graphics.text(font, atGate ? "城门登记 · 团队名册" : "创建团队", 50, 15, TownUi.TEXT, false);
         TownUi.button(graphics, font, "关闭", CLOSE_X, CLOSE_Y, CLOSE_WIDTH, BUTTON_HEIGHT,
                 viewport.inside(mouseX, mouseY, CLOSE_X, CLOSE_Y, CLOSE_WIDTH, BUTTON_HEIGHT), false, true);
 
         TownUi.card(graphics, INSET, 50, CONTENT_WIDTH, 97, TownUi.PAPER_SHADE, TownUi.PAPER_LINE);
-        graphics.text(font, "团队成员共享余额和阶段进度。你将成为创始人。", FIELD_X, 60, TownUi.INK, false);
+        graphics.text(font, atGate ? (existingTeam.isEmpty() ? "门卫：你的团队叫什么？填完名字，我就放行。"
+                : "门卫：这支队伍在名册上，确认归队就放行。") : "团队成员共享余额和阶段进度。", FIELD_X, 60, TownUi.INK, false);
         TownUi.section(graphics, font, "团队名称", FIELD_X, 80, FIELD_WIDTH);
         int border = invalidName ? ERROR_INK : teamName.isFocused() ? TownUi.COPPER : TownUi.PAPER_LINE;
         TownUi.card(graphics, FIELD_X, FIELD_Y, FIELD_WIDTH, FIELD_HEIGHT,
                 invalidName ? ERROR_PAPER : TownUi.PAPER_LIGHT, border);
-        String rules = "2–16 个字母、汉字、数字、下划线或短横线";
+        String rules = existingTeam.isEmpty() ? "2–16 个字母、汉字、数字、下划线或短横线" : "沿用已有团队，不创建新队伍";
         graphics.text(font, invalidName ? "请输入 " + rules : rules, FIELD_X, 130,
                 invalidName ? ERROR_INK : TownUi.MUTED_INK, false);
-        TownUi.button(graphics, font, "创建团队", SUBMIT_X, FOOTER_Y, SUBMIT_WIDTH, BUTTON_HEIGHT,
+        TownUi.button(graphics, font, atGate ? "登记入城" : "创建团队", SUBMIT_X, FOOTER_Y, SUBMIT_WIDTH, BUTTON_HEIGHT,
                 viewport.inside(mouseX, mouseY, SUBMIT_X, FOOTER_Y, SUBMIT_WIDTH, BUTTON_HEIGHT),
-                validName(teamName.getValue().strip()), true);
+                !existingTeam.isEmpty() || validName(teamName.getValue().strip()), true);
         graphics.pose().popMatrix();
 
         if (viewport.inside(mouseX, mouseY, FIELD_X, FIELD_Y, FIELD_WIDTH, FIELD_HEIGHT)) {
@@ -184,11 +196,11 @@ public final class TeamSetupScreen extends AbstractContainerScreen<TownMarketMen
 
     private void submit() {
         String name = teamName.getValue().strip();
-        if (!validName(name)) {
+        if (existingTeam.isEmpty() && !validName(name)) {
             invalidName = true;
             setFocused(teamName);
         } else if (minecraft.getConnection() != null) {
-            minecraft.getConnection().sendCommand("910 team create " + name);
+            ClientPacketDistributor.sendToServer(new GateTeamPayload(menu.containerId, existingTeam.isEmpty() ? name : ""));
         }
     }
 

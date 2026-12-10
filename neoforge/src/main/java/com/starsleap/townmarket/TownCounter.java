@@ -40,7 +40,7 @@ record TownCounter(Entity merchant, String role) {
     }
 
     boolean canUse(ServerPlayer player) {
-        return TownMarketMod.procurementEnabled() && hasShop(role) && merchant.isAlive()
+        return TownVisits.registered(player) && TownMarketMod.procurementEnabled() && hasShop(role) && merchant.isAlive()
                 && player.level() == merchant.level() && player.distanceToSqr(merchant) <= 64
                 && ProcurementService.team(player) != null && !ProcurementService.suspended(player);
     }

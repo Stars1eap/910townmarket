@@ -83,7 +83,7 @@ final class ServerStory {
 
     static void reset() { owner = null; ledger = null; tasks = null; }
     private static boolean loaded(ServerPlayer p) { return ledger != null && p.level().getServer() == owner; }
-    private static boolean enabled(ServerPlayer p) { return loaded(p) && SpecialFriend.active(p); }
+    private static boolean enabled(ServerPlayer p) { return loaded(p) && SpecialFriend.active(p) && TownVisits.registered(p); }
     private static ServerStoryPlan.Task next(String account) {
         int n = ledger.progress(account);
         return n >= tasks.size() ? null : tasks.get(n);

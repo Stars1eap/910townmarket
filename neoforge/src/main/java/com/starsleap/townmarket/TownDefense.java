@@ -65,20 +65,22 @@ final class TownDefense {
         }
         if (player.getPersistentData().getLongOr(HOSTILE_UNTIL, 0) > level.getGameTime()) return true;
         return !guard.isRegistrar() && TownVisits.trespassing(level, player)
-                && wallDistance(level, guard.home()) <= 5 && wallDistance(level, guard.blockPosition()) <= 5;
+                && wallDistance(level, guard.home()) <= 8;
     }
 
-    private static boolean isTownNpc(Entity entity) {
+    static boolean isTownNpc(Entity entity) {
         return entity instanceof MarketGuard || entity instanceof MarketVendor || entity instanceof TownResident
-                || entity instanceof Villager && entity.entityTags().contains("townmarket910_stall_vendor")
-                || entity instanceof Villager && entity.entityTags().contains("townmarket910_farmer");
+                || entity instanceof Villager && (TownCharacters.isWorkingVillager(entity)
+                        || entity.entityTags().contains(VillageMarketStall.VENDOR_TAG)
+                        || entity.entityTags().contains("townmarket910_stall_vendor")
+                        || entity.entityTags().contains("townmarket910_farmer"));
     }
 
     static boolean withinTown(ServerLevel level, BlockPos pos) {
         return wallDistance(level, pos) <= 0;
     }
 
-    private static double wallDistance(ServerLevel level, BlockPos pos) {
+    static double wallDistance(ServerLevel level, BlockPos pos) {
         MarketTownHeightGrid terrain = MarketOutpostWorldgen.compactTerrain(level);
         if (terrain == null) return Double.POSITIVE_INFINITY;
         int x = pos.getX() - terrain.origin().getX();

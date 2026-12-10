@@ -209,7 +209,7 @@ public final class MarketGuard extends PathfinderMob implements RangedAttackMob 
             return;
         }
         if (target != null) setTarget(null);
-        if (isRegistrar() && !GATE_REGISTRAR.equals(role()) && approachVisitor(level)) return;
+        if (isRegistrar() && approachVisitor(level)) return;
         Player player = level.getNearestPlayer(this, 12.0);
         if (player != null) {
             getLookControl().setLookAt(player, 30.0F, 30.0F);
@@ -302,28 +302,31 @@ public final class MarketGuard extends PathfinderMob implements RangedAttackMob 
     }
 
     private boolean approachVisitor(ServerLevel level) {
+        // Stay close to this post; an unregistered player elsewhere is the patrols' job.
         long[] route = getPersistentData().getLongArray(ROUTE_KEY).orElseGet(() -> new long[0]);
-        BlockPos landing = route.length == 0 ? home() : BlockPos.of(route[route.length - 1]);
+        BlockPos post = route.length == 0 ? home() : BlockPos.of(route[route.length - 1]);
         ServerPlayer visitor = null;
-        double nearest = 18 * 18;
+        double nearest = 16 * 16;
         for (ServerPlayer player : level.players()) {
-            double distance = player.distanceToSqr(landing.getX() + 0.5, landing.getY(), landing.getZ() + 0.5);
-            if (distance < nearest && player.isAlive() && !player.isSpectator() && !TownVisits.registered(player)) {
+            if (TownVisits.interviewing(player, this)) {
+                getNavigation().stop();
+                getLookControl().setLookAt(player, 30, 30);
+                return true;
+            }
+            double distance = player.distanceToSqr(post.getX() + 0.5, post.getY(), post.getZ() + 0.5);
+            if (distance < nearest && TownVisits.shouldQuestion(level, player)
+                    && getSensing().hasLineOfSight(player)) {
                 nearest = distance;
                 visitor = player;
             }
         }
         if (visitor == null) return false;
-        if (distanceToSqr(landing.getX() + 0.5, landing.getY(), landing.getZ() + 0.5) > 2) {
-            if (NpcAiThrottle.canRepath(this)) {
-                getNavigation().moveTo(landing.getX() + 0.5, landing.getY(), landing.getZ() + 0.5, 0.85);
-            }
-        } else {
-            getLookControl().setLookAt(visitor, 30, 30);
-            if (distanceToSqr(visitor) <= 64 && getSensing().hasLineOfSight(visitor) && visitor.containerMenu == visitor.inventoryMenu
-                    && !TownVisits.profile(visitor).knows("registrar")) {
-                TownVisits.openRegistration(visitor, this);
-            }
+        getLookControl().setLookAt(visitor, 30, 30);
+        if (distanceToSqr(visitor) <= 36) {
+            getNavigation().stop();
+            TownVisits.openRegistration(visitor, this);
+        } else if (NpcAiThrottle.canRepath(this)) {
+            getNavigation().moveTo(visitor, 0.85);
         }
         return true;
     }

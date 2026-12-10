@@ -138,6 +138,7 @@ final class ProcurementService {
 
     static void deliver(ServerPlayer player, ProcurementRules.Contract contract) {
         MarketState team = team(player);
+        if (!TownVisits.requireRegistration(player)) return;
         if (!atCounter(player) || team == null || suspended(player)) {
             tell(player, "请加入团队并到阿玖的柜台交付补给。", ChatFormatting.RED);
             return;
@@ -169,6 +170,7 @@ final class ProcurementService {
     }
 
     static boolean assemble(ServerPlayer player) {
+        if (!TownVisits.requireRegistration(player)) return false;
         observeMilestones(player);
         if (!atCounter(player) || !canAssemble(player)) {
             tell(player, "团队需达到 " + TownMarketMod.procurementRules().qualifications().terminalContribution()

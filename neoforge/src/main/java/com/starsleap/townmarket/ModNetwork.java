@@ -15,11 +15,16 @@ public final class ModNetwork {
 
     private static void onRegisterPayloads(RegisterPayloadHandlersEvent event) {
         event.registrar("1").optional().playToClient(TownRegionPayload.TYPE, TownRegionPayload.CODEC);
-        event.registrar("2").playToClient(TownVisitPayload.TYPE, TownVisitPayload.CODEC).playToServer(
+        event.registrar("3").playToClient(TownVisitPayload.TYPE, TownVisitPayload.CODEC).playToServer(
                 AdminAmountPayload.TYPE,
                 AdminAmountPayload.CODEC,
                 ModNetwork::handleAdminAmount
-        );
+        ).playToServer(GateTeamPayload.TYPE, GateTeamPayload.CODEC, (payload, context) ->
+                context.enqueueWork(() -> {
+                    if (context.player() instanceof ServerPlayer player && player.containerMenu instanceof TeamSetupMenu menu) {
+                        menu.submit(player, payload);
+                    }
+                }));
     }
 
     private static void handleAdminAmount(

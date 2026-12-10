@@ -330,7 +330,8 @@ public final class TeamCommands {
         return 1;
     }
 
-    private static int createTeam(ServerPlayer player, String name) {
+    static int createTeam(ServerPlayer player, String name) {
+        if (!TownVisits.requireRegistration(player)) return 0;
         if (!validTeamName(name)) {
             fail(player, "团队名需为 2-16 个汉字、字母、数字、下划线或短横线。");
             return 0;
@@ -385,6 +386,7 @@ public final class TeamCommands {
     }
 
     private static int accept(ServerPlayer player) {
+        if (!TownVisits.requireRegistration(player)) return 0;
         TeamStore store = TownMarketMod.teamStore();
         String teamId = store.pendingInvites.get(player.getUUID().toString());
         MarketState team = teamId == null ? null : store.teams.get(teamId);
@@ -423,6 +425,7 @@ public final class TeamCommands {
     }
 
     private static int joinPublic(ServerPlayer player, String teamId) {
+        if (!TownVisits.requireRegistration(player)) return 0;
         TeamStore store = TownMarketMod.teamStore();
         MarketState target = store.teams.get(teamId);
         if (target == null || target.id.equals(TeamStore.DEFAULT_TEAM_ID)) {
@@ -1026,7 +1029,7 @@ public final class TeamCommands {
         player.sendSystemMessage(Component.literal(message).withStyle(ChatFormatting.RED));
     }
 
-    private static boolean validTeamName(String name) {
+    static boolean validTeamName(String name) {
         return name != null && name.matches("[\\p{L}\\p{N}_-]{2,16}");
     }
 

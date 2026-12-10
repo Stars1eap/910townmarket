@@ -13,6 +13,15 @@ public final class VillageMarketEvents {
     @SubscribeEvent
     public static void onEntityInteract(PlayerInteractEvent.EntityInteract event) {
         Entity target = event.getTarget();
+        if (event.getEntity() instanceof ServerPlayer player && TownDefense.isTownNpc(target)
+                && !(target instanceof MarketGuard guard && guard.isRegistrar())
+                && (target instanceof MarketGuard || target instanceof TownResident
+                    || TownDefense.withinTown(player.level(), target.blockPosition()))
+                && !TownVisits.requireRegistration(player)) {
+            event.setCanceled(true);
+            event.setCancellationResult(InteractionResult.SUCCESS_SERVER);
+            return;
+        }
         if (target.entityTags().contains(ResidentDialogueMenu.RESIDENT_TAG)
                 || event.getEntity().isShiftKeyDown() && TownCharacters.isWorkingVillager(target)) {
             if (event.getLevel().isClientSide()) {

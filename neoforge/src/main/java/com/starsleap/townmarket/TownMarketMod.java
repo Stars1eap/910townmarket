@@ -1015,7 +1015,7 @@ public final class TownMarketMod {
     private static void onPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         REGION_PRESENCE.remove(event.getEntity().getUUID());
         PLAYERS_IN_TOWN.remove(event.getEntity().getUUID());
-        TownVisits.forgetWarning(event.getEntity().getUUID());
+        TownVisits.logout(event.getEntity().getUUID());
         if (aePresent && event.getEntity() instanceof ServerPlayer p) AeIntegration.closeWarehouseQuote(p);
     }
 
@@ -2412,7 +2412,7 @@ public final class TownMarketMod {
     }
 
     static boolean setWarehouseGrant(ServerPlayer p, TeamWarehouse.Grant grant) {
-        return !p.isSpectator() && store.setWarehouseGrant(teamFile, p.getUUID(), grant);
+        return !p.isSpectator() && TownVisits.registered(p) && store.setWarehouseGrant(teamFile, p.getUUID(), grant);
     }
 
     static boolean reconcileDeposit(java.util.UUID id, int observed, String operator, String evidence) {
@@ -2474,6 +2474,10 @@ public final class TownMarketMod {
 
     static MarketState marketForId(String playerId) {
         return store.teamForId(playerId);
+    }
+
+    static boolean finishGateRegistration(ServerPlayer player, TownVisitProfile.Identity identity, String name) {
+        return store.finishGateRegistration(teamFile, player.getUUID(), player.getGameProfile().name(), identity, name);
     }
 
     static void saveTeamData() {
@@ -2792,6 +2796,7 @@ public final class TownMarketMod {
     }
 
     static boolean requireMarketBook(ServerPlayer player) {
+        if (!TownVisits.requireRegistration(player)) return false;
         if (procurementEnabled()) {
             if (ProcurementService.canAssemble(player) && ProcurementService.hasTerminal(player)) {
                 return true;
@@ -2824,6 +2829,7 @@ public final class TownMarketMod {
     }
 
     static void openTerminal(ServerPlayer player) {
+        if (!TownVisits.requireRegistration(player)) return;
         MARKET_RETURN_VIEWS.remove(player.getUUID().toString());
         if (player.containerMenu != player.inventoryMenu) {
             player.closeContainer();
@@ -3126,6 +3132,10 @@ public final class TownMarketMod {
     }
 
     static void awardAdvancement(ServerPlayer player, String name) {
+        awardAdvancement(player, name, "unlock");
+    }
+
+    static void awardAdvancement(ServerPlayer player, String name, String criterion) {
         if (name == null || name.isBlank()) {
             return;
         }
@@ -3137,7 +3147,7 @@ public final class TownMarketMod {
                 Identifier.fromNamespaceAndPath(NAMESPACE, name)
         );
         if (advancement != null) {
-            player.getAdvancements().award(advancement, "unlock");
+            player.getAdvancements().award(advancement, criterion);
         }
     }
 

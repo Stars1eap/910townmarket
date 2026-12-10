@@ -32,6 +32,7 @@ final class ProcurementMenu extends TownMarketMenu {
     }
 
     static void open(ServerPlayer player, boolean counter) {
+        if (!TownVisits.requireRegistration(player)) return;
         if (!TownMarketMod.procurementEnabled() || counter && !VendorService.canTalk(player)) {
             return;
         }

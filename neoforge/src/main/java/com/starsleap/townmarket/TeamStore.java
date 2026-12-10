@@ -305,6 +305,48 @@ public final class TeamStore {
         return false;
     }
 
+    boolean finishGateRegistration(Path file, UUID player, String playerName, TownVisitProfile.Identity identity, String name) {
+        if (file == null) return false;
+        var existing = teamFor(player);
+        boolean creating = DEFAULT_TEAM_ID.equals(existing.id);
+        if (creating && (!TeamCommands.validTeamName(name) || nameExists(name, null))) return false;
+        var profile = visitor(player);
+        if (!profile.registerAtGate(identity)) return false;
+        String key = player.toString();
+        String oldTeam = playerTeams.get(key);
+        String invite = pendingInvites.get(key);
+        String authorization = authorizedTeams.get(key);
+        boolean wasAuthorized = authorizedPlayers.contains(key);
+        Double contribution = vendorContributions.get(key);
+        String oldRole = existing.memberRoles.get(key);
+        String oldName = existing.memberNames.get(key);
+        var craftGrants = teams.values().stream().filter(team -> team.marketCrafters.contains(key)).toList();
+        MarketState created = creating ? createTeam(player, name) : null;
+        if (created != null) created.memberNames.put(key, playerName);
+        long oldRevision = revision;
+        if (save(file)) return true;
+        revision = oldRevision;
+        profile.undoGateRegistration();
+        if (created != null) {
+            teams.remove(created.id);
+            restoreEntry(playerTeams, key, oldTeam);
+            restoreEntry(pendingInvites, key, invite);
+            restoreEntry(authorizedTeams, key, authorization);
+            if (!wasAuthorized) authorizedPlayers.remove(key);
+            else authorizedPlayers.add(key);
+            restoreEntry(vendorContributions, key, contribution);
+            restoreEntry(existing.memberRoles, key, oldRole);
+            restoreEntry(existing.memberNames, key, oldName);
+            craftGrants.forEach(team -> team.marketCrafters.add(key));
+        }
+        return false;
+    }
+
+    private static <T> void restoreEntry(Map<String, T> map, String key, T value) {
+        if (value == null) map.remove(key);
+        else map.put(key, value);
+    }
+
     public MarketState createTeam(UUID founderId, String name) {
         String playerId = founderId.toString();
         TransferState transfer = captureTransferState(playerId);

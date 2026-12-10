@@ -88,6 +88,7 @@ public final class VendorService {
     }
 
     static void open(ServerPlayer player, Entity merchant) {
+        if (needsRegistration(player, merchant) && !TownVisits.requireRegistration(player)) return;
         if (merchant instanceof MarketVendor vendor && vendor.isTownPrincipal() && merchant.isAlive()
                 && merchant.level() == player.level()
                 && player.distanceToSqr(merchant) <= 36) {
@@ -336,6 +337,11 @@ public final class VendorService {
         return true;
     }
 
+    private static boolean needsRegistration(ServerPlayer player, Entity merchant) {
+        return merchant instanceof MarketVendor vendor && vendor.isTownPrincipal()
+                || merchant != null && TownDefense.withinTown(player.level(), merchant.blockPosition());
+    }
+
     private static VendorSession validSession(ServerPlayer player) {
         if (TownMarketMod.procurementEnabled()) {
             player.sendSystemMessage(Component.literal("请在阿玖柜台查看采购公函和补给委托。")
@@ -349,6 +355,7 @@ public final class VendorService {
             ).withStyle(ChatFormatting.RED));
             return null;
         }
+        if (needsRegistration(player, session.merchant()) && !TownVisits.requireRegistration(player)) return null;
         String dimension = player.level().dimension().identifier().toString();
         if (!session.dimension.equals(dimension)
                 || player.blockPosition().distSqr(session.pos) > 144.0) {

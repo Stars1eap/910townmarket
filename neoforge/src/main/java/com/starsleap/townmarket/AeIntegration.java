@@ -192,7 +192,7 @@ public final class AeIntegration {
 
     private static int publicWarehouse(ServerPlayer p, String action) {
         if (action.equals("status")) return send(p, showShared(p, TeamWarehouse.PRESERVES));
-        if (!TownMarketMod.teamStore().hasTeam(p.getUUID()) || !TownMarketMod.marketFor(p).canManage(p.getStringUUID()))
+        if (!TownVisits.registered(p) || !TownMarketMod.teamStore().hasTeam(p.getUUID()) || !TownMarketMod.marketFor(p).canManage(p.getStringUUID()))
             return send(p, "仅当前团队队长和管理员可登记、换绑或撤销公仓授权。");
         if (action.equals("revoke")) return send(p, TownMarketMod.setWarehouseGrant(p, null) ? "团队公仓授权已撤销。" : "撤销未保存。");
         var current = access(p);
@@ -203,7 +203,7 @@ public final class AeIntegration {
 
     private static Access teamAccess(ServerPlayer p) {
         var store = TownMarketMod.teamStore();
-        if (p.isSpectator() || !store.hasTeam(p.getUUID())) return new Access(null, null, "没有可用的采购队伍公仓。");
+        if (p.isSpectator() || !TownVisits.registered(p) || !store.hasTeam(p.getUUID())) return new Access(null, null, "没有可用的采购队伍公仓。");
         var team = store.teamFor(p.getUUID());
         if (!team.memberRoles.containsKey(p.getStringUUID())) return new Access(null, null, "当前玩家并非授权队伍成员。");
         var grant = store.warehouseGrant(team.id);

@@ -32,6 +32,7 @@ final class TownJournalMenu extends TownMarketMenu {
     }
 
     static void open(ServerPlayer player, int page) {
+        if (!TownVisits.requireRegistration(player)) return;
         player.openMenu(new SimpleMenuProvider((id, inventory, ignored) -> new TownJournalMenu(id, inventory, player, page),
                 Component.literal("townmarket910:town_journal")));
     }

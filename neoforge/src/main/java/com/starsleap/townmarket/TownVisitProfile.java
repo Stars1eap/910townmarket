@@ -12,6 +12,35 @@ final class TownVisitProfile {
         SUPPLIER("补给帮手", 3, "来得正好。仓库总管和公会知道城里缺什么。"),
         EXPLORER("探访者", 2, "若你想打听附近旧迹，可以问遗迹里的司祭和北门值守。");
 
+        String gateTitle() {
+            return switch (this) {
+                case TRAVELER -> "路过但想吃两口的闲人";
+                case TRADER -> "猪灵公司离职采购员";
+                case SUPPLIER -> "末地团建幸存者";
+                case EXPLORER -> "末影龙差评售后专员";
+            };
+        }
+
+        int gateAffinity() { return 2 + ordinal() * 2; }
+
+        String requirement() {
+            return switch (this) {
+                case TRAVELER -> "无进度要求";
+                case TRADER -> "曾获得下界合金升级锻造模板";
+                case SUPPLIER -> "曾进入末地";
+                case EXPLORER -> "曾击败末影龙";
+            };
+        }
+
+        boolean eligible(boolean template, boolean end, boolean dragon) {
+            return switch (this) {
+                case TRAVELER -> true;
+                case TRADER -> template;
+                case SUPPLIER -> end;
+                case EXPLORER -> dragon;
+            };
+        }
+
         final String title;
         final int standing;
         final String welcome;
@@ -35,6 +64,23 @@ final class TownVisitProfile {
     record Acquaintance(String name, String role, int topics) {}
 
     private Identity identity;
+    // Zero in older saves: retain their original names and affinity exactly.
+    private int gateAffinity;
+
+    boolean registerAtGate(Identity choice) {
+        if (!register(choice)) return false;
+        gateAffinity = choice.gateAffinity();
+        return true;
+    }
+
+    void undoGateRegistration() {
+        identity = null;
+        gateAffinity = 0;
+    }
+
+    String identityTitle() { return gateAffinity > 0 ? identity.gateTitle() : identity.title; }
+
+    int standing() { return gateAffinity > 0 ? gateAffinity : identity.standing; }
     private Map<String, Acquaintance> acquaintances = new LinkedHashMap<>();
     private Set<String> contacts = new LinkedHashSet<>();
 
@@ -66,7 +112,7 @@ final class TownVisitProfile {
     }
 
     private int affinity(String role, int topics) {
-        return (identity == null ? 1 : identity.affinity(role)) + Integer.bitCount(topics);
+        return (identity == null ? 1 : identity.affinity(role) + gateAffinity) + Integer.bitCount(topics);
     }
 
     boolean meetPerson(String key, String name, String role) {
