@@ -2605,7 +2605,8 @@ final class TownMarketTownBuilder {
             if (rotatedDoor == null || (authored == null ? !city.clearEntranceEdge(entry, front)
                     : city.waterDepth(entry.x(), entry.z()) > 0)) return false;
             connection = city.planFrontageAtLevel(new TownFrontageRoutes.Cell(entry.x(), entry.z()), entryLevel,
-                    front, collectorAccess ? (city.terrain.largeCity() ? 52 : 38) : farm ? 105 : city.terrain.sixRings() ? 68 : 140,
+                    front, collectorAccess ? (city.terrain.largeCity() ? 52 : 38)
+                            : farm ? (city.terrain.openCity() ? 34 : 105) : city.terrain.sixRings() ? 68 : 140,
                     x1, x2, z1, z2, halfWidth, collectorAccess && !city.terrain.largeCity());
             if (connection == null) return false;
         }
@@ -8937,8 +8938,12 @@ final class TownMarketTownBuilder {
             default -> Direction.SOUTH;
         };
         Rotation rotation = rotationBetween(front, towardRoad);
-        for (int dx : new int[]{0, 12, -9, 24, 36}) {
-            for (int dz : new int[]{0, 10, -12, 20, -22}) {
+        // New hamlets already have nearby lanes. Bound failed placements on mountain and water edges.
+        boolean local = city.terrain.openCity();
+        int[] lateral = local ? new int[]{0, 12, -9} : new int[]{0, 12, -9, 24, 36};
+        int[] lengthwise = local ? new int[]{0, 9, -9} : new int[]{0, 10, -12, 20, -22};
+        for (int dx : lateral) {
+            for (int dz : lengthwise) {
                 int cx = side * (x + dx);
                 int cz = gate + direction * (distance + dz);
                 var lot = new DistrictLot(name, cx, cz, rotation, role);
@@ -8949,6 +8954,11 @@ final class TownMarketTownBuilder {
                     if (placeDistrictLotAt(city, lot, true, id, size, cx, cz, rotation)) return true;
                     Rotation opposite = rotationBetween(front, towardRoad.getOpposite());
                     if (placeDistrictLotAt(city, lot, true, id, size, cx, cz, opposite)) return true;
+                } else if (local) {
+                    Identifier id = templateId("imported/" + name);
+                    Vec3i size = city.templatePlacer.size(id);
+                    if (size == null) return false;
+                    if (placeDistrictLotAt(city, lot, true, id, size, cx, cz, rotation)) return true;
                 } else if (placeDistrictLot(city, lot, true)) return true;
             }
         }
