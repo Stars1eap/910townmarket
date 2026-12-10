@@ -57,8 +57,8 @@ public final class TownRepairGenerationTest {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
         registerBlocks();
-        if (args.length > 1 || (args.length == 1 && !List.of("flat", "rolling", "bay", "two_rivers").contains(args[0].replaceFirst("^city_", "")))) {
-            throw new IllegalArgumentException("Expected no argument (shared checks) or one terrain: flat, rolling, bay, two_rivers");
+        if (args.length > 1 || (args.length == 1 && !(args[0].equals("civic_bowl") || List.of("flat", "rolling", "bay", "two_rivers").contains(args[0].replaceFirst("^city_", ""))))) {
+            throw new IllegalArgumentException("Expected no argument (shared checks) or one terrain: flat, rolling, bay, two_rivers, civic_bowl");
         }
         Path directory = Files.createTempDirectory("910-repair-generation-");
         var location = new PackLocationInfo("town-repair-test", Component.literal("910 test"), PackSource.DEFAULT, Optional.empty());
@@ -73,6 +73,8 @@ public final class TownRepairGenerationTest {
                 checkCivicMaintenance(directory);
                 checkAdaptiveTiling();
                 checkBlueprintAudit(templates);
+            } else if (args[0].equals("civic_bowl")) {
+                checkCivicBowl(templates);
             } else {
                 checkTown(templates, args[0].replaceFirst("^city_", ""), args[0].startsWith("city_"));
             }
@@ -125,9 +127,9 @@ public final class TownRepairGenerationTest {
         MarketTownPlacement.writeAdaptiveLayout(a, flat);
         require(MarketTownPlacement.readLayout(b) == null, "layout", "a new world picked up another world's layout");
         MarketTownPlacement.writeAdaptiveLayout(b, coast);
-        require(MarketTownPlacement.readLayout(a).equals(new MarketTownPlacement.Layout("21", flat.origin(), flat.extent())),
+        require(MarketTownPlacement.readLayout(a).equals(new MarketTownPlacement.Layout("22", flat.origin(), flat.extent())),
                 "layout", "the reloaded flat world changed site or size");
-        require(MarketTownPlacement.readLayout(b).equals(new MarketTownPlacement.Layout("21", coast.origin(), coast.extent())),
+        require(MarketTownPlacement.readLayout(b).equals(new MarketTownPlacement.Layout("22", coast.origin(), coast.extent())),
                 "layout", "the coastal size did not survive independently");
         var previousR10 = root.resolve("layout-19");
         AtomicFiles.writeString(previousR10.resolve("data/townmarket910/compact-town-layout"), "19\n5171 72 -225\n992\n", false);
@@ -276,6 +278,31 @@ public final class TownRepairGenerationTest {
         System.out.println("Civic surface, conflict rejection, rollback journal and world isolation checked");
     }
 
+    private static void checkCivicBowl(StructureTemplateManager templates) {
+        String label = "civic bowl at high elevation";
+        int extent = MarketOutpostStructure.adaptiveExtent(100, 0, 0);
+        int step = MarketTownHeightGrid.STEP, size = extent * 2 / step + 1;
+        int[] heights = new int[size * size];
+        for (int i = 0; i < heights.length; i++) {
+            int x = i % size * step - extent, z = i / size * step - extent;
+            int distance = Math.max(0, Math.max(Math.abs(x) - 62, Math.abs(z - 16) - 58));
+            heights[i] = 140 + Math.min(16, distance / 2);
+        }
+        var origin = new BlockPos(10000, 140, 10000);
+        var original = new MarketTownHeightGrid(origin, step, size, heights, heights, extent, null,
+                true, true, true, true, true, true, true, true, true, true, true, true);
+        var bench = TownLandform.civicBench(original::surfaceY, origin.getX(), origin.getZ(), 63, 220);
+        require(bench != null && bench.floor() >= 146 && bench.floor() <= 156, label, "wrong surveyed civic grade: " + bench);
+        var world = origin.atY(bench.floor());
+        var grid = new MarketTownHeightGrid(world, step, size, heights, heights, extent, null,
+                true, true, true, true, true, true, true, true, true, true, true, true).withOpenCity(null).withStreetNetwork();
+        var plan = TownGenerationPlan.get(templates, 2934123L, grid);
+        var blocks = new TerrainSnapshot(plan, templates, grid);
+        checkCrossMarket(grid, blocks, label);
+        checkCivicWings(templates, grid, blocks, label);
+        System.out.printf("%s: plaza Y=%d, surround Y=156; four paved arms and mirrored entrances checked%n", label, bench.floor());
+    }
+
     private static void checkTown(StructureTemplateManager templates, String terrain, boolean city) {
         var origin = new BlockPos(10000, 72, 10000);
         int extent = MarketOutpostStructure.adaptiveExtent(terrain.equals("flat") ? 100 : 82,
@@ -312,7 +339,7 @@ public final class TownRepairGenerationTest {
                 require(gate > 0, terrain, "enlarged wall has no water crossing");
                 harbor = new MarketTownHeightGrid.Harbor(harbor.x(), harbor.z(), harbor.waterY(), harbor.seaward(), gate);
             }
-            var cityGrid = profile.withOpenCity(harbor);
+            var cityGrid = profile.withOpenCity(harbor).withStreetNetwork();
             var oldGrid = fixture.withLargeCity();
             require(TownMarketTownBuilder.landscapeGate(cityGrid, false)
                     >= TownMarketTownBuilder.landscapeGate(oldGrid, false) + 50, terrain, "walls did not move out");
@@ -533,12 +560,36 @@ public final class TownRepairGenerationTest {
     private static void checkCity(StructureTemplateManager templates, MarketTownHeightGrid grid, String terrain) {
         var plan = TownGenerationPlan.get(templates, 2934123L, grid);
         var world = grid.origin();
+        var lanes = plan.npcRoutes().entrySet().stream().filter(e -> e.getKey().startsWith("terrace_lane:")).toList();
+        int outer = Math.abs(TownMarketTownBuilder.landscapeGate(grid, false)) * 3 / 5;
+        var outerStreets = lanes.stream().map(java.util.Map.Entry::getValue)
+                .filter(path -> path.stream().allMatch(p -> Math.abs(p.getX() - world.getX()) >= outer))
+                .flatMap(List::stream).toList();
+        for (int side : new int[]{-1, 1}) {
+            long total = lanes.stream().filter(e -> side * (e.getValue().getFirst().getX() - world.getX()) > 0).count();
+            long deep = lanes.stream().filter(e -> e.getValue().stream().allMatch(p -> side * (p.getX() - world.getX()) >= outer)).count();
+            System.out.printf("street network %s side %d: %d links, %d outer%n", terrain, side, total, deep);
+            if (grid.streetNetwork()) {
+                require(total >= (terrain.equals("bay") ? 1 : 8), terrain, "too few links on side " + side);
+                if (terrain.equals("flat")) require(deep >= 2, terrain, "missing outer connections on side " + side);
+            }
+        }
         var homes = List.of("cherry_farmhouse", "strawberry_cottage", "hearth_cottage", "barrel_cabin",
                 "farm_cottage_1", "farm_cottage_2", "medieval_residential", "medieval_field_cottage", "sakura_cottage");
         var counts = new int[4];
+        var outerHomes = new int[2];
         for (String name : homes) for (var lot : plan.placementsOf(importedId(name))) {
             int x = lot.origin().getX() - world.getX(), z = lot.origin().getZ() - world.getZ();
-            if (TownMarketTownBuilder.terrainWallDistance(grid, x, z) < 0) counts[(x < 0 ? 0 : 2) + (z < 0 ? 0 : 1)]++;
+            if (TownMarketTownBuilder.terrainWallDistance(grid, x, z) >= 0) continue;
+            counts[(x < 0 ? 0 : 2) + (z < 0 ? 0 : 1)]++;
+            var outlet = TownBlueprintCatalog.outlet(name, grid.openCity());
+            var door = lot.origin().offset(TownMarketTownBuilder.districtLocal(outlet.foot(), plan.size(lot.id()),
+                    lot.rotation(), lot.mirror()));
+            if (outerStreets.stream().anyMatch(p -> door.distManhattan(p.atY(door.getY())) <= 22)) outerHomes[x < 0 ? 0 : 1]++;
+        }
+        if (grid.streetNetwork() && terrain.equals("flat")) {
+            require(outerHomes[0] >= 3 && outerHomes[1] >= 3, terrain,
+                    "outer streets lack nearby housing: " + java.util.Arrays.toString(outerHomes));
         }
         var facilities = List.of("warehouse_forge", "bandel_tavern", "medieval_grand_warehouse", "medieval_bakery",
                 "tea_house", "grand_medieval_tavern", "grand_guild_warehouse", "airship_station_tower");
@@ -606,6 +657,22 @@ public final class TownRepairGenerationTest {
             var expected = d <= cutoff ? TownRegion.OUTER_FIELDS : d <= border ? TownRegion.OUTER_BORDER
                     : d <= TownMarketTownBuilder.outerRoadDistance(grid, gate) ? TownRegion.OUTER_ROAD : TownRegion.NONE;
             require(regions.sample(x, world.getY(), z, world.getY()) == expected, terrain, "wrong outer ring plaque: " + d);
+        }
+        if (grid.streetNetwork()) {
+            var blocks = new TerrainSnapshot(plan, templates, grid);
+            for (var lane : lanes) {
+                var path = lane.getValue();
+                require(path.stream().distinct().count() == path.size(), terrain, "street crosses itself: " + lane.getKey());
+                int prev = 0;
+                for (int i = 0; i < path.size(); i++) {
+                    var foot = path.get(i);
+                    blocks.placeAround(foot, 1);
+                    int grade = walkLevel(blocks, foot, terrain);
+                    if (i > 0) require(foot.distManhattan(path.get(i - 1).atY(foot.getY())) == 1
+                            && Math.abs(grade - prev) <= 1, terrain, "broken street grade: " + lane.getKey() + " at " + foot);
+                    prev = grade;
+                }
+            }
         }
         if (terrain.equals("flat")) {
             var blocks = new TerrainSnapshot(plan, templates, grid);
@@ -1005,7 +1072,8 @@ public final class TownRepairGenerationTest {
                 blocks.placeAround(foot, 13);
                 var support = blocks.at(foot.below());
                 require(support.is(Blocks.GRASS_BLOCK) || support.getBlock() instanceof net.minecraft.world.level.block.StairBlock,
-                        terrain, name + ": original outlet surface changed at " + foot + ": " + support);
+                        terrain, name + ": original outlet surface changed at " + foot + ": " + support + "; placement=" + placement
+                                + "; below=" + blocks.at(foot.below(2)) + " / above=" + blocks.at(foot));
                 Direction across = face.getClockWise();
                 boolean wide = false;
                 for (int step = 1; step <= 12; step++) {

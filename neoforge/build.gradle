@@ -109,7 +109,7 @@ tasks.named('check') { dependsOn procurementPreviewTest }
 // JVM so the production planner's world-lifetime cache cannot accumulate across fixtures.
 def repairTestCases = [Shared: [], Flat: ['flat'], Rolling: ['rolling'], Bay: ['bay'], TwoRivers: ['two_rivers'],
                        CityFlat: ['city_flat'], CityRolling: ['city_rolling'],
-                       CityBay: ['city_bay'], CityTwoRivers: ['city_two_rivers']]
+                       CityBay: ['city_bay'], CityTwoRivers: ['city_two_rivers'], CivicBowl: ['civic_bowl']]
 def repairTestTasks = repairTestCases.collect { caseName, caseArgs ->
     tasks.register("townRepairGeneration${caseName}Test", JavaExec) {
         dependsOn tasks.named('testClasses')

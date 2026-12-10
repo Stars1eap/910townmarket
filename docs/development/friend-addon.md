@@ -1,14 +1,14 @@
 # 910 菜市场：主包与 Friend 安装说明
 
-`0.0.6-r11` 是包含 Friend API 1 的主线测试候选，Friend 不是主包的必装依赖。候选构建见 [GitHub Actions](https://github.com/Stars1eap/townmarket910/actions/workflows/build.yml)；旧正式版不会随源码更新而改变。
+`0.0.6-r12` 是包含 Friend API 1 的主线测试候选，Friend 不是主包的必装依赖。候选构建见 [GitHub Actions](https://github.com/Stars1eap/townmarket910/actions/workflows/build.yml)；旧正式版不会随源码更新而改变。
 
-本修订主包文件名是 `townmarket910-neoforge-0.0.6-r11.jar`；替换旧主包，不要同时保留两件。已交付的 r1 和更早独立 Friend 原件会分别与候选主包启动回归，以本修订的 Actions 结果为准。
+本修订主包文件名是 `townmarket910-neoforge-0.0.6-r12.jar`；替换旧主包，不要同时保留两件。已交付的 r1 和更早独立 Friend 原件会分别与候选主包启动回归，以本修订的 Actions 结果为准。
 
 ## 依赖与安装组合
 
 | 组件 | 模组 ID / 版本 | 前置与限制 |
 | --- | --- | --- |
-| 910 菜市场主包 | `townmarket910` / `0.0.6-r11` | 声明 Minecraft `[26.3,26.4)`、NeoForge `[26.3.0.119,)`；启动验证使用 Minecraft 26.3、NeoForge 26.3.0.119、Java 25。可以单装。 |
+| 910 菜市场主包 | `townmarket910` / `0.0.6-r12` | 声明 Minecraft `[26.3,26.4)`、NeoForge `[26.3.0.119,)`；启动验证使用 Minecraft 26.3、NeoForge 26.3.0.119、Java 25。可以单装。 |
 | Friend 新候选 | `townmarket910_friend` / `0.0.6-special-friend-r1` | 必须安装同一个主包，要求 Friend API 1，加载器声明范围 `[0.0.6-r10,0.0.7)`。 |
 | Friend 旧独立 JAR | `townmarket910_friend` / `0.0.6-special-friend` | 原始 JAR 未重编，已在 `r10` 启停验证；它仍可搭配原配 `0.0.6-r9-friendapi1`。不与新 Friend 同装。 |
 | 可选 AE2 | `ae2` / `26.3.2-alpha` | 此 AE2 版本要求 GuideME `[26.3.7-alpha,)`；启动验证使用 `26.3.7-alpha`。两者都不是主包和 Friend 的必装前置。 |

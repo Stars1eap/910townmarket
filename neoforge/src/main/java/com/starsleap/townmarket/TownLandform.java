@@ -8,6 +8,14 @@ final class TownLandform {
     static final int CIVIC_X = 74;
     static final int CIVIC_NORTH = -46;
     static final int CIVIC_SOUTH = 82;
+    static final int CROSS_MARKET_Z = 55;
+    static final int CIVIC_COURT_REACH = 74;
+    static final int CIVIC_COURT_EDGE = 90;
+    static final int COURT_X = CIVIC_COURT_EDGE + 5;
+    static final int COURT_NORTH = CROSS_MARKET_Z - CIVIC_COURT_REACH - 5;
+    static final int COURT_SOUTH = CROSS_MARKET_Z + CIVIC_COURT_REACH + 5;
+    private static final int MAX_APPROACH_RELIEF = 10;
+    private static final int SURVEY_STEP = 8;
     static final int MAX_CUT = 20;
     static final int MAX_FILL = 16;
     private static final int CIVIC_FEATHER = 44;
@@ -18,11 +26,15 @@ final class TownLandform {
     private TownLandform() {}
 
     static Bench civicBench(IntBinaryOperator surface, int centerX, int centerZ, int sea, int ceiling) {
-        int[] heights = new int[20 * 17];
+        int widthSteps = Math.ceilDiv(2 * COURT_X, SURVEY_STEP);
+        int lengthSteps = Math.ceilDiv(COURT_SOUTH - COURT_NORTH, SURVEY_STEP);
+        int[] heights = new int[(widthSteps + 1) * (lengthSteps + 1)];
         int count = 0, min = Integer.MAX_VALUE, max = Integer.MIN_VALUE;
-        for (int dx = -CIVIC_X; dx <= CIVIC_X + 7; dx += 8) {
-            for (int dz = CIVIC_NORTH; dz <= CIVIC_SOUTH; dz += 8) {
-                int y = surface.applyAsInt(centerX + Math.min(dx, CIVIC_X), centerZ + dz);
+        for (int i = 0; i <= widthSteps; i++) {
+            int dx = Math.min(-COURT_X + SURVEY_STEP * i, COURT_X);
+            for (int j = 0; j <= lengthSteps; j++) {
+                int dz = Math.min(COURT_NORTH + SURVEY_STEP * j, COURT_SOUTH);
+                int y = surface.applyAsInt(centerX + dx, centerZ + dz);
                 if (y < sea || y > ceiling + MAX_CUT) return null;
                 min = Math.min(min, y);
                 max = Math.max(max, y);
@@ -31,6 +43,16 @@ final class TownLandform {
             }
         }
         int lower = Math.max(sea, max - MAX_CUT), upper = Math.min(ceiling, min + MAX_FILL);
+        // The median of the court minimizes earthwork, but cannot put the plaza at the
+        // bottom of a basin or on top of a pedestal relative to the four adjoining streets.
+        for (int side : new int[]{-1, 1}) {
+            for (boolean lateral : new boolean[]{false, true}) {
+                int approach = approachMedian(surface, centerX, centerZ, side, lateral);
+                if (approach < sea) return null;
+                lower = Math.max(lower, approach - MAX_APPROACH_RELIEF);
+                upper = Math.min(upper, approach + MAX_APPROACH_RELIEF);
+            }
+        }
         if (lower > upper) return null;
         Arrays.sort(heights, 0, count);
         int floor = Math.clamp(heights[count / 2], lower, upper);
@@ -39,11 +61,33 @@ final class TownLandform {
         return new Bench(floor, altered / (double) count);
     }
 
+    private static int approachMedian(IntBinaryOperator surface, int x, int z, int side, boolean lateral) {
+        int[] samples = new int[9];
+        int i = 0;
+        for (int depth = 8; depth <= 24; depth += 8) {
+            for (int across = -12; across <= 12; across += 12) {
+                int dx = lateral ? side * (COURT_X + depth) : across;
+                int dz = lateral ? CROSS_MARKET_Z + across : (side < 0 ? COURT_NORTH : COURT_SOUTH) + side * depth;
+                samples[i++] = surface.applyAsInt(x + dx, z + dz);
+            }
+        }
+        Arrays.sort(samples);
+        return samples[4];
+    }
+
     static double civicWeight(int x, int z) {
-        int dx = Math.max(0, Math.abs(x) - CIVIC_X);
-        int dz = Math.max(0, Math.max(CIVIC_NORTH - z, z - CIVIC_SOUTH));
+        return civicWeight(x, z, false);
+    }
+
+    static double civicWeight(int x, int z, boolean network) {
+        int dx = Math.max(0, Math.abs(x) - civicHalfWidth(network));
+        int dz = Math.max(0, Math.max(civicNorth(network) - z, z - civicSouth(network)));
         return feather(Math.hypot(dx, dz), CIVIC_FEATHER);
     }
+
+    static int civicHalfWidth(boolean network) { return network ? COURT_X : CIVIC_X; }
+    static int civicNorth(boolean network) { return network ? COURT_NORTH : CIVIC_NORTH; }
+    static int civicSouth(boolean network) { return network ? COURT_SOUTH : CIVIC_SOUTH; }
 
     // Keep buildings, paving and an immediate shoulder at the legacy height; relax only open land.
     static int relaxedSurface(int natural, int legacy, int distanceToWork, double civicWeight) {

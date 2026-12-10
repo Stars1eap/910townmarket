@@ -37,6 +37,16 @@ final class TownNeighborhoodStreets {
         return List.copyOf(guides);
     }
 
+    static List<Corridor> networkCorridors(int extent, SplittableRandom random) {
+        var guides = new ArrayList<Corridor>();
+        for (int row = -extent + random.nextInt(32, 49); row <= extent - 30; row += random.nextInt(32, 51)) {
+            int reach = extent * random.nextInt(82, 103) / 100;
+            int bend = random.nextInt(10, 25) * (random.nextBoolean() ? 1 : -1);
+            guides.add(new Corridor(row, reach, bend / 3, bend + random.nextInt(-10, 11), bend));
+        }
+        return List.copyOf(guides);
+    }
+
     static List<Corridor> corridors(int extent, SplittableRandom random, boolean dense) {
         var guides = new ArrayList<Corridor>();
         int row = -extent + random.nextInt(31, 56);

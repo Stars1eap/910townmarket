@@ -77,12 +77,13 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
         return northTrailhead;
     }
 
-    private static final int CIVIC_PATCH_RADIUS = 116;
+    private static final int CIVIC_PATCH_SHOULDER = 42;
     private final Set<Long> civicOccupied = new HashSet<>();
     private final Map<Long, List<CivicColumn>> civicColumns = new HashMap<>();
     private final BlockPos origin;
     private boolean planningLandscape = true;
     private final boolean civicTerrain;
+    private final boolean streetNetwork;
     private final int townX;
     private final boolean finishedRoads;
     private final boolean adaptiveLayout;
@@ -110,6 +111,7 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
         terraceStreets = heights.terraceStreets();
         origin = heights.origin();
         civicTerrain = heights.civicTerrain();
+        streetNetwork = heights.streetNetwork();
         townX = origin.getX();
         finishedRoads = heights.finishedRoads();
         adaptiveLayout = heights.adaptiveLayout();
@@ -131,9 +133,10 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
 
     private void collectCivicColumns(MarketTownHeightGrid heights) {
         int floor = TownMarketTownBuilder.marketSquareFloor(heights);
-        for (int z = TownLandform.CIVIC_NORTH - 30; z <= TownLandform.CIVIC_SOUTH + 30; z++) {
-            for (int x = -CIVIC_PATCH_RADIUS; x <= CIVIC_PATCH_RADIUS; x++) {
-                if (TownLandform.civicWeight(x, z) == 0) continue;
+        for (int z = TownLandform.civicNorth(streetNetwork) - 30; z <= TownLandform.civicSouth(streetNetwork) + 30; z++) {
+            for (int x = -(TownLandform.civicHalfWidth(streetNetwork) + CIVIC_PATCH_SHOULDER); x <= (TownLandform.civicHalfWidth(streetNetwork) + CIVIC_PATCH_SHOULDER); x++) {
+                double weight = TownLandform.civicWeight(x, z, streetNetwork);
+                if (weight == 0) continue;
                 int wx = origin.getX() + x, wz = origin.getZ() + z;
                 if (heights.waterDepth(wx, wz) > 0) continue;
                 int nearest = 9;
@@ -143,7 +146,7 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
                 }
                 int natural = heights.surfaceY(wx, wz);
                 int legacy = TownMarketTownBuilder.landscapeY(heights, x, z, floor);
-                int target = TownLandform.relaxedSurface(natural, legacy, nearest, TownLandform.civicWeight(x, z));
+                int target = TownLandform.relaxedSurface(natural, legacy, nearest, weight);
                 if (target != legacy) civicColumns.computeIfAbsent(ChunkPos.pack(wx >> 4, wz >> 4), ignored -> new ArrayList<>())
                         .add(new CivicColumn(wx, wz, natural, legacy, target));
             }
@@ -152,10 +155,10 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
 
     private void protectCivic(int x1, int z1, int x2, int z2) {
         if (planningLandscape) return;
-        int minX = Math.max(x1, origin.getX() - CIVIC_PATCH_RADIUS - 9);
-        int maxX = Math.min(x2, origin.getX() + CIVIC_PATCH_RADIUS + 9);
-        int minZ = Math.max(z1, origin.getZ() + TownLandform.CIVIC_NORTH - 39);
-        int maxZ = Math.min(z2, origin.getZ() + TownLandform.CIVIC_SOUTH + 39);
+        int minX = Math.max(x1, origin.getX() - (TownLandform.civicHalfWidth(streetNetwork) + CIVIC_PATCH_SHOULDER) - 9);
+        int maxX = Math.min(x2, origin.getX() + (TownLandform.civicHalfWidth(streetNetwork) + CIVIC_PATCH_SHOULDER) + 9);
+        int minZ = Math.max(z1, origin.getZ() + TownLandform.civicNorth(streetNetwork) - 39);
+        int maxZ = Math.min(z2, origin.getZ() + TownLandform.civicSouth(streetNetwork) + 39);
         for (int z = minZ; z <= maxZ; z++) for (int x = minX; x <= maxX; x++) civicOccupied.add(ChunkPos.pack(x, z));
     }
 
@@ -205,6 +208,10 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
             var pos = blocks.getCompoundOrEmpty(index).getListOrEmpty("pos");
             pos.set(1, IntTag.valueOf(template.getSize().getY() - 1 - pos.getIntOr(1, 0)));
         }
+        // The scenery-base trim must not drop the surveyed doorstep, even if the
+        // space directly above it is air (e.g. bakery grass verges).
+        var outlet = heights.streetNetwork() ? TownBlueprintCatalog.outlet(TownBlueprintCatalog.name(id), true) : null;
+        var doorstep = outlet == null ? null : outlet.foot().below();
         boolean changedPalette = uprightAzure;
         for (int index = 0; index < palette.size(); index++) {
             var state = palette.getCompoundOrEmpty(index);
@@ -307,7 +314,8 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
                     && baseCount >= area * 0.8 && !occupiedAboveBase[z * width + x]
                     && !block.contains("nbt")) {
                 String material = palette.getCompoundOrEmpty(block.getIntOr("state", 0)).getStringOr("id", "");
-                if (isSceneryBase(path, material)) continue;
+                if (isSceneryBase(path, material) && (doorstep == null || x != doorstep.getX()
+                        || y != doorstep.getY() || z != doorstep.getZ())) continue;
             }
             if (landscaped && path.endsWith("warehouse_forge") && materialId.equals("minecraft:barrel") && block.contains("nbt")) {
                 block = block.copy();
@@ -398,7 +406,7 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
         Key key = new Key(seed, heights.origin(), heights.extent(), heights.farmApproaches(),
                 heights.gradedStreets(), heights.finishedRoads(), heights.connectedFrontages(), heights.furnishedFrontages(),
                 heights.civicLayout(), heights.townHallLayout(), heights.repairLayout(), heights.adaptiveLayout(),
-                heights.contouredLayout(), heights.chapterTwoLayout(), heights.contourStreets(), heights.civicTerrain(), heights.sixRings(), heights.gateTown(), heights.civicCrossroads(), heights.livedInTown(), heights.terraceStreets(), heights.ruralSettlements(), heights.largeCity(), heights.openCity());
+                heights.contouredLayout(), heights.chapterTwoLayout(), heights.contourStreets(), heights.civicTerrain(), heights.sixRings(), heights.gateTown(), heights.civicCrossroads(), heights.livedInTown(), heights.terraceStreets(), heights.ruralSettlements(), heights.largeCity(), heights.openCity(), heights.streetNetwork());
         return worldPlans.computeIfAbsent(key, ignored -> new TownGenerationPlan(templates, key.seed(), heights));
     }
 
@@ -786,7 +794,7 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
     private record Key(long seed, BlockPos origin, int extent, boolean farmApproaches, boolean gradedStreets,
                        boolean finishedRoads, boolean connectedFrontages, boolean furnishedFrontages,
                        boolean civicLayout, boolean townHallLayout, boolean repairLayout, boolean adaptiveLayout,
-                       boolean contouredLayout, boolean chapterTwoLayout, boolean contourStreets, boolean civicTerrain, boolean sixRings, boolean gateTown, boolean civicCrossroads, boolean livedInTown, boolean terraceStreets, boolean ruralSettlements, boolean largeCity, boolean openCity) {
+                       boolean contouredLayout, boolean chapterTwoLayout, boolean contourStreets, boolean civicTerrain, boolean sixRings, boolean gateTown, boolean civicCrossroads, boolean livedInTown, boolean terraceStreets, boolean ruralSettlements, boolean largeCity, boolean openCity, boolean streetNetwork) {
     }
 
     private interface Placement {

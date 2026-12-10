@@ -23,6 +23,7 @@ public final class TownLandscapeSiteTest {
             -423805991017416173L, 8101047852478744681L, -6557819225417836193L};
 
     public static void main(String[] args) throws Exception {
+        civicBenchFollowsTheApproaches();
         dryEarthworkIsBounded();
         waterMustBeBroadAndContinuous();
         SharedConstants.tryDetectVersion();
@@ -67,8 +68,19 @@ public final class TownLandscapeSiteTest {
         System.out.println("Vanilla new-save landscape survey: " + seeds.length + " / " + seeds.length);
     }
 
+    private static void civicBenchFollowsTheApproaches() {
+        var upland = TownLandform.civicBench((x, z) -> 151, 0, 0, 63, 220);
+        require(upland != null && upland.floor() == 151, "a high plateau keeps its local elevation", 0);
+        var bowl = TownLandform.civicBench((x, z) -> Math.abs(x) <= 74 && z <= 82 ? 80 : 96,
+                0, 0, 63, 220);
+        require(bowl != null && bowl.floor() >= 86 && bowl.floor() <= 90,
+                "a low center cannot bury the civic district below the higher exits", 0);
+        require(TownLandform.civicBench((x, z) -> Math.abs(x) > 100 ? 115 : 83, 0, 0, 63, 220) == null,
+                "a site with incompatible approach elevations is rejected", 0);
+    }
+
     private static void dryEarthworkIsBounded() {
-        var hillside = TownLandform.civicBench((x, z) -> 83 + Math.floorDiv(x, 6), 0, 0, 63, 220);
+        var hillside = TownLandform.civicBench((x, z) -> 83 + Math.floorDiv(x, 14), 0, 0, 63, 220);
         require(hillside != null && hillside.floor() >= 76 && hillside.floor() <= 86, "gentle hillside receives a bench", 0);
         require(TownLandform.civicBench((x, z) -> 120 + x, 0, 0, 63, 220) == null, "cliff is not flattened", 0);
         require(TownLandform.civicBench((x, z) -> x < -50 ? 62 : 79, 0, 0, 63, 220) == null, "civic fill does not erase shoreline", 0);
