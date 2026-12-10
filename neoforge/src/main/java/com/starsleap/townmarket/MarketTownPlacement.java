@@ -32,6 +32,7 @@ final class MarketTownPlacement implements StructurePlacement {
     private static final String LIVED_IN_TOWN_LAYOUT = "17";
     private static final String RURAL_SETTLEMENTS_LAYOUT = "19";
     private static final String LARGE_CITY_LAYOUT = "20";
+    private static final String OPEN_CITY_LAYOUT = "21";
     private static final String TERRACE_STREETS_LAYOUT = "18";
     private static final String REPAIR_LAYOUT = "8";
     private static final String TOWN_HALL_LAYOUT = "7";
@@ -75,7 +76,7 @@ final class MarketTownPlacement implements StructurePlacement {
     }
 
     static void writeAdaptiveLayout(Path world, MarketOutpostStructure.LandscapeSite survey) throws IOException {
-        String contents = LARGE_CITY_LAYOUT + "\n";
+        String contents = OPEN_CITY_LAYOUT + "\n";
         if (survey != null) {
             BlockPos pos = survey.origin();
             contents += pos.getX() + " " + pos.getY() + " " + pos.getZ() + "\n" + survey.extent() + "\n";
@@ -220,7 +221,12 @@ final class MarketTownPlacement implements StructurePlacement {
     }
 
     private static boolean hasTerraceStreets(String version) {
-        return TERRACE_STREETS_LAYOUT.equals(version) || RURAL_SETTLEMENTS_LAYOUT.equals(version) || LARGE_CITY_LAYOUT.equals(version);
+        return TERRACE_STREETS_LAYOUT.equals(version) || RURAL_SETTLEMENTS_LAYOUT.equals(version) || LARGE_CITY_LAYOUT.equals(version) || OPEN_CITY_LAYOUT.equals(version);
+    }
+
+    static boolean usesOpenCity(RandomState state) {
+        Layout layout = TILED_WORLDS.get(state);
+        return layout != null && OPEN_CITY_LAYOUT.equals(layout.version());
     }
 
     static boolean usesLargeCity(RandomState state) {

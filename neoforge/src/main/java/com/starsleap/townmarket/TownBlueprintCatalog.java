@@ -99,6 +99,10 @@ final class TownBlueprintCatalog {
     }
 
     /** In original NBT coordinates. Some doors open inward; direction here points to the street. */
+    static TownMarketTownBuilder.BlueprintOutlet outlet(String name, boolean openCity) {
+        return openCity && name.equals("azure_house") ? at(23, 3, 60, Direction.SOUTH) : outlet(name);
+    }
+
     static TownMarketTownBuilder.BlueprintOutlet outlet(String name) {
         return switch (name) {
             case "barracks" -> at(10, 2, 15, Direction.SOUTH);

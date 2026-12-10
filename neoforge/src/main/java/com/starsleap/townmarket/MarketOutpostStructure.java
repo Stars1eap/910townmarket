@@ -52,18 +52,19 @@ public final class MarketOutpostStructure extends Structure {
                             MarketTownPlacement.usesCivicLayout(state), MarketTownPlacement.usesTownHallLayout(state),
                             MarketTownPlacement.usesRepairLayout(state), MarketTownPlacement.usesAdaptiveLayout(state),
                             MarketTownPlacement.usesContouredLayout(state), MarketTownPlacement.usesChapterTwoLayout(state),
-                            MarketTownPlacement.usesContourStreets(state))));
+                            MarketTownPlacement.usesContourStreets(state), MarketTownPlacement.usesOpenCity(state))));
                 }
                 boolean expanded = MarketTownPlacement.usesExpandedDistricts(state);
                 BlockPos origin = findLocalSite(context, center, expanded);
                 int extent = expanded ? MarketTownHeightGrid.DISTRICT_EXTENT : MarketTownHeightGrid.EXTENT;
-                return Optional.ofNullable(origin).map(pos -> new Site(center, sampleHeightGrid(terrain, pos, extent, MarketTownPlacement.usesGradedStreets(state), false, false, false, false, false, false, false)));
+                return Optional.ofNullable(origin).map(pos -> new Site(center, sampleHeightGrid(terrain, pos, extent, MarketTownPlacement.usesGradedStreets(state), false, false, false, false, false, false, false, false)));
             });
         }
         if (site.isEmpty()) {
             return Optional.empty();
         }
-        MarketTownHeightGrid heights = MarketTownPlacement.usesLargeCity(context.randomState())
+        MarketTownHeightGrid heights = MarketTownPlacement.usesOpenCity(context.randomState())
+                ? site.get().heights() : MarketTownPlacement.usesLargeCity(context.randomState())
                 ? site.get().heights().withLargeCity() : MarketTownPlacement.usesRuralSettlements(context.randomState())
                 ? site.get().heights().withRuralSettlements() : MarketTownPlacement.usesTerraceStreets(context.randomState())
                 ? site.get().heights().withTerraceStreets() : MarketTownPlacement.usesLivedInTown(context.randomState())
@@ -101,7 +102,7 @@ public final class MarketOutpostStructure extends Structure {
             boolean adaptiveLayout,
             boolean contouredLayout,
             boolean chapterTwoLayout,
-            boolean contourStreets
+            boolean contourStreets, boolean openCity
     ) {
         int span = extent * 2;
         int step = adaptiveLayout ? 2 * MarketTownHeightGrid.STEP : MarketTownHeightGrid.STEP;
@@ -122,6 +123,12 @@ public final class MarketOutpostStructure extends Structure {
             }
         }
         var terrain = new MarketTownHeightGrid(origin, step, grid, values, ground, extent, null, false, false, false, false, false, false, false, repairLayout, adaptiveLayout, contouredLayout, chapterTwoLayout, contourStreets);
+        if (openCity) {
+            var city = new MarketTownHeightGrid(origin, step, grid, values, ground, extent, null, true, gradedStreets,
+                    true, true, true, civicLayout, townHallLayout, repairLayout, adaptiveLayout, contouredLayout,
+                    chapterTwoLayout, contourStreets).withOpenCity(null);
+            return city.withOpenCity(findHarbor(source, city));
+        }
         return terrain.expanded() ? new MarketTownHeightGrid(origin, step, grid, values, ground, extent,
                 findHarbor(source, terrain), true, gradedStreets, terrain.wide(), terrain.wide() && gradedStreets,
                 terrain.wide() && gradedStreets, civicLayout, townHallLayout, repairLayout, adaptiveLayout, contouredLayout, chapterTwoLayout, contourStreets) : terrain;

@@ -47,7 +47,6 @@ java {
 }
 
 jar {
-    archiveClassifier = "city"
     from("../LICENSE") {
         rename { "${it}_${base.archivesName.get()}" }
     }

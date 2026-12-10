@@ -125,9 +125,9 @@ public final class TownRepairGenerationTest {
         MarketTownPlacement.writeAdaptiveLayout(a, flat);
         require(MarketTownPlacement.readLayout(b) == null, "layout", "a new world picked up another world's layout");
         MarketTownPlacement.writeAdaptiveLayout(b, coast);
-        require(MarketTownPlacement.readLayout(a).equals(new MarketTownPlacement.Layout("20", flat.origin(), flat.extent())),
+        require(MarketTownPlacement.readLayout(a).equals(new MarketTownPlacement.Layout("21", flat.origin(), flat.extent())),
                 "layout", "the reloaded flat world changed site or size");
-        require(MarketTownPlacement.readLayout(b).equals(new MarketTownPlacement.Layout("20", coast.origin(), coast.extent())),
+        require(MarketTownPlacement.readLayout(b).equals(new MarketTownPlacement.Layout("21", coast.origin(), coast.extent())),
                 "layout", "the coastal size did not survive independently");
         var previousR10 = root.resolve("layout-19");
         AtomicFiles.writeString(previousR10.resolve("data/townmarket910/compact-town-layout"), "19\n5171 72 -225\n992\n", false);
@@ -306,7 +306,17 @@ public final class TownRepairGenerationTest {
         var fixture = new MarketTownHeightGrid(origin, step, grid, heights, ground, extent, harbor,
                 true, true, true, true, true, true, true, true, true, true, true, true);
         if (city) {
-            checkCity(templates, fixture.withLargeCity(), terrain);
+            var profile = fixture.withOpenCity(null);
+            if (harbor != null) {
+                int gate = TownMarketTownBuilder.findWaterGate(profile, harbor.x(), harbor.z(), harbor.waterY(), harbor.seaward());
+                require(gate > 0, terrain, "enlarged wall has no water crossing");
+                harbor = new MarketTownHeightGrid.Harbor(harbor.x(), harbor.z(), harbor.waterY(), harbor.seaward(), gate);
+            }
+            var cityGrid = profile.withOpenCity(harbor);
+            var oldGrid = fixture.withLargeCity();
+            require(TownMarketTownBuilder.landscapeGate(cityGrid, false)
+                    >= TownMarketTownBuilder.landscapeGate(oldGrid, false) + 50, terrain, "walls did not move out");
+            checkCity(templates, cityGrid, terrain);
             return;
         }
         var plan = TownGenerationPlan.get(templates, 1048912L + terrain.hashCode(), fixture.withCivicTerrain());
@@ -550,6 +560,26 @@ public final class TownRepairGenerationTest {
             });
         } catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
         require(missing.isEmpty(), terrain, "missing blueprints: " + missing);
+        var ruralHomes = new int[2];
+        for (String key : plan.npcPosts().keySet()) {
+            if (key.startsWith("rural_home:north:")) ruralHomes[0]++;
+            if (key.startsWith("rural_home:south:")) ruralHomes[1]++;
+        }
+        System.out.printf("city %s: rural homes north/south %s%n", terrain, java.util.Arrays.toString(ruralHomes));
+        require(ruralHomes[0] >= 12 && ruralHomes[1] >= 12, terrain, "village flanks were not built out");
+        for (var id : TownBlueprintCatalog.IDS) for (var lot : plan.placementsOf(id)) {
+            var size = plan.size(id);
+            boolean turned = lot.rotation() == Rotation.CLOCKWISE_90 || lot.rotation() == Rotation.COUNTERCLOCKWISE_90;
+            int x1 = lot.origin().getX() - world.getX(), z1 = lot.origin().getZ() - world.getZ();
+            int z2 = z1 + (turned ? size.getX() : size.getZ()) - 1;
+            int x2 = x1 + (turned ? size.getZ() : size.getX()) - 1;
+            if (Math.max(Math.abs(z1), Math.abs(z2)) <= 240) continue;
+            int sideZ = Math.abs(z1) > Math.abs(z2) ? z1 : z2;
+            int gateZ = TownMarketTownBuilder.landscapeGate(grid, sideZ < 0);
+            int beyond = Math.abs(sideZ) - Math.abs(gateZ);
+            require(beyond <= TownMarketTownBuilder.outerBorderDistance(grid), terrain,
+                    "blueprint in the roads-only ring or beyond: " + id + " at " + x2 + "," + sideZ);
+        }
         require(java.util.Arrays.stream(counts).min().orElse(0) >= 10, terrain, "a city quadrant has fewer than ten homes");
         require(services >= 6, terrain, "fewer than six distinct service blueprints inside the walls");
         require(industries >= 8, terrain, "fewer than eight connected production yards");
@@ -558,7 +588,7 @@ public final class TownRepairGenerationTest {
                 terrain, "the mirrored market precinct was not kept");
         for (var id : TownBlueprintCatalog.IDS) {
             if (!TownBlueprintCatalog.residence(id)) continue;
-            var outlet = TownBlueprintCatalog.outlet(TownBlueprintCatalog.name(id));
+            var outlet = TownBlueprintCatalog.outlet(TownBlueprintCatalog.name(id), grid.openCity());
             require(outlet != null, terrain, "unclassified residential entry: " + id);
             for (var placed : plan.placementsOf(id)) {
                 var face = placed.rotation().rotate(placed.mirror().mirror(outlet.outward()));
@@ -569,16 +599,32 @@ public final class TownRepairGenerationTest {
         int gate = TownMarketTownBuilder.landscapeGate(grid, false);
         require(regions.sample(0, world.getY(), gate, world.getY()) == TownRegion.SOUTH_GATE, terrain, "no south gate plaque");
         require(regions.sample(0, world.getY(), 0, world.getY()) == TownRegion.INNER_CIVIC, terrain, "no civic ring plaque");
-        for (int d : new int[]{100, 183, 221}) {
+        int cutoff = TownMarketTownBuilder.fieldReach(grid), border = TownMarketTownBuilder.outerBorderDistance(grid);
+        for (int d : new int[]{cutoff - 10, cutoff + 10, border + 10, TownMarketTownBuilder.outerRoadDistance(grid, gate) + 2}) {
             int z = gate + d;
             int x = TownMarketTownBuilder.farmApproachX(grid, gate, z);
-            var expected = d < 176 ? TownRegion.OUTER_FIELDS : d < 195 ? TownRegion.OUTER_BORDER : TownRegion.OUTER_ROAD;
+            var expected = d <= cutoff ? TownRegion.OUTER_FIELDS : d <= border ? TownRegion.OUTER_BORDER
+                    : d <= TownMarketTownBuilder.outerRoadDistance(grid, gate) ? TownRegion.OUTER_ROAD : TownRegion.NONE;
             require(regions.sample(x, world.getY(), z, world.getY()) == expected, terrain, "wrong outer ring plaque: " + d);
         }
         if (terrain.equals("flat")) {
             var blocks = new TerrainSnapshot(plan, templates, grid);
             checkCivicWings(templates, grid, blocks, terrain);
             checkGeneratedBlueprintOutlets(templates, plan, blocks, terrain);
+            var azure = importedId("azure_house");
+            var azureLot = plan.placementsOf(azure).getFirst();
+            var outlet = TownBlueprintCatalog.outlet("azure_house", true);
+            var door = azureLot.origin().offset(TownMarketTownBuilder.districtLocal(outlet.foot(), plan.size(azure),
+                    azureLot.rotation(), azureLot.mirror()));
+            blocks.placeAround(door, 17);
+            var lower = blocks.at(door);
+            var upper = blocks.at(door.above());
+            require(lower.is(Blocks.SPRUCE_DOOR) && upper.is(Blocks.SPRUCE_DOOR)
+                    && lower.getValue(net.minecraft.world.level.block.DoorBlock.HALF) == net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER
+                    && upper.getValue(net.minecraft.world.level.block.DoorBlock.HALF) == net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER,
+                    terrain, "the Azure House door was not placed upright: " + lower + ", " + upper);
+            require(blocks.at(door.below()).is(Blocks.TUFF_BRICKS) && !blocks.at(door.below(4)).isAir(), terrain,
+                    "the Azure House front door is not supported by its foundation");
         }
     }
 

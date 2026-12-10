@@ -25,6 +25,18 @@ final class TownNeighborhoodStreets {
         return corridors(extent, random, false);
     }
 
+    static List<Corridor> openCityCorridors(int extent, SplittableRandom random) {
+        var guides = new ArrayList<Corridor>();
+        for (int row = -extent + random.nextInt(38, 63); row <= extent - 30;) {
+            boolean local = guides.size() % 3 == 1;
+            int reach = extent * (local ? random.nextInt(52, 75) : random.nextInt(79, 105)) / 100;
+            int bend = random.nextInt(13, 31) * (random.nextBoolean() ? 1 : -1);
+            guides.add(new Corridor(row, reach, bend / 2, bend + random.nextInt(-14, 15), bend));
+            row += local ? random.nextInt(37, 54) : random.nextInt(46, 73);
+        }
+        return List.copyOf(guides);
+    }
+
     static List<Corridor> corridors(int extent, SplittableRandom random, boolean dense) {
         var guides = new ArrayList<Corridor>();
         int row = -extent + random.nextInt(31, 56);

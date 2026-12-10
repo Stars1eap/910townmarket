@@ -199,7 +199,13 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
         ListTag blocks = tag.getListOrEmpty("blocks");
         ListTag palette = tag.getListOrEmpty("palette");
         if (palette.isEmpty()) return;
-        boolean changedPalette = false;
+        // The legacy import reflected the Y coordinates, leaving the states upright.
+        boolean uprightAzure = heights.openCity() && id.getPath().equals("imported/azure_house");
+        if (uprightAzure) for (int index = 0; index < blocks.size(); index++) {
+            var pos = blocks.getCompoundOrEmpty(index).getListOrEmpty("pos");
+            pos.set(1, IntTag.valueOf(template.getSize().getY() - 1 - pos.getIntOr(1, 0)));
+        }
+        boolean changedPalette = uprightAzure;
         for (int index = 0; index < palette.size(); index++) {
             var state = palette.getCompoundOrEmpty(index);
             String idString = state.getStringOr("id", "");
@@ -392,7 +398,7 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
         Key key = new Key(seed, heights.origin(), heights.extent(), heights.farmApproaches(),
                 heights.gradedStreets(), heights.finishedRoads(), heights.connectedFrontages(), heights.furnishedFrontages(),
                 heights.civicLayout(), heights.townHallLayout(), heights.repairLayout(), heights.adaptiveLayout(),
-                heights.contouredLayout(), heights.chapterTwoLayout(), heights.contourStreets(), heights.civicTerrain(), heights.sixRings(), heights.gateTown(), heights.civicCrossroads(), heights.livedInTown(), heights.terraceStreets(), heights.ruralSettlements(), heights.largeCity());
+                heights.contouredLayout(), heights.chapterTwoLayout(), heights.contourStreets(), heights.civicTerrain(), heights.sixRings(), heights.gateTown(), heights.civicCrossroads(), heights.livedInTown(), heights.terraceStreets(), heights.ruralSettlements(), heights.largeCity(), heights.openCity());
         return worldPlans.computeIfAbsent(key, ignored -> new TownGenerationPlan(templates, key.seed(), heights));
     }
 
@@ -780,7 +786,7 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
     private record Key(long seed, BlockPos origin, int extent, boolean farmApproaches, boolean gradedStreets,
                        boolean finishedRoads, boolean connectedFrontages, boolean furnishedFrontages,
                        boolean civicLayout, boolean townHallLayout, boolean repairLayout, boolean adaptiveLayout,
-                       boolean contouredLayout, boolean chapterTwoLayout, boolean contourStreets, boolean civicTerrain, boolean sixRings, boolean gateTown, boolean civicCrossroads, boolean livedInTown, boolean terraceStreets, boolean ruralSettlements, boolean largeCity) {
+                       boolean contouredLayout, boolean chapterTwoLayout, boolean contourStreets, boolean civicTerrain, boolean sixRings, boolean gateTown, boolean civicCrossroads, boolean livedInTown, boolean terraceStreets, boolean ruralSettlements, boolean largeCity, boolean openCity) {
     }
 
     private interface Placement {

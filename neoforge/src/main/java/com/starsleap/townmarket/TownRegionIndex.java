@@ -59,9 +59,10 @@ record TownRegionIndex(int northGate, int southGate, int marketFloor, boolean ci
             int gate = z < 0 ? northGate : southGate;
             int distance = (z - gate) * Integer.signum(gate);
             if (distance >= 0 && distance <= TownMarketTownBuilder.outerRoadDistance(ringTerrain, gate)
-                    && Math.abs(x - TownMarketTownBuilder.farmApproachX(ringTerrain, gate, z)) <= 88) {
+                    && Math.abs(x - TownMarketTownBuilder.farmApproachX(ringTerrain, gate, z)) <= (ringTerrain.openCity() && distance <= TownMarketTownBuilder.outerBorderDistance(ringTerrain)
+                        ? TownMarketTownBuilder.ruralHalfWidth(ringTerrain) : 88)) {
                 if (distance <= TownMarketTownBuilder.fieldReach(ringTerrain)) return TownRegion.OUTER_FIELDS;
-                if (distance <= TownMarketTownBuilder.checkpointDistance(ringTerrain)) return TownRegion.OUTER_BORDER;
+                if (distance <= TownMarketTownBuilder.outerBorderDistance(ringTerrain)) return TownRegion.OUTER_BORDER;
                 return TownRegion.OUTER_ROAD;
             }
         }
