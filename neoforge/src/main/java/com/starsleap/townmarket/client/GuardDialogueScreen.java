@@ -65,10 +65,10 @@ public final class GuardDialogueScreen extends AbstractContainerScreen<TownMarke
         String role = separator < 0 ? "" : menuTitle.substring(separator + 1);
         String name = vendorDialogue ? "vendor" : residentDialogue
                 ? residentPortrait(role)
-                : role.matches("(?:archer|guard)(?:_[1-3])?") ? role : "guard";
+                : role.matches("patrol|(?:archer|guard)(?:_[1-3])?") ? role : "guard";
         portrait = Identifier.fromNamespaceAndPath(TownMarketMod.MOD_ID, "textures/gui/portraits/" + name + ".png");
         context = procurement ? "910 菜市场 · 城镇采购"
-                : vendorDialogue || residentDialogue ? "910 菜市场 · 对话" : "910 守备队 · 对话";
+                : vendorDialogue || residentDialogue ? "910 菜市场 · 对话" : name.equals("patrol") ? "910菜市场巡逻队 · 对话" : "910 守备队 · 对话";
         fallbackSpeaker = vendorDialogue ? "阿玖" : residentDialogue ? "镇民" : name.startsWith("archer") ? "弓卫" : "守卫";
     }
 
@@ -245,7 +245,7 @@ public final class GuardDialogueScreen extends AbstractContainerScreen<TownMarke
     private List<Option> options(Font font) {
         List<Option> result = new ArrayList<>();
         int textWidth = OPTION_WIDTH - 49;
-        for (int slot = 10; slot <= 25; slot++) {
+        for (int slot = 10; slot <= 27; slot++) {
             ItemStack stack = menu.getSlot(slot).getItem();
             if (stack.isEmpty()) {
                 continue;

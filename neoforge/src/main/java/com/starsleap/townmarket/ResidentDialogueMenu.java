@@ -85,6 +85,7 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
     }
 
     private ServerStory.Offer storyOffer;
+    private TownWorkPlan workOffer;
     private ServerStory.WarehouseOffer warehouseOffer;
     private ServerStory.NightOffer nightOffer;
 
@@ -118,6 +119,9 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
         if (chapter != null) {
             option(18, Items.WRITABLE_BOOK, chapter, TownChapterDialogue.description(player, role));
         }
+        workOffer = special ? TownWorkOrders.offer(player, role) : null;
+        if (workOffer != null) option(27, Items.WRITABLE_BOOK, workOffer.title + " · " + workOffer.action,
+                "镇民委托 · 与 Friend 供货和普通职业委托分开记录。");
         storyOffer = special ? ServerStory.offer(player, role, resident.blockPosition()) : null;
         if (storyOffer != null) {
             if (ServerStory.choice(storyOffer)) {
@@ -224,6 +228,9 @@ public final class ResidentDialogueMenu extends TownMarketMenu {
             var exhibit = ServerStory.exhibit(player);
             if (exhibit != null && ServerStory.viewExhibit(player, resident.blockPosition()))
                 showReply(exhibit.item(), exhibit.title(), exhibit.lines());
+        } else if (slotId == 27 && !replied && workOffer != null) {
+            showReply(Items.WRITABLE_BOOK, workOffer.title,
+                    TownWorkOrders.act(player, role, resident.getStringUUID(), workOffer));
         } else if (slotId == 25 && !replied && warehouseOffer != null) {
             showReply(Items.BARREL, "果箱单 · 团队授权 AE 仓", ServerStory.fulfillWarehouse(player, role, resident.blockPosition(), warehouseOffer));
         } else if ((slotId == 23 || slotId == 24) && !replied && nightOffer != null) {

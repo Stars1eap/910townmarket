@@ -23,7 +23,7 @@ import java.util.UUID;
 final class TownVisits {
     private static final int WARNING_TICKS = 160;
     private static final Map<UUID, Long> WARNED = new HashMap<>();
-    private static final List<String> PEOPLE = List.of("vendor", "registrar", "guard", "gatekeeper", "captain",
+    private static final List<String> PEOPLE = List.of("vendor", "registrar", "guard", GuardDialogueMenu.PATROL_ID, "gatekeeper", "captain",
             "innkeeper", "baker", "fisher", "gardener", "blacksmith", "quartermaster", "priest", "guildmaster",
             "steward", "airship", "bridgekeeper", "lamplighter", "resident", "tavern_drinker");
 

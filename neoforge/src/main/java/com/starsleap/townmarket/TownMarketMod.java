@@ -2423,6 +2423,10 @@ public final class TownMarketMod {
         return teamFile != null && store.save(teamFile);
     }
 
+    static boolean saveTownProgress() {
+        return teamFile != null && store.save(teamFile);
+    }
+
     static boolean hasStorySettlement(java.util.UUID receipt) {
         return store.storySettlements != null && store.storySettlements.containsKey(receipt.toString());
     }

@@ -36,6 +36,9 @@ final class TownJournalMenu extends TownMarketMenu {
                 Component.literal("townmarket910:town_journal")));
     }
 
+    private static final int CIVIC_WORK_PAGE = 19;
+    private static final String CIVIC_WORK_TITLE = "镇民委托";
+
     private void showPage(int page) {
         currentPage = page;
         display.clearContent();
@@ -56,6 +59,7 @@ final class TownJournalMenu extends TownMarketMenu {
                 entry(4, Items.COMPASS, "镇内去处", directions.length == 0
                         ? new String[]{"到访 910 菜市场后，这里会列出实际岗位。"} : directions);
             }
+            case CIVIC_WORK_PAGE -> entry(4, Items.PAPER, CIVIC_WORK_TITLE, TownWorkOrders.journal(player).toArray(String[]::new));
             case 14 -> entry(4, Items.BOOK, "初识 910", TownChapter.introduction(player).toArray(String[]::new));
             case 15 -> entry(4, Items.WRITABLE_BOOK, TownChapterDialogue.TITLE, TownChapter.journal(player).toArray(String[]::new));
             default -> {
@@ -71,6 +75,7 @@ final class TownJournalMenu extends TownMarketMenu {
         entry(14, Items.BOOK, "初识 910");
         entry(15, Items.WRITABLE_BOOK, TownChapterDialogue.TITLE);
         entry(16, Items.BOOK, localized("entry"), List.of());
+        entry(18, Items.PAPER, CIVIC_WORK_TITLE);
         display.setChanged();
         broadcastChanges();
     }
@@ -155,6 +160,10 @@ final class TownJournalMenu extends TownMarketMenu {
             claimResult = null;
             SpecialFriend.rememberPage(player, id);
             showPage(id);
+            return true;
+        }
+        if (!inSpecial && id == 18) {
+            showPage(CIVIC_WORK_PAGE);
             return true;
         }
         if (inSpecial || id < 10 || id > 15) {

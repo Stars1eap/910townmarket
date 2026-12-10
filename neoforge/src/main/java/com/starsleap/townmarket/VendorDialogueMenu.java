@@ -20,6 +20,7 @@ public final class VendorDialogueMenu extends TownMarketMenu {
     private final ServerPlayer player;
     private final SimpleContainer container;
     private boolean storyReply;
+    private TownWorkPlan workOffer;
 
     boolean talkingToPrincipal() { return VendorService.isTownPrincipal(player); }
 
@@ -51,6 +52,7 @@ public final class VendorDialogueMenu extends TownMarketMenu {
 
     private void rebuild() {
         storyReply = false;
+        workOffer = null;
         for (int slot = 0; slot < 54; slot++) {
             container.setItem(slot, ItemStack.EMPTY);
         }
@@ -105,6 +107,8 @@ public final class VendorDialogueMenu extends TownMarketMenu {
             String chapter = TownChapterDialogue.option(player, "vendor");
             if (chapter != null) option(16, Items.WRITABLE_BOOK, chapter, TownChapterDialogue.TITLE);
             option(17, Items.BOOK, "翻开城镇手册", "初识 910 · 街巷有回声 · 镇内去处");
+            workOffer = TownWorkOrders.offer(player, "vendor");
+            if (workOffer != null) option(18, Items.WRITABLE_BOOK, workOffer.title + " · " + workOffer.action, "镇民委托 · 可在镇务手册追踪。");
         }
         container.setItem(53, named(Items.BARRIER, "结束对话", "离开柜台。"));
         container.setChanged();
@@ -144,7 +148,10 @@ public final class VendorDialogueMenu extends TownMarketMenu {
             else VendorService.openMarketMode(player, VendorMenu.Mode.SALVAGE);
             return;
         }
-        if (slotId == 16 && VendorService.isTownPrincipal(player)) {
+        if (slotId == 18 && workOffer != null && VendorService.isTownPrincipal(player)) {
+            showStory(Items.WRITABLE_BOOK, workOffer.title,
+                    TownWorkOrders.act(player, "vendor", "vendor", workOffer).toArray(String[]::new));
+        } else if (slotId == 16 && VendorService.isTownPrincipal(player)) {
             List<String> chapter = TownChapterDialogue.talk(player, "vendor", "vendor");
             if (!chapter.isEmpty()) showStory(Items.WRITABLE_BOOK, TownChapterDialogue.TITLE, chapter.toArray(String[]::new));
         } else if (slotId == 17 && VendorService.isTownPrincipal(player)) {
