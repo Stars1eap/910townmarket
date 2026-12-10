@@ -568,6 +568,16 @@ final class TownMarketTownBuilder {
                 if (used.stream().anyMatch(other -> other.distSqr(post) < 32 * 32)) continue;
                 city.setter.npcPost("alley_stall:" + count++, post);
                 used.add(post);
+                // Put the goods cloth on a dry verge, never on the three-block walking lane.
+                for (int d : new int[]{2, 3}) {
+                    int vx = x - dz * side * d, vz = z + dx * side * d;
+                    if (!city.canDecorateGap(vx, vz) || city.waterDepth(vx, vz) != 0
+                            || Math.abs(city.groundAt(vx, vz) - y) > 1) continue;
+                    city.earthwork(vx, vz, y, 2, Blocks.SPRUCE_PLANKS.defaultBlockState());
+                    city.setAtLevel(vx, y + 1, vz, Blocks.CARPET.pick(DyeColor.BROWN).defaultBlockState());
+                    city.reserve(vx, vx, vz, vz);
+                    break;
+                }
                 break;
             }
         }
@@ -3153,14 +3163,34 @@ final class TownMarketTownBuilder {
             boolean airship = lot.name().equals("airship_station_tower");
             if (airship) city.setter.npcPost("airship", city.floor.offset(entryX, entryGround + 1, entryZ));
             String role = airship ? "airship" : lot.role();
-            if (connection != null && (airship || isCoreRole(role) || "guildmaster".equals(role))) {
+            if (civicBuilding || airship || isCoreRole(role) || "guildmaster".equals(role)
+                    || "exchange_annex".equals(role)) {
                 var path = new ArrayList<BlockPos>();
-                for (var step : connection.steps()) {
-                    var cell = step.cell();
-                    var paved = city.pavedPost(cell.x(), cell.z(), 0);
-                    if (paved != null && !path.contains(paved)) path.add(paved);
+                if (connection != null) {
+                    for (var step : connection.steps()) {
+                        var cell = step.cell();
+                        var paved = city.pavedPost(cell.x(), cell.z(), 0);
+                        if (paved != null && !path.contains(paved)) path.add(paved);
+                    }
                 }
-                addPatrolCircuit(city, "building_" + role, path);
+                if (path.size() < 3) {
+                    // The mirrored civic wings use their authored apron, not a normal parcel connector.
+                    path.clear();
+                    Direction along = front.getClockWise();
+                    for (int outward = 2; outward <= 8 && path.size() < 3; outward++) {
+                        path.clear();
+                        for (int d = -2; d <= 2; d++) {
+                            int x = entryX + outward * front.getStepX() + d * along.getStepX();
+                            int z = entryZ + outward * front.getStepZ() + d * along.getStepZ();
+                            var paved = city.pavedPost(x, z, 0);
+                            if (paved == null || !city.connectedPavement.contains(ChunkPos.pack(x, z))) path.clear();
+                            else path.add(paved);
+                        }
+                    }
+                }
+                // Keep existing role IDs where possible so upgrading a save doesn't duplicate its squads.
+                String routeKey = !civicBuilding && role != null ? role : lot.name() + "_" + cx + "_" + cz;
+                addPatrolCircuit(city, "building_" + routeKey, path);
             }
         }
         return true;
@@ -3920,8 +3950,11 @@ final class TownMarketTownBuilder {
                     city.setter.npcPost("stall:" + stall, city.floor.offset(x, city.elevation + 1, z));
                     stall++;
                 }
-                city.setter.npcPost("market_visitor:" + (side < 0 ? bay : bay + MARKET_PAVILIONS.length),
+                int visitor = side < 0 ? bay : bay + MARKET_PAVILIONS.length;
+                city.setter.npcPost("market_visitor:" + visitor,
                         city.floor.offset(side * (bay % 2 == 0 ? 10 : 23), city.elevation + 1, z - (crossMarket ? 4 * inward : 5)));
+                if (city.terrain.workingNeighborhoods()) city.setter.npcPost("market_counter:" + visitor,
+                        city.floor.offset(side * PAVILION_STALLS[bay % PAVILION_STALLS.length], city.elevation + 1, z + 2 * inward));
             }
         }
         if (city.terrain.civicCrossroads()) {
@@ -11243,8 +11276,8 @@ final class TownMarketTownBuilder {
                 vendor.setVillagerXp(20);
                 vendor.setCustomName(Component.literal(task.name()));
                 vendor.setCustomNameVisible(false);
-                TownVillagerAppearance.dressStallholder(vendor);
                 vendor.addTag(task.tag());
+                TownVillagerAppearance.dressStallholder(vendor);
                 yield vendor;
             }
             case LIVESTOCK -> {

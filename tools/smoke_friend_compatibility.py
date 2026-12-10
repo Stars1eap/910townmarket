@@ -2,6 +2,7 @@
 import argparse
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import socket
@@ -39,7 +40,11 @@ def set_enabled(run, enabled):
     return config.read_bytes()
 
 
-def check(run, name, enabled):
+TOWN_SEED = 8985331266693284140  # r3 could not find a site for this seed.
+RESOLVED = re.compile(r'Resolved 910 worldgen town (BlockPos\{[^}]+\})')
+
+
+def check(run, name, enabled, *, immediate_stop=False, expect_town=False, seed=-5321598886943897313):
     platform = 'win' if os.name == 'nt' else 'unix'
     launch = f'libraries/net/neoforged/neoforge/26.3.0.119/{platform}_args.txt'
     with socket.socket() as sock:
@@ -48,24 +53,25 @@ def check(run, name, enabled):
     (run / 'eula.txt').write_text('eula=true\n', encoding='utf-8')
     (run / 'server.properties').write_text(
         'level-name=check-world\nserver-ip=127.0.0.1\nonline-mode=false\n'
-        f'server-port={port}\nview-distance=4\nsimulation-distance=3\ngenerate-structures=true\n', encoding='utf-8')
+        f'server-port={port}\nview-distance=4\nsimulation-distance=3\ngenerate-structures=true\n'
+        f'level-seed={seed}\n', encoding='utf-8')
     console = run / f'{name}-console.txt'
     with console.open('wb') as log:
         proc = subprocess.Popen([args.java, '-Dfile.encoding=UTF-8', '-XX:ActiveProcessorCount=4', '-Xmx2G', '@' + launch, 'nogui'],
                                 cwd=run, stdin=subprocess.PIPE, stdout=log, stderr=subprocess.STDOUT)
         try:
-            deadline = time.monotonic() + 180
+            deadline = time.monotonic() + (480 if expect_town else 300)
             while time.monotonic() < deadline and proc.poll() is None:
                 text = console.read_text(encoding='utf-8', errors='replace')
-                if 'For help, type "help"' in text:
-                    proc.stdin.write(b'save-all flush\nstop\n')
+                if 'For help, type "help"' in text and (not expect_town or RESOLVED.search(text)):
+                    proc.stdin.write(b'stop\n' if immediate_stop else b'save-all flush\nstop\n')
                     proc.stdin.flush()
                     if proc.wait(timeout=100) != 0:
                         raise RuntimeError(f'{name}: nonzero exit status')
                     break
                 time.sleep(0.5)
             else:
-                raise RuntimeError(f'{name}: server did not finish startup')
+                raise RuntimeError(f'{name}: server did not finish startup or resolve its expected town; see {console}')
         except Exception:
             print(console.read_text(encoding='utf-8', errors='replace')[-12000:], flush=True)
             raise
@@ -80,9 +86,11 @@ def check(run, name, enabled):
         raise RuntimeError(f'{name}: the per-save opt-in is missing or wrong')
     if not (world / 'config/night-market.properties').is_file() and enabled:
         raise RuntimeError(f'{name}: Friend did not load its bundled story')
-    errors = ('Server story is unavailable', 'Special Friend data unavailable', 'Parsing error loading recipe townmarket910:')
-    if 'Saved the game' not in text or any(error in text for error in errors):
-        raise RuntimeError(f'{name}: save, recipe or story registration failed')
+    errors = ('Server story is unavailable', 'Special Friend data unavailable',
+              'Parsing error loading recipe townmarket910:', 'Failed to recover the 910 worldgen town')
+    saved = 'Saving chunks for level' if immediate_stop else 'Saved the game'
+    if saved not in text or any(error in text for error in errors):
+        raise RuntimeError(f'{name}: world save, recipe, story or town recovery failed; see {console}')
     if name.endswith('ae2') and 'ae2:spatial_storage' not in text:
         raise RuntimeError('AE2 dimension not loaded')
     print(f'{name}: started, saved and stopped; Friend enabled={enabled}', flush=True)
@@ -96,9 +104,14 @@ def check_fresh_disabled(world):
 
 
 run = prepare('core', [core])
-check_fresh_disabled(check(run, 'fresh-disabled', False))
+check_fresh_disabled(check(run, 'fresh-disabled', False, expect_town=True, seed=TOWN_SEED))
+first_site = RESOLVED.search((run / 'fresh-disabled-console.txt').read_text(encoding='utf-8', errors='replace')).group(1)
 expected = set_enabled(run, True)
-world = check(run, 'opt-in', True)
+world = check(run, 'opt-in', True, expect_town=True, seed=TOWN_SEED)
+restart_log = (run / 'opt-in-console.txt').read_text(encoding='utf-8', errors='replace')
+if RESOLVED.search(restart_log).group(1) != first_site or 'Selected the 910 landscape town site' in restart_log:
+    raise RuntimeError('The restarted world moved or reselected its town')
+print(f'town generated and recovered at {first_site}', flush=True)
 if (world / 'config/special-friend.properties').read_bytes() != expected:
     raise RuntimeError('Existing opt-in config was rewritten')
 # Simulate an existing 0.0.6 save with non-empty progress, using the unchanged ledger schemas.
@@ -126,4 +139,5 @@ if args.guide_me:
         raise SystemExit(f'Expected one AE2 JAR, got {ae2}')
     run = prepare('ae2', [core, ae2[0], args.guide_me])
     set_enabled(run, True)
-    check(run, 'opt-in-ae2', True)
+    check(run, 'opt-in-ae2', True, immediate_stop=True)
+    check(run, 'restart-ae2', True)

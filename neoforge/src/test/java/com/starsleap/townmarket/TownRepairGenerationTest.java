@@ -1039,6 +1039,23 @@ public final class TownRepairGenerationTest {
                 require(count == (sector.equals("gate") ? 4 : 2), terrain, key + " missing patrol circuits: " + count);
             }
         }
+        var serviceRoutes = plan.npcRoutes().entrySet().stream()
+                .filter(e -> e.getKey().startsWith("service_patrol:building_")).toList();
+        require(serviceRoutes.size() >= 16, terrain, "too few building frontage patrols: " + serviceRoutes.size());
+        for (var route : serviceRoutes) for (var post : route.getValue()) {
+            blocks.placeAround(post, 1);
+            require(blocks.open(post) && !blocks.at(post.below()).isAir(), terrain,
+                    "unsafe patrol waypoint " + route.getKey() + " " + post);
+        }
+        System.out.println(terrain + " building patrols: " + serviceRoutes.stream().map(java.util.Map.Entry::getKey).sorted().toList());
+        for (var entry : posts.entrySet()) {
+            if (!entry.getKey().startsWith("market_counter:")) continue;
+            var counter = entry.getValue();
+            blocks.placeAround(counter, 1);
+            require(blocks.open(counter) && !blocks.at(counter.below()).isAir(), terrain, "unsafe customer stop " + counter);
+        }
+        require(posts.keySet().stream().filter(k -> k.startsWith("market_counter:")).count() >= 4, terrain,
+                "visitors have no counter destinations");
         var alley = tasks.stream().filter(t -> t.role().equals("alley_stall")).toList();
         require(alley.size() >= 2 && alley.size() <= 4, terrain, "missing or excessive alley stalls: " + alley.size());
         for (var seller : alley) {

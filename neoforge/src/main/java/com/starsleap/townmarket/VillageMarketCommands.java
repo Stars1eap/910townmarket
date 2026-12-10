@@ -130,7 +130,7 @@ public final class VillageMarketCommands {
         if (!isAdmin(player.createCommandSourceStack())) {
             return;
         }
-        MarketOutpostWorldgen.locate(level).whenComplete((origin, error) -> level.getServer().execute(() -> {
+        MarketOutpostWorldgen.locate(level).whenComplete((location, error) -> level.getServer().execute(() -> {
             if (!isActivePlayer(player, level)) {
                 return;
             }
@@ -139,9 +139,17 @@ public final class VillageMarketCommands {
             } else if (error != null) {
                 TownMarketMod.LOGGER.error("Failed to read the overworld 910 town", error);
                 result.accept(null, "读取主世界城镇失败，请稍后重试。");
-            } else if (origin == null) {
-                result.accept(null, "当前存档没有可定位的 910 菜市场。建筑生成关闭或缺少合适地形时，城镇不会生成。");
+            } else if (location.status() != MarketOutpostWorldgen.LocationStatus.FOUND) {
+                result.accept(null, switch (location.status()) {
+                    case STRUCTURES_DISABLED -> "该存档关闭了结构生成，未发现可定位的 910 菜市场。";
+                    case NO_LAYOUT -> "该存档没有 910 菜市场的生成记录；传送不会在已有区块补建城镇。";
+                    case NO_SITE -> "该存档的首次选址没有找到适合 910 菜市场的地形；传送不会覆盖旧区块重新选址。";
+                    case MISSING_START -> "有 910 菜市场的布局记录，但未找到城镇结构。请备份存档，并核对服务端日志。";
+                    case NOT_MATERIALIZED -> "找到了 910 菜市场结构，但中心区块没有生成完成标记，暂不传送。请查看服务端日志。";
+                    case FOUND -> throw new IllegalStateException("Found town reported as unavailable");
+                });
             } else {
+                BlockPos origin = location.origin();
                 result.accept(new WorldTown(level, origin, MarketOutpostDecorations.northApproach(level, origin)), null);
             }
         }));
@@ -150,13 +158,15 @@ public final class VillageMarketCommands {
     static void forceTeleportWorldTown(ServerPlayer player) {
         if (!isAdmin(player.createCommandSourceStack())) return;
         player.closeContainer();
-        player.sendSystemMessage(Component.literal("正在准备 910 菜市场北门外道路的落脚点…")
+        player.sendSystemMessage(Component.literal("正在定位 910 菜市场…")
                 .withStyle(ChatFormatting.AQUA));
         probeWorldTown(player, (town, failure) -> {
             if (town == null) {
                 player.sendSystemMessage(Component.literal(failure).withStyle(ChatFormatting.YELLOW));
                 return;
             }
+            player.sendSystemMessage(Component.literal("已定位城镇，正在准备北门外道路的落脚点…")
+                    .withStyle(ChatFormatting.AQUA));
             ServerLevel level = town.level();
             // loadChunks completes on the server thread while its temporary ticket is still held.
             // Deferring the landing search would allow the destination chunks to unload first.
@@ -202,7 +212,8 @@ public final class VillageMarketCommands {
     }
 
     private static boolean isActivePlayer(ServerPlayer player, ServerLevel level) {
-        return player.isAlive() && level.getServer().getPlayerList().getPlayer(player.getUUID()) == player;
+        return !MarketOutpostWorldgen.isStopping(level.getServer()) && player.isAlive()
+                && level.getServer().getPlayerList().getPlayer(player.getUUID()) == player;
     }
 
     private static Vec3 findLanding(ServerPlayer player, WorldTown town) {

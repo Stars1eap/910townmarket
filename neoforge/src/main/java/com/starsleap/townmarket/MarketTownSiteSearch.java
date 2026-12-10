@@ -19,6 +19,7 @@ final class MarketTownSiteSearch {
     static final int SPAWN_MARGIN = 128;
     static final int NORMAL_RADIUS = 6_800;
     static final int FALLBACK_RADIUS = 9_200;
+    static final int LAST_RESORT_RADIUS = 13_800;
     private static final int STEP = 224;
     private static final int[] SHIFTS = {0, -48, 48, -96, 96};
     private static final int[] DISTRICT_X = {-192, -96, 0, 96, 192};
@@ -53,8 +54,12 @@ final class MarketTownSiteSearch {
         outer.addAll(inner.subList(Math.min(85, inner.size()), inner.size()));
         outer.sort(Comparator.comparingDouble(Lead::score).reversed());
         var distant = refine(outer, FALLBACK_RADIUS, 180);
-        if (distant == null || nearby != null && nearby.score() >= distant.score()) return nearby == null ? null : nearby.site();
-        return distant.site();
+        if (distant != null && (nearby == null || nearby.score() < distant.score())) return distant.site();
+        if (nearby != null) return nearby.site();
+        // Only worlds with no accepted local site pay for a separate outer survey.
+        // Keep the full footprint, spawn buffer and the same dry-ground/gate checks.
+        var remote = refine(survey(phaseX, phaseZ, FALLBACK_RADIUS, LAST_RESORT_RADIUS), LAST_RESORT_RADIUS, 240);
+        return remote == null ? null : remote.site();
     }
 
     private ArrayList<Lead> survey(int phaseX, int phaseZ, int from, int radius) {

@@ -1175,6 +1175,7 @@ public final class TownMarketMod {
     }
 
     private static void onServerStopping(ServerStoppingEvent event) {
+        MarketOutpostWorldgen.stop(event.getServer());
         MarketOutpostDecorations.discardCanopyCleanups(event.getServer());
         save();
         TownChapter.close();

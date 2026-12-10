@@ -20,7 +20,8 @@ import net.minecraft.world.level.levelgen.presets.WorldPresets;
 /** Runs the actual new-save selector on vanilla normal-overworld noise, not hand-picked flat height grids. */
 public final class TownLandscapeSiteTest {
     private static final long[] SEEDS = {0, 1, 5910233, -5910233, 7280139842697761397L,
-            -423805991017416173L, 8101047852478744681L, -6557819225417836193L};
+            -423805991017416173L, 8101047852478744681L, -6557819225417836193L,
+            8985331266693284140L};
 
     public static void main(String[] args) throws Exception {
         civicBenchFollowsTheApproaches();

@@ -18,6 +18,7 @@ import java.util.List;
 final class ResidentSchedule {
     private static final String BED = "TownHomeBed", STAND = "TownHomeStand", PORCH = "TownHomePorch";
     private static final String POST = "TownWorkPost", JOB = "TownDayJob";
+    private static final String AT_PORCH = "TownReachedHomePorch";
 
     private ResidentSchedule() {}
 
@@ -43,13 +44,19 @@ final class ResidentSchedule {
         if (time >= 13000 && time < 23000) {
             dress(resident, null);
             if (resident.isSleeping()) return true;
-            if (move(resident, level, stand, 0.72) && level.hasChunkAt(bed)) {
+            if (resident.distanceToSqr(Vec3.atBottomCenterOf(stand)) > 2.25 && !data.getBooleanOr(AT_PORCH, false)) {
+                if (move(resident, level, porch, 0.72, true)) data.putBoolean(AT_PORCH, true);
+                return true;
+            }
+            if (move(resident, level, stand, 0.72) && resident.distanceToSqr(Vec3.atCenterOf(bed)) < 9
+                    && level.hasChunkAt(bed)) {
                 var state = level.getBlockState(bed);
                 if (state.getBlock() instanceof BedBlock && state.getValue(BedBlock.PART) == BedPart.HEAD
                         && !state.getValue(BedBlock.OCCUPIED)) resident.startSleeping(bed);
             }
             return true;
         }
+        data.remove(AT_PORCH);
         if (resident.isSleeping()) resident.stopSleeping();
         for (var player : level.players()) {
             if (player.distanceToSqr(resident) <= 64 && player.containerMenu instanceof ResidentDialogueMenu menu
@@ -70,27 +77,51 @@ final class ResidentSchedule {
         boolean arrived = move(resident, level, post, TownResident.isElderVariant(resident.skinVariant()) ? 0.56 : 0.72);
         dress(resident, arrived ? tool : null);
         if (arrived && tool != null && Math.floorMod(resident.tickCount + resident.getId(), 40) < 10) {
-            resident.getLookControl().setLookAt(Vec3.atCenterOf(post.relative(resident.getDirection())));
+            work(resident, level, post, data.getStringOr(JOB, ""));
             resident.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT);
-        } else if (arrived && !works) {
-            // Children stay near their home; adults and elders have a quieter porch routine.
-            int phase = Math.floorMod(time / 500 + resident.getId(), 4);
-            if (TownResident.isChildVariant(resident.skinVariant()) || phase == 0) {
-                var step = porch.offset((phase < 2 ? 1 : -1) * 2, 0, (phase % 2 == 0 ? 1 : -1) * 2);
-                move(resident, level, step, 0.58);
-            }
         }
         return true;
     }
 
-    private static boolean move(TownResident resident, ServerLevel level, BlockPos to, double speed) {
+    // Work actions are visual: they do not consume player crops, collect honey, or spawn animals.
+    private static void work(TownResident resident, ServerLevel level, BlockPos post, String job) {
+        for (var direction : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            BlockPos focus = post.relative(direction);
+            if (!level.hasChunkAt(focus)) continue;
+            var block = level.getBlockState(focus);
+            if (job.equals("crop_worker") && (block.getBlock() instanceof net.minecraft.world.level.block.CropBlock
+                            || level.getBlockState(focus.below()).is(net.minecraft.world.level.block.Blocks.FARMLAND))
+                    || job.equals("beekeeper") && block.getBlock() instanceof net.minecraft.world.level.block.BeehiveBlock) {
+                resident.getLookControl().setLookAt(Vec3.atCenterOf(focus));
+                return;
+            }
+        }
+        if (job.equals("herder")) {
+            var livestock = level.getEntitiesOfClass(net.minecraft.world.entity.animal.Animal.class,
+                    resident.getBoundingBox().inflate(6), animal -> animal.isAlive());
+            if (!livestock.isEmpty()) resident.getLookControl().setLookAt(livestock.getFirst(), 25, 25);
+        }
+    }
+
+    static boolean move(TownResident resident, ServerLevel level, BlockPos to, double speed) {
+        return move(resident, level, to, speed, false);
+    }
+
+    private static boolean move(TownResident resident, ServerLevel level, BlockPos to, double speed, boolean approach) {
+        var navigation = resident.getNavigation();
         if (resident.distanceToSqr(Vec3.atBottomCenterOf(to)) < 1.25) {
-            if (resident.getNavigation().isInProgress()) resident.getNavigation().stop();
+            if (navigation.isInProgress()) navigation.stop();
             return true;
         }
-        if (level.hasChunkAt(to) && TownMarketTownBuilder.hasSpawnRoom(level, to) && NpcAiThrottle.canRepath(resident)) {
-            var path = resident.getNavigation().createPath(to, 0);
-            if (path != null && path.canReach()) resident.getNavigation().moveTo(path, speed);
+        if (!level.hasChunkAt(to) || !TownMarketTownBuilder.hasSpawnRoom(level, to)) return false;
+        // Do not finish an obsolete work trip after dusk (or an obsolete home trip after dawn).
+        if (navigation.isInProgress() && !to.equals(navigation.getTargetPos())) navigation.stop();
+        if (NpcAiThrottle.canRepath(resident)) {
+            var path = navigation.createPath(to, 0, approach ? 80 : 40);
+            if (path != null && (path.canReach() || approach && path.getEndNode() != null
+                    && to.distSqr(path.getEndNode().asBlockPos()) + 16 < to.distSqr(resident.blockPosition()))) {
+                navigation.moveTo(path, speed);
+            }
         }
         return false;
     }

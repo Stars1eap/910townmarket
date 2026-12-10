@@ -28,6 +28,7 @@ abstract class VillagerRendererMixin {
     ) {
         Identifier skin = state.isBaby ? null : TownVillagerAppearance.skin(villager);
         state.setRenderData(townmarket910$SKIN, skin);
+        state.setRenderData(TownVillagerAppearance.SEATED_VENDOR, !state.isBaby && TownVillagerAppearance.isSeated(villager));
         if (skin != null) {
             // The town atlas already includes the clothes and hat drawn by the profession layer.
             state.villagerData = null;

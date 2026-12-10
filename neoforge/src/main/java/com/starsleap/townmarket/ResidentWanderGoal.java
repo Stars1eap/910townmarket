@@ -17,7 +17,8 @@ final class ResidentWanderGoal extends Goal {
 
     @Override
     public boolean canUse() {
-        if (ResidentSchedule.hasHome(resident) || resident.entityTags().contains(TownResident.SPECIAL_TAG)
+        if (ResidentSchedule.hasHome(resident) || MarketVisitorSchedule.isVisitor(resident)
+                || resident.entityTags().contains(TownResident.SPECIAL_TAG)
                 || !NpcAiThrottle.shouldThink(resident)
                 || resident.getNavigation().isInProgress()) {
             return false;

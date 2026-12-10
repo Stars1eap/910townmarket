@@ -248,7 +248,8 @@ final class TownVisits {
 
     private static final class RegistrationMenu extends TownMarketMenu {
         private final MarketGuard registrar;
-        private boolean tellingStory;
+        private static final String ERRAND_ROLE = "gatekeeper";
+        private boolean reading;
 
         RegistrationMenu(int id, Inventory inventory, MarketGuard registrar) {
             super(id, inventory, new SimpleContainer(DISPLAY_SLOTS));
@@ -257,6 +258,8 @@ final class TownVisits {
         }
 
         private void showRegistration(ServerPlayer player) {
+            reading = false;
+            display.clearContent();
             var identity = profile(player).identity();
             String greeting = "门卫：站一下，你是什么来头？选好身份，再报你的队名。";
             display.setItem(4, entry(Items.WRITABLE_BOOK, TownCharacters.guardName(registrar),
@@ -264,7 +267,10 @@ final class TownVisits {
             boolean gate = MarketGuard.GATE_REGISTRAR.equals(registrar.role());
             display.setItem(15, entry(Items.BOOK, gate ? "为什么在城门登记？" : "这里为什么设登记站？",
                     gate ? "听听门卫记得的往事。" : "听听登记官记得的往事。"));
-            if (identity == null) {
+            if (registered(player)) {
+                display.setItem(17, entry(Items.PAPER, TownErrands.option(player, ERRAND_ROLE),
+                        "南北门共用一份门卫委托进度。"));
+            } else {
                 var choices = TownVisitProfile.Identity.values();
                 for (int i = 0; i < choices.length; i++) {
                     var choice = choices[i];
@@ -295,9 +301,9 @@ final class TownVisits {
                 return true;
             }
             if (id == 15 && registered(serverPlayer)) {
-                tellingStory = !tellingStory;
-                for (int slot = 10; slot <= 15; slot++) display.setItem(slot, ItemStack.EMPTY);
-                if (tellingStory) {
+                if (!reading) {
+                    reading = true;
+                    display.clearContent();
                     discuss(serverPlayer, registrar.getStringUUID(), 0);
                     String story = TownCharacters.northRegistrar(registrar)
                             ? "北门灯灭那晚，我把排队的车夫和孩子分开记，省得有人走丢。后来伊森留在城门管换灯，我把名册带到哨塔。"
@@ -315,7 +321,17 @@ final class TownVisits {
                 broadcastChanges();
                 return true;
             }
-            if (tellingStory) return false;
+            if (reading) return false;
+            if (id == 17 && registered(serverPlayer)) {
+                var lines = TownErrands.act(serverPlayer, ERRAND_ROLE);
+                if (lines.isEmpty()) return false;
+                reading = true;
+                display.clearContent();
+                display.setItem(4, entry(Items.WRITABLE_BOOK, TownErrands.title(ERRAND_ROLE), lines.toArray(String[]::new)));
+                display.setItem(15, entry(Items.ARROW, "返回名册", "继续与门卫交谈。"));
+                broadcastChanges();
+                return true;
+            }
             var choices = TownVisitProfile.Identity.values();
             if (id < 10 || id >= 10 + choices.length) return false;
             var choice = choices[id - 10];

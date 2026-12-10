@@ -161,7 +161,7 @@ public final class TownResident extends PathfinderMob {
             }
             return;
         }
-        if (ResidentSchedule.tick(this, level)) return;
+        if (ResidentSchedule.tick(this, level) || MarketVisitorSchedule.tick(this, level)) return;
         double homeDistance = distanceToSqr(
                 home.getX() + 0.5,
                 home.getY(),

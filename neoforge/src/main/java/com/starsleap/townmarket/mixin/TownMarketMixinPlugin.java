@@ -29,7 +29,7 @@ public final class TownMarketMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
-        if (mixinClassName.endsWith(".VillagerRendererMixin")) {
+        if (mixinClassName.endsWith(".VillagerRendererMixin") || mixinClassName.endsWith(".VillagerSeatedPose")) {
             return true;
         }
         return enabled
