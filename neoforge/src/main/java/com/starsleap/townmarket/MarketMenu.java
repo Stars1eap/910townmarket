@@ -38,6 +38,7 @@ public final class MarketMenu extends TownMarketMenu {
     private final SimpleContainer container;
     private String category;
     private int page;
+    private MarketPage pageView;
     private final boolean sellMode;
     private final TownCounter counter;
     private long ajiuDay;
@@ -260,22 +261,16 @@ public final class MarketMenu extends TownMarketMenu {
             };
         }).toList();
         pageItems = visible;
-        int pages = Math.max(1, (pageItems.size() + CONTENT_SLOTS - 1) / CONTENT_SLOTS);
-        page = Math.min(page, pages);
-        int start = (page - 1) * CONTENT_SLOTS;
-        int end = Math.min(pageItems.size(), start + CONTENT_SLOTS);
-        for (int index = start; index < end; index++) {
-            container.setItem(index - start, displayStack(pageItems.get(index)));
+        updatePage(pageItems.size());
+        for (int index = pageView.start(); index < pageView.end(); index++) {
+            container.setItem(index - pageView.start(), displayStack(pageItems.get(index)));
         }
     }
 
     private void rebuildModIndex() {
         List<MarketCatalog.ModEntry> entries = MarketCatalog.modEntries(player);
-        int pages = Math.max(1, (entries.size() + CONTENT_SLOTS - 1) / CONTENT_SLOTS);
-        page = Math.min(page, pages);
-        int start = (page - 1) * CONTENT_SLOTS;
-        int end = Math.min(entries.size(), start + CONTENT_SLOTS);
-        modPageEntries = entries.subList(start, end);
+        updatePage(entries.size());
+        modPageEntries = entries.subList(pageView.start(), pageView.end());
         for (int index = 0; index < modPageEntries.size(); index++) {
             MarketCatalog.ModEntry entry = modPageEntries.get(index);
             container.setItem(index, named(
@@ -286,6 +281,11 @@ public final class MarketMenu extends TownMarketMenu {
                     "点击查看此 Mod 的阶段商品"
             ));
         }
+    }
+
+    private void updatePage(int total) {
+        pageView = MarketPage.of(total, page, CONTENT_SLOTS);
+        page = pageView.current();
     }
 
     private void rebuildTabs() {
@@ -311,12 +311,14 @@ public final class MarketMenu extends TownMarketMenu {
     }
 
     private void rebuildControls() {
-        int pages = Math.max(1, (pageItems.size() + CONTENT_SLOTS - 1) / CONTENT_SLOTS);
         MarketState state = TownMarketMod.marketState(player);
+        String pageText = "当前 " + page + " / " + pageView.pages();
+        container.setItem(44, named(Items.PAPER, "第 " + page + " / " + pageView.pages() + " 页",
+                "共 " + pageView.total() + (category.equals("mods") ? " 个模组" : " 项商品")));
         container.setItem(45, named(
                 Items.ARROW,
                 "上一页",
-                "当前 " + page + "/" + pages
+                pageText, page <= 1 ? "没有上一页" : "点击翻页"
         ));
         container.setItem(46, named(
                 Items.COMPASS,
@@ -327,7 +329,7 @@ public final class MarketMenu extends TownMarketMenu {
         container.setItem(47, named(
                 Items.SPECTRAL_ARROW,
                 "下一页",
-                "当前 " + page + "/" + pages
+                pageText, page >= pageView.pages() ? "没有下一页" : "点击翻页"
         ));
 
         List<String> stageLore = new ArrayList<>();
@@ -602,7 +604,7 @@ public final class MarketMenu extends TownMarketMenu {
                 }
                 return;
             }
-            int absoluteIndex = (page - 1) * CONTENT_SLOTS + slotId;
+            int absoluteIndex = pageView.start() + slotId;
             if (absoluteIndex >= pageItems.size()) {
                 return;
             }
@@ -654,8 +656,7 @@ public final class MarketMenu extends TownMarketMenu {
                 );
             }
             case 47 -> {
-                int pages = Math.max(1, (pageItems.size() + CONTENT_SLOTS - 1) / CONTENT_SLOTS);
-                if (page < pages) {
+                if (page < pageView.pages()) {
                     page++;
                     rebuild();
                 }

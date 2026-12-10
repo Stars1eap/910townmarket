@@ -200,3 +200,12 @@ def townWorkOrdersTest = tasks.register('townWorkOrdersTest', JavaExec) {
     mainClass = 'com.starsleap.townmarket.TownWorkOrdersTest'
 }
 tasks.named('check') { dependsOn townWorkOrdersTest }
+
+// Exercises the catalog page model without a running client.
+def marketPageTest = tasks.register('marketPageTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    classpath = sourceSets.test.output + sourceSets.main.output
+    mainClass = 'com.starsleap.townmarket.MarketPageTest'
+}
+tasks.named('check') { dependsOn marketPageTest }

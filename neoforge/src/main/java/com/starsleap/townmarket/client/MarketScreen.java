@@ -44,6 +44,9 @@ public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> 
     private static final int CATEGORY_HEIGHT = 19;
     private static final int DETAILS_X = 418;
     private static final int DETAILS_WIDTH = 130;
+    private static final int ACCOUNT_TOP = 68;
+    private static final int PROGRESS_TOP = 113;
+    private static final int ACCOUNT_HEIGHT = 41;
     private static final int SEARCH_X = GRID_X;
     private static final int SEARCH_Y = 10;
     private static final int SEARCH_WIDTH = 276;
@@ -204,7 +207,7 @@ public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> 
         card(graphics, 414, 48, 138, 211, PAPER_SHADE, PAPER_LINE);
         section(graphics, font, "商品分类", CATEGORY_X, 53, CATEGORY_WIDTH);
         section(graphics, font, "商品货架", GRID_X, 53, CARD_PITCH_X * 3 - 3);
-        section(graphics, font, "市场账目", DETAILS_X, 53, DETAILS_WIDTH);
+        section(graphics, font, "账户与解锁", DETAILS_X, 53, DETAILS_WIDTH);
         drawSearch(graphics, x, y, partialTick);
 
         boolean hasProducts = false;
@@ -230,15 +233,17 @@ public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> 
         }
 
         drawCategories(graphics, font, x, y, mouseX, mouseY);
-        drawAccountCard(graphics, font, 48, 68, x, y, mouseX, mouseY);
-        drawAccountCard(graphics, font, 49, 113, x, y, mouseX, mouseY);
+        drawAccountCard(graphics, font, 48, ACCOUNT_TOP, x, y, mouseX, mouseY);
+        drawAccountCard(graphics, font, 49, PROGRESS_TOP, x, y, mouseX, mouseY);
         for (MenuControl control : BUY_CONTROLS) {
             drawControl(graphics, font, control, x, y, mouseX, mouseY);
         }
-        String page = priceLabel(menu.getSlot(45).getItem(), "当前 ", "");
-        if (!page.isEmpty()) {
-            String label = "第 " + page + " 页";
-            graphics.text(font, label, 398 - font.width(label), BUTTON_Y + 6, BRONZE_INK, false);
+        ItemStack pagination = menu.getSlot(44).getItem();
+        if (!pagination.isEmpty()) {
+            String label = trim(font, pagination.getHoverName().getString(), 125);
+            String total = lore(pagination).stream().findFirst().map(Component::getString).orElse("");
+            graphics.text(font, label, 398 - font.width(label), BUTTON_Y + 2, BRONZE_INK, false);
+            graphics.text(font, total, 398 - font.width(total), BUTTON_Y + 13, MUTED_INK, false);
         }
     }
 
@@ -339,8 +344,8 @@ public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> 
         if (stack.isEmpty()) {
             return;
         }
-        boolean hover = canHover(x, y, DETAILS_X, top, DETAILS_WIDTH, 41);
-        card(graphics, DETAILS_X, top, DETAILS_WIDTH, 41, hover ? SELECTED : PAPER_LIGHT, hover ? COPPER : PAPER_LINE);
+        boolean hover = canHover(x, y, DETAILS_X, top, DETAILS_WIDTH, ACCOUNT_HEIGHT);
+        card(graphics, DETAILS_X, top, DETAILS_WIDTH, ACCOUNT_HEIGHT, hover ? SELECTED : PAPER_LIGHT, hover ? COPPER : PAPER_LINE);
         graphics.item(stack, DETAILS_X + 4, top + 4);
         graphics.text(font, trim(font, stack.getHoverName().getString(), DETAILS_WIDTH - 30), DETAILS_X + 24,
                 top + 5, BUY_INK, false);
@@ -613,6 +618,12 @@ public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> 
             }
             return false;
         }
+        int accountSlot = inside(x, y, DETAILS_X, ACCOUNT_TOP, DETAILS_WIDTH, ACCOUNT_HEIGHT) ? 48
+                : inside(x, y, DETAILS_X, PROGRESS_TOP, DETAILS_WIDTH, ACCOUNT_HEIGHT) ? 49 : -1;
+        if (accountSlot >= 0 && !menu.getSlot(accountSlot).getItem().isEmpty()) {
+            clickButton(accountSlot);
+            return true;
+        }
         for (int slot = 0; slot < 15; slot++) {
             if (inside(x, y, productX(slot), productY(slot), CARD_WIDTH, CARD_HEIGHT)) {
                 clickProduct(slot);
@@ -631,7 +642,16 @@ public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> 
     }
 
     private boolean controlEnabled(MenuControl control) {
-        return !sellMode || control.slot() != 45 || canSell(selectedSellStack());
+        if (sellMode) return control.slot() != 45 || canSell(selectedSellStack());
+        return switch (control.slot()) {
+            case 45, 47 -> hasAdjacentPage(control.slot());
+            default -> true;
+        };
+    }
+
+    private boolean hasAdjacentPage(int slot) {
+        ItemStack button = menu.getSlot(slot).getItem();
+        return !button.isEmpty() && !hasText(button, slot == 45 ? "没有上一页" : "没有下一页");
     }
 
     private void activateControl(int slot) {
@@ -664,7 +684,8 @@ public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> 
         }
         if (!sellMode && !tradeConfirmOpen && vertical != 0
                 && viewport.inside(mouseX, mouseY, GRID_X, GRID_Y, 3 * CARD_PITCH_X - 3, 5 * CARD_PITCH_Y - 3)) {
-            clickButton(vertical > 0 ? 45 : 47);
+            int slot = vertical > 0 ? 45 : 47;
+            if (hasAdjacentPage(slot)) clickButton(slot);
             return true;
         }
         return false;
