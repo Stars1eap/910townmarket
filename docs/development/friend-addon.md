@@ -1,6 +1,6 @@
 # 910菜市场 · 内置 Friend 玩法
 
-从 `0.0.7` 开始，所有玩家只安装一个 `townmarket910-neoforge-0.0.7-r1.jar`。Friend 剧情、专属委托及循环夜市已内置，不需要额外 JAR，也不会默认开启。候选构建见 [GitHub Actions](https://github.com/Stars1eap/910townmarket/actions/workflows/build.yml)。
+从 `0.0.7` 开始，所有玩家只安装一个 `townmarket910-neoforge-0.0.7-r2.jar`。Friend 剧情、专属委托及循环夜市已内置，不需要额外 JAR，也不会默认开启。候选构建见 [GitHub Actions](https://github.com/Stars1eap/910townmarket/actions/workflows/build.yml)。
 
 ## 依赖与安装组合
 
@@ -11,7 +11,7 @@
 | Minecraft | `26.3` | 必装 |
 | NeoForge | `26.3.0.119` | 必装 |
 | Java | `25` | 必需运行环境 |
-| 910菜市场（内置 Friend） | `0.0.7`：`townmarket910-neoforge-0.0.7-r1.jar` | 必装；同一版本的主包两端各装一份 |
+| 910菜市场（内置 Friend） | `0.0.7`：`townmarket910-neoforge-0.0.7-r2.jar` | 必装；同一版本的主包两端各装一份 |
 | Applied Energistics 2（AE2） | `26.3.2-alpha` | 可选：仅使用 AE 仓储联动时两端加装，与下列 GuideME 配套 |
 | GuideME | `26.3.7-alpha` | 仅随上述 AE2 联动组合安装，不是 Friend 的前置 |
 

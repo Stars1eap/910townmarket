@@ -11,7 +11,24 @@ final class TownWorkOrdersTest {
         var other = UUID.fromString("00000000-0000-0000-0000-000000000002");
         check(TownWorkPlan.step(state, player, "innkeeper", 4) == null, "needs Ajiu's introduction");
         move(state, player, "vendor", 4, TownWorkPlan.INTRO);
-        check(TownWorkPlan.step(state, player, "vendor", 4) == null, "Ajiu waits for both lines");
+        check(TownWorkPlan.step(state, player, "innkeeper", 4) == null, "finish the first order before follow-ups");
+        var delivery = TownWorkPlan.step(state, player, "vendor", 4);
+        check(delivery != null && delivery.name().equals("FIRST_SUPPLY") && delivery.count() == 4,
+                "accepting the ledger opens an immediate four-cobblestone order");
+        check(TownWorkPlan.journal(state, player, 4).getFirst().contains("4 个圆石"), "journal names the material");
+        move(state, player, "vendor", 4, delivery);
+        var reward = TownWorkPlan.step(state, player, "vendor", 4);
+        check(reward != null && reward.name().equals("FIRST_REWARD"), "delivery unlocks a same-day reward");
+        check(TownWorkPlan.step(new HashMap<>(state), player, "vendor", 5) == reward, "pending reward survives reload");
+        check(TownWorkPlan.step(state, other, "vendor", 4) == TownWorkPlan.INTRO, "first order does not leak to teammates");
+        move(state, player, "vendor", 4, reward);
+        check(TownWorkPlan.step(state, player, "vendor", 4) == null, "no second first-order reward");
+        var legacy = new HashMap<String, String>();
+        legacy.put(player + "|civic-work:ledger", "open");
+        legacy.put(player + "|civic-work:lamp", "prepared");
+        check(TownWorkPlan.step(legacy, player, "town_patrol", 4) == TownWorkPlan.PATROL_REVIEW,
+                "upgraded players may finish their already-prepared lamp");
+        check(TownWorkPlan.step(legacy, player, "vendor", 4) == null, "old open ledgers never repeat onboarding");
         check(TownWorkPlan.step(state, player, "guard", 4) == null, "ordinary guard cannot sign");
         check(TownWorkPlan.step(state, player, "town_patrol", 4) == null, "cannot sign before smith prepares the lamp");
         move(state, player, "innkeeper", 4, TownWorkPlan.INN_START);

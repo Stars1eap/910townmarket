@@ -258,6 +258,13 @@ public final class GuardDialogueScreen extends AbstractContainerScreen<TownMarke
             int height = Math.max(30, 14 + (title.size() + details.size()) * OPTION_LINE_HEIGHT);
             result.add(new Option(slot, stack, title, details, height));
         }
+        if (title.getString().equals("townmarket910:dialogue_vendor")) {
+            // The opening ledger and reply continuations take precedence over shopping and back.
+            result.sort(java.util.Comparator.comparingInt(option -> switch (option.slot()) {
+                case 18, 22, 24 -> 0;
+                default -> 1;
+            }));
+        }
         optionScroll = Math.clamp(optionScroll, 0, Math.max(0, optionHeight(result) - OPTION_HEIGHT));
         return result;
     }

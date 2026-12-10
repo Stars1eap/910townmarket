@@ -108,7 +108,7 @@ public final class VendorDialogueMenu extends TownMarketMenu {
             if (chapter != null) option(16, Items.WRITABLE_BOOK, chapter, TownChapterDialogue.TITLE);
             option(17, Items.BOOK, "翻开城镇手册", "初识 910 · 街巷有回声 · 镇内去处");
             workOffer = TownWorkOrders.offer(player, "vendor");
-            if (workOffer != null) option(18, Items.WRITABLE_BOOK, workOffer.title + " · " + workOffer.action, "镇民委托 · 可在镇务手册追踪。");
+            if (workOffer != null) workOption(18, workOffer);
         }
         container.setItem(53, named(Items.BARRIER, "结束对话", "离开柜台。"));
         container.setChanged();
@@ -127,6 +127,12 @@ public final class VendorDialogueMenu extends TownMarketMenu {
         if (storyReply) {
             if (slotId == 10) {
                 rebuild();
+            } else if ((slotId == 22 && workOffer == TownWorkPlan.FIRST_SUPPLY)
+                    || (slotId == 24 && workOffer == TownWorkPlan.FIRST_REWARD)) {
+                showWorkReply();
+            } else if (slotId == 17 && workOffer == null && VendorService.isTownPrincipal(player)
+                    && !container.getItem(17).isEmpty()) {
+                TownJournalMenu.open(player);
             }
             return;
         }
@@ -149,8 +155,7 @@ public final class VendorDialogueMenu extends TownMarketMenu {
             return;
         }
         if (slotId == 18 && workOffer != null && VendorService.isTownPrincipal(player)) {
-            showStory(Items.WRITABLE_BOOK, workOffer.title,
-                    TownWorkOrders.act(player, "vendor", "vendor", workOffer).toArray(String[]::new));
+            showWorkReply();
         } else if (slotId == 16 && VendorService.isTownPrincipal(player)) {
             List<String> chapter = TownChapterDialogue.talk(player, "vendor", "vendor");
             if (!chapter.isEmpty()) showStory(Items.WRITABLE_BOOK, TownChapterDialogue.TITLE, chapter.toArray(String[]::new));
@@ -172,6 +177,27 @@ public final class VendorDialogueMenu extends TownMarketMenu {
         }
     }
 
+    private void workOption(int slot, TownWorkPlan offer) {
+        option(slot, Items.WRITABLE_BOOK, offer.title + " · " + offer.action,
+                offer == TownWorkPlan.INTRO ? "入城第一单 · 当天可领报酬。" : "镇民委托 · 可在镇务手册追踪。");
+    }
+
+    private void showWorkReply() {
+        if (!VendorService.isTownPrincipal(player)) return;
+        var acted = workOffer;
+        showStory(Items.WRITABLE_BOOK, acted.title,
+                TownWorkOrders.act(player, "vendor", "vendor", acted).toArray(String[]::new));
+        workOffer = TownWorkOrders.offer(player, "vendor");
+        // Separate slots keep a repeated delivery click from claiming the reward on the next screen.
+        if (workOffer == TownWorkPlan.FIRST_SUPPLY) workOption(22, workOffer);
+        if (workOffer == TownWorkPlan.FIRST_REWARD) workOption(24, workOffer);
+        if (acted == TownWorkPlan.FIRST_REWARD && workOffer == null) {
+            option(17, Items.BOOK, "查看后续委托", "打开镇务手册。");
+        }
+        container.setChanged();
+        broadcastChanges();
+    }
+
     private void showStory(net.minecraft.world.item.Item icon, String title, String... lines) {
         for (int slot = 0; slot < 54; slot++) {
             container.setItem(slot, ItemStack.EMPTY);
@@ -179,6 +205,7 @@ public final class VendorDialogueMenu extends TownMarketMenu {
         container.setItem(4, named(icon, title, lines));
         option(10, Items.ARROW, "继续和阿玖交谈", "返回柜台。");
         container.setItem(53, named(Items.BARRIER, "结束对话", "离开柜台。"));
+        workOffer = null;
         storyReply = true;
         container.setChanged();
         broadcastChanges();

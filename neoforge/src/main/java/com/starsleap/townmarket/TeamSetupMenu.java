@@ -61,6 +61,10 @@ public final class TeamSetupMenu extends TownMarketMenu {
         player.sendSystemMessage(Component.literal(TownCharacters.guardName(registrar) + "：登记完毕，欢迎「"
                 + TownMarketMod.marketFor(player).name + "」入城！身份：" + identity.gateTitle()
                 + " · 初始好感 +" + identity.gateAffinity()).withStyle(net.minecraft.ChatFormatting.GREEN));
+        if (TownWorkOrders.offer(player, "vendor") == TownWorkPlan.INTRO) {
+            player.sendSystemMessage(Component.literal("第一站：沿主路到中央市政厅，找阿玖接第一单。"
+                    + TownStory.destination(player, "vendor")).withStyle(net.minecraft.ChatFormatting.GOLD));
+        }
         player.closeContainer();
     }
 
