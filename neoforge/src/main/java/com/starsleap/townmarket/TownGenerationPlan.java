@@ -87,6 +87,7 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
     private final int townX;
     private final boolean finishedRoads;
     private final boolean adaptiveLayout;
+    private final MarketTownHeightGrid earthworks;
     private static final String STOCK_CHEST = "townmarket910:market_stock_chest";
 
     private TownGenerationPlan(StructureTemplateManager templates, long seed,
@@ -115,6 +116,7 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
         townX = origin.getX();
         finishedRoads = heights.finishedRoads();
         adaptiveLayout = heights.adaptiveLayout();
+        earthworks = heights.finishedEarthworks() ? heights : null;
         int extent = heights.extent();
         BoundingBox area = new BoundingBox(origin.getX() - extent, Integer.MIN_VALUE,
                 origin.getZ() - extent, origin.getX() + extent, Integer.MAX_VALUE, origin.getZ() + extent);
@@ -406,7 +408,7 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
         Key key = new Key(seed, heights.origin(), heights.extent(), heights.farmApproaches(),
                 heights.gradedStreets(), heights.finishedRoads(), heights.connectedFrontages(), heights.furnishedFrontages(),
                 heights.civicLayout(), heights.townHallLayout(), heights.repairLayout(), heights.adaptiveLayout(),
-                heights.contouredLayout(), heights.chapterTwoLayout(), heights.contourStreets(), heights.civicTerrain(), heights.sixRings(), heights.gateTown(), heights.civicCrossroads(), heights.livedInTown(), heights.terraceStreets(), heights.ruralSettlements(), heights.largeCity(), heights.openCity(), heights.streetNetwork(), heights.settledCity(), heights.neighborhoodInfill());
+                heights.contouredLayout(), heights.chapterTwoLayout(), heights.contourStreets(), heights.civicTerrain(), heights.sixRings(), heights.gateTown(), heights.civicCrossroads(), heights.livedInTown(), heights.terraceStreets(), heights.ruralSettlements(), heights.largeCity(), heights.openCity(), heights.streetNetwork(), heights.settledCity(), heights.neighborhoodInfill(), heights.finishedEarthworks());
         return worldPlans.computeIfAbsent(key, ignored -> new TownGenerationPlan(templates, key.seed(), heights));
     }
 
@@ -416,7 +418,10 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
         var placements = chunks.get(key);
         if (placements == null) return Integer.MAX_VALUE;
         int floor = Integer.MAX_VALUE;
-        for (int bottom : clearColumns.getOrDefault(key, Map.of()).values()) floor = Math.min(floor, bottom - 1);
+        for (int bottom : clearColumns.getOrDefault(key, Map.of()).values()) {
+            int depth = earthworks == null ? 0 : TownConstructionFluids.BED_DEPTH;
+            floor = Math.min(floor, bottom - 1 - depth);
+        }
         for (var column : townFoundations.getOrDefault(key, Map.of()).values()) floor = Math.min(floor, column.bottom());
         for (long interval : clearWalkways.getOrDefault(key, Map.of()).values()) floor = Math.min(floor, (int) (interval >> 32));
         for (var placement : placements) {
@@ -446,6 +451,16 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
         // At top_layer_modification the live surface includes trees and other features.
         // Clear it before any of the town's own templates or garden trees are placed.
         Map<Long, Integer> columns = clearColumns.getOrDefault(chunk.pack(), Map.of());
+        if (earthworks != null) {
+            var walkways = clearWalkways.getOrDefault(chunk.pack(), Map.of());
+            columns.forEach((position, bottom) -> {
+                int x = ChunkPos.getX(position), z = ChunkPos.getZ(position);
+                var walkway = walkways.get(position);
+                int grade = (walkway == null ? bottom : (int) (walkway >> 32)) - 1;
+                TownConstructionFluids.prepare(bounds, x, z, grade, earthworks.waterDepth(x, z) <= 0,
+                        world::getBlockState, (pos, state) -> world.setBlock(pos, state, 2));
+            });
+        }
         int topSection = finishedRoads ? world.getChunk(chunk.x(), chunk.z()).getHighestFilledSectionIndex() : -1;
         int highestOccupiedY = topSection < 0 ? world.getMinY() - 1
                 : world.getMinY() + (topSection + 1) * 16 - 1;
@@ -794,7 +809,7 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
     private record Key(long seed, BlockPos origin, int extent, boolean farmApproaches, boolean gradedStreets,
                        boolean finishedRoads, boolean connectedFrontages, boolean furnishedFrontages,
                        boolean civicLayout, boolean townHallLayout, boolean repairLayout, boolean adaptiveLayout,
-                       boolean contouredLayout, boolean chapterTwoLayout, boolean contourStreets, boolean civicTerrain, boolean sixRings, boolean gateTown, boolean civicCrossroads, boolean livedInTown, boolean terraceStreets, boolean ruralSettlements, boolean largeCity, boolean openCity, boolean streetNetwork, boolean settledCity, boolean neighborhoodInfill) {
+                       boolean contouredLayout, boolean chapterTwoLayout, boolean contourStreets, boolean civicTerrain, boolean sixRings, boolean gateTown, boolean civicCrossroads, boolean livedInTown, boolean terraceStreets, boolean ruralSettlements, boolean largeCity, boolean openCity, boolean streetNetwork, boolean settledCity, boolean neighborhoodInfill, boolean finishedEarthworks) {
     }
 
     private interface Placement {

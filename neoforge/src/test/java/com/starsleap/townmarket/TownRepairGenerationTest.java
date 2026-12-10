@@ -57,7 +57,7 @@ public final class TownRepairGenerationTest {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
         registerBlocks();
-        if (args.length > 1 || (args.length == 1 && !(List.of("civic_bowl", "reported_seed").contains(args[0]) || List.of("flat", "rolling", "bay", "two_rivers").contains(args[0].replaceFirst("^(city|settled|streets)_", ""))))) {
+        if (args.length > 1 || (args.length == 1 && !(List.of("civic_bowl", "reported_seed").contains(args[0]) || List.of("flat", "rolling", "bay", "two_rivers").contains(args[0].replaceFirst("^(city|settled|streets|earthworks)_", ""))))) {
             throw new IllegalArgumentException("Expected no argument (shared checks) or one terrain: flat, rolling, bay, two_rivers, civic_bowl");
         }
         Path directory = Files.createTempDirectory("910-repair-generation-");
@@ -73,19 +73,59 @@ public final class TownRepairGenerationTest {
                 checkCivicMaintenance(directory);
                 checkAdaptiveTiling();
                 checkBlueprintAudit(templates);
+                checkCivicBends();
+                checkConstructionFluids();
             } else if (args[0].equals("reported_seed")) {
                 checkReportedSeed(templates);
             } else if (args[0].equals("civic_bowl")) {
                 checkCivicBowl(templates);
             } else {
-                checkTown(templates, args[0].replaceFirst("^(city|settled|streets)_", ""),
+                checkTown(templates, args[0].replaceFirst("^(city|settled|streets|earthworks)_", ""),
                         args[0].contains("_") && !args[0].equals("two_rivers"), args[0].startsWith("settled_"),
-                        args[0].startsWith("streets_"));
+                        args[0].startsWith("streets_"), args[0].startsWith("earthworks_"));
             }
         } finally {
             try (var paths = Files.walk(directory)) {
                 for (Path path : paths.sorted(java.util.Comparator.reverseOrder()).toList()) Files.deleteIfExists(path);
             }
+        }
+    }
+
+    private static void checkConstructionFluids() {
+        var grade = new BlockPos(16, 66, -1);
+        var cells = new HashMap<BlockPos, BlockState>();
+        cells.put(grade.below(7), Blocks.LAVA.defaultBlockState());
+        cells.put(grade.below(3), Blocks.WATER.defaultBlockState());
+        cells.put(grade.above(), Blocks.LAVA.defaultBlockState());
+        cells.put(grade.above(2), Blocks.WATER.defaultBlockState());
+        cells.put(grade.below(25), Blocks.LAVA.defaultBlockState());
+        cells.put(grade.below(2).west(), Blocks.LAVA.defaultBlockState());
+        cells.put(grade.below(2).east(), Blocks.WATER.defaultBlockState());
+        var bounds = new BoundingBox(16, -64, -16, 31, 319, -1);
+        TownConstructionFluids.prepare(bounds, grade.getX(), grade.getZ(), grade.getY(), true,
+                pos -> cells.getOrDefault(pos, Blocks.STONE.defaultBlockState()),
+                (pos, state) -> cells.put(pos.immutable(), state));
+        require(cells.get(grade.below(7)).is(Blocks.STONE), "earthworks", "lava under footing survived");
+        require(cells.get(grade.below(3)).is(Blocks.STONE), "earthworks", "water under dry footing survived");
+        require(cells.get(grade.above()).isAir() && cells.get(grade.above(2)).isAir(), "earthworks", "fluids in headroom survived");
+        require(cells.get(grade.below(25)).is(Blocks.LAVA), "earthworks", "deep cave changed");
+        require(cells.get(grade.below(2).west()).is(Blocks.LAVA), "earthworks", "neighbour chunk written");
+        require(cells.get(grade.below(2).east()).is(Blocks.WATER), "earthworks", "unplanned water changed");
+        TownConstructionFluids.prepare(bounds, 17, -1, 66, false,
+                pos -> cells.getOrDefault(pos, Blocks.STONE.defaultBlockState()),
+                (pos, state) -> cells.put(pos.immutable(), state));
+        require(cells.get(grade.below(2).east()).is(Blocks.WATER), "earthworks", "protected river water changed");
+    }
+
+    private static void checkCivicBends() {
+        int edge = TownLandform.CIVIC_COURT_EDGE, reach = TownLandform.CIVIC_COURT_REACH;
+        for (int sign : new int[]{-1, 1}) {
+            require(TownLandform.civicTrackOffset(0, sign * reach, true) == 0, "curved court", "north/south access moved");
+            require(TownLandform.civicTrackOffset(sign * edge, 0, true) == 0, "curved court", "east/west access moved");
+            require(TownLandform.civicTrackOffset(sign * edge, sign * reach, true) == 0, "curved court", "corner disconnected");
+            require(TownLandform.civicTrackOffset(sign * 48, sign * reach, true) > 0, "curved court", "old straight edge still paved at its midpoint");
+            require(TownLandform.civicTrackOffset(sign * 48, sign * (reach + 5), true) == 0, "curved court", "no outer arc");
+            require(TownLandform.civicTrackOffset(sign * 48, sign * reach, false) == 0, "curved court", "legacy route changed");
         }
     }
 
@@ -131,9 +171,9 @@ public final class TownRepairGenerationTest {
         MarketTownPlacement.writeAdaptiveLayout(a, flat);
         require(MarketTownPlacement.readLayout(b) == null, "layout", "a new world picked up another world's layout");
         MarketTownPlacement.writeAdaptiveLayout(b, coast);
-        require(MarketTownPlacement.readLayout(a).equals(new MarketTownPlacement.Layout("24", flat.origin(), flat.extent())),
+        require(MarketTownPlacement.readLayout(a).equals(new MarketTownPlacement.Layout("25", flat.origin(), flat.extent())),
                 "layout", "the reloaded flat world changed site or size");
-        require(MarketTownPlacement.readLayout(b).equals(new MarketTownPlacement.Layout("24", coast.origin(), coast.extent())),
+        require(MarketTownPlacement.readLayout(b).equals(new MarketTownPlacement.Layout("25", coast.origin(), coast.extent())),
                 "layout", "the coastal size did not survive independently");
         var previousR10 = root.resolve("layout-19");
         AtomicFiles.writeString(previousR10.resolve("data/townmarket910/compact-town-layout"), "19\n5171 72 -225\n992\n", false);
@@ -408,7 +448,7 @@ public final class TownRepairGenerationTest {
         System.out.printf("%s: plaza Y=%d, surround Y=156; four paved arms and mirrored entrances checked%n", label, bench.floor());
     }
 
-    private static void checkTown(StructureTemplateManager templates, String terrain, boolean city, boolean settled, boolean streets) {
+    private static void checkTown(StructureTemplateManager templates, String terrain, boolean city, boolean settled, boolean streets, boolean earthworks) {
         var origin = new BlockPos(10000, 72, 10000);
         int extent = MarketOutpostStructure.adaptiveExtent(terrain.equals("flat") ? 100 : 82,
                 terrain.equals("flat") ? 0 : 27, terrain.equals("bay") ? 1248 : 0);
@@ -453,7 +493,21 @@ public final class TownRepairGenerationTest {
                 checkVillageMix(TownGenerationPlan.get(templates, 2934123L, cityGrid), cityGrid, "settled " + terrain);
             }
             if (streets) cityGrid = cityGrid.withNeighborhoodInfill();
-            checkCity(templates, cityGrid, terrain);
+            if (earthworks) {
+                cityGrid = cityGrid.withFinishedEarthworks();
+                var plan = TownGenerationPlan.get(templates, 2934123L, cityGrid);
+                for (String name : List.of("town_hall", "civic_exchange")) {
+                    require(plan.placementsOf(importedId(name)).size() == 4, terrain,
+                            "curving the perimeter displaced a mirrored wing of " + name);
+                }
+                var blocks = new TerrainSnapshot(plan, templates, cityGrid);
+                checkCivicWings(templates, cityGrid, blocks, terrain);
+                checkCrossMarket(cityGrid, blocks, terrain);
+                checkCurvedMarketPerimeter(cityGrid, blocks, terrain);
+                checkInfillLoops(plan, blocks, cityGrid, terrain);
+            } else {
+                checkCity(templates, cityGrid, terrain);
+            }
             return;
         }
         var plan = TownGenerationPlan.get(templates, 1048912L + terrain.hashCode(), fixture.withCivicTerrain());
@@ -1125,6 +1179,70 @@ public final class TownRepairGenerationTest {
                 }
             }
         }
+    }
+
+    private static void checkInfillLoops(TownGenerationPlan plan, TerrainSnapshot blocks,
+                                         MarketTownHeightGrid grid, String terrain) {
+        int homes = TownBlueprintCatalog.IDS.stream().filter(TownBlueprintCatalog::residence)
+                .mapToInt(id -> plan.placementsOf(id).size()).sum();
+        int loops = 0;
+        for (int side : new int[]{1, -1}) {
+            var routes = plan.npcRoutes().entrySet().stream()
+                    .filter(e -> e.getKey().startsWith("neighborhood_infill_loop:" + side + ":")).toList();
+            require(!routes.isEmpty(), terrain, "no extra through lanes on side " + side);
+            loops += routes.size();
+            for (var route : routes) {
+                int previous = 0;
+                var path = route.getValue();
+                for (int i = 0; i < path.size(); i++) {
+                    var foot = path.get(i);
+                    blocks.placeAround(foot, 0);
+                    int grade = walkLevel(blocks, foot, terrain + " / " + route.getKey());
+                    require(TownMarketTownBuilder.terrainWallDistance(grid, foot.getX() - grid.origin().getX(),
+                            foot.getZ() - grid.origin().getZ()) < 0, terrain, "infill lane escaped the wall");
+                    if (i > 0) require(foot.atY(0).distManhattan(path.get(i - 1).atY(0)) == 1
+                            && Math.abs(grade - previous) <= 1, terrain, "broken infill lane join at " + foot);
+                    previous = grade;
+                }
+            }
+        }
+        System.out.printf("Earthworks %s: %d added through lanes, %d residential blueprint placements%n", terrain, loops, homes);
+    }
+
+    private static void checkCurvedMarketPerimeter(MarketTownHeightGrid grid, TerrainSnapshot blocks, String terrain) {
+        int reach = TownLandform.CIVIC_COURT_REACH, edge = TownLandform.CIVIC_COURT_EDGE;
+        var hub = grid.origin().south(TownLandform.CROSS_MARKET_Z)
+                .atY(TownMarketTownBuilder.marketSquareFloor(grid));
+        for (int side : new int[]{-1, 1}) {
+            for (int x = -edge; x <= edge; x++) {
+                int z = side * reach;
+                while (TownLandform.civicTrackOffset(x, z, true) != 0) z += side;
+                assertMarketWalkway(blocks, hub.offset(x, 0, z), terrain);
+            }
+            for (int z = -reach; z <= reach; z++) {
+                int x = side * edge;
+                while (TownLandform.civicTrackOffset(x, z, true) != 0) x += side;
+                assertMarketWalkway(blocks, hub.offset(x, 0, z), terrain);
+            }
+            for (int end : new int[]{-1, 1}) {
+                // Look for the formal edge stripe at the bowed midpoint, not just generic paving.
+                var ends = List.of(hub.offset(side * 48, 0, end * (reach + 9)),
+                        hub.offset(side * (edge + 9), 0, end * 40));
+                for (var stripe : ends) {
+                    blocks.placeAround(stripe, 0);
+                    require(blocks.at(stripe).is(Blocks.POLISHED_DEEPSLATE), terrain,
+                            "market perimeter did not bend while keeping its paving width: " + stripe + " " + blocks.at(stripe));
+                }
+            }
+        }
+    }
+
+    private static void assertMarketWalkway(TerrainSnapshot blocks, BlockPos floor, String terrain) {
+        blocks.placeAround(floor, 0);
+        require(roadSurface(blocks.at(floor)) && clearMarketLane(blocks, floor.above())
+                        && clearMarketLane(blocks, floor.above(2)), terrain,
+                "perimeter route obstructed or unpaved at " + floor + ": " + blocks.at(floor)
+                        + " / " + blocks.at(floor.above()) + " / " + blocks.at(floor.above(2)));
     }
 
     private static boolean clearMarketLane(TerrainSnapshot blocks, BlockPos pos) {

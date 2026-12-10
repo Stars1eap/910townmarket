@@ -495,7 +495,8 @@ final class TownMarketTownBuilder {
         }
         if (city.terrain.neighborhoodInfill()) {
             buildNeighborhoodCrossings(city);
-            buildNeighborhoodLoops(city);
+            buildNeighborhoodLoops(city, false);
+            if (city.terrain.finishedEarthworks()) buildNeighborhoodLoops(city, true);
             fillStreetBlocks(city);
         }
         if (city.landscaped()) {
@@ -1646,14 +1647,16 @@ final class TownMarketTownBuilder {
     }
 
     /** Close the gaps in the existing street graph without moving earlier lots or gate villages. */
-    private static void buildNeighborhoodLoops(Builder city) {
+    private static void buildNeighborhoodLoops(Builder city, boolean infill) {
         int radius = city.gate(false);
+        // A staggered second pass only links gaps left between existing streets and lots.
+        int[] reaches = infill ? new int[]{85, 126, 175, 226, 276, 322} : new int[]{65, 105, 151, 201, 248, 302};
         for (int side : new int[]{1, -1}) {
             int serial = 0;
-            for (int row = -radius + 65; row <= radius - 39; row += 43) {
+            for (int row = -radius + (infill ? 86 : 65); row <= radius - 39; row += 43) {
                 int lanes = 0;
-                for (int reach : new int[]{65, 105, 151, 201, 248, 302}) {
-                    if (lanes >= 3) break;
+                for (int reach : reaches) {
+                    if (lanes >= (infill ? 2 : 3)) break;
                     int hash = pathHash(side * reach, row, city.floor.getX());
                     int x = side * (reach + hash % 13 - 6), z = row + hash / 13 % 19 - 9;
                     var mid = new TownFrontageRoutes.Cell(x, z);
@@ -1663,7 +1666,8 @@ final class TownMarketTownBuilder {
                     if (route == null) continue;
                     city.commitTerraceLink(route);
                     city.terraceLinks.add(route);
-                    city.setter.npcRoute("neighborhood_loop:" + side + ":" + serial++, city.streetFootsteps(route));
+                    city.setter.npcRoute((infill ? "neighborhood_infill_loop:" : "neighborhood_loop:")
+                            + side + ":" + serial++, city.streetFootsteps(route));
                     lanes++;
                 }
             }
@@ -2944,7 +2948,9 @@ final class TownMarketTownBuilder {
             if (civicBuilding) {
                 // The gate-facing entrances go straight to their mirrored forecourt, not to
                 // whichever secondary street happens to have the lowest terrain cost.
-                int forecourtZ = CROSS_MARKET_Z + front.getStepZ() * (CIVIC_COURT_REACH - 4);
+                int landing = city.terrain.finishedEarthworks()
+                        ? TownLandform.civicForecourtReach(entry.x(), true) : CIVIC_COURT_REACH - 4;
+                int forecourtZ = CROSS_MARKET_Z + front.getStepZ() * landing;
                 int reach = Math.abs(forecourtZ - entry.z());
                 int targetLevel = 2 * (marketSquareFloor(city.terrain) - city.floor.getY() + 1);
                 for (int step = 0; step < reach; step++) {
@@ -3732,11 +3738,13 @@ final class TownMarketTownBuilder {
         // A single continuous surface joins the four-axis market, both gate-facing
         // forecourts, and the perimeter paths around the building wings.
         int level = 2 * (city.elevation + 1);
-        for (int x = -CIVIC_COURT_EDGE - 4; x <= CIVIC_COURT_EDGE + 4; x++) {
-            for (int dz = -CIVIC_COURT_REACH - 4; dz <= CIVIC_COURT_REACH + 4; dz++) {
+        boolean curved = city.terrain.finishedEarthworks();
+        int edge = CIVIC_COURT_EDGE + 4 + (curved ? TownLandform.CIVIC_CURVE_DEPTH : 0);
+        int courtReach = CIVIC_COURT_REACH + 4 + (curved ? TownLandform.CIVIC_CURVE_DEPTH : 0);
+        for (int x = -edge; x <= edge; x++) {
+            for (int dz = -courtReach; dz <= courtReach; dz++) {
                 int dx = Math.abs(x), row = Math.abs(dz);
-                int off = Math.min(Math.min(dx, row),
-                        Math.min(Math.abs(dx - CIVIC_COURT_EDGE), Math.abs(row - CIVIC_COURT_REACH)));
+                int off = TownLandform.civicTrackOffset(x, dz, curved);
                 if (off > 4 || dx <= 32 && row <= 23) continue;
                 int z = CROSS_MARKET_Z + dz;
                 city.paveHalfStep(x, z, level, formalStreetSurface(Math.max(dx, row), off, 4));
@@ -9202,7 +9210,7 @@ final class TownMarketTownBuilder {
                 }
                 int cropY = city.landscaped() && edge && !bank
                         ? Math.clamp(ground[a][d], top - 1, top + 1) : top;
-                city.earthwork(x, z, cropY, 2, surface);
+                city.farmSurface(x, z, cropY, surface);
                 city.reserve(x, x, z, z);
                 if (surface == tilled) {
                     int hash = pathHash(x, z, 317);
@@ -9487,7 +9495,7 @@ final class TownMarketTownBuilder {
                 BlockState soil = track ? Blocks.COARSE_DIRT.defaultBlockState()
                         : border ? Blocks.GRASS_BLOCK.defaultBlockState()
                         : wetCell ? Blocks.WATER.defaultBlockState() : bank ? Blocks.MUD_BRICKS.defaultBlockState() : tilled;
-                city.earthwork(x, z, top, 2, soil);
+                city.farmSurface(x, z, top, soil);
                 if (soil == tilled) {
                     int age = hash < 8 ? 3 + hash % 3 : CropBlock.MAX_AGE;
                     city.setAtLevel(x, top + 1, z, Blocks.WHEAT.defaultBlockState().setValue(CropBlock.AGE, age));
@@ -11749,6 +11757,15 @@ final class TownMarketTownBuilder {
             setter.anchorToGround(floor.getX() + x, floor.getY() + y, floor.getZ() + z);
         }
 
+        private void farmSurface(int x, int z, int y, BlockState surface) {
+            if (terrain.finishedEarthworks() && surface.is(Blocks.WATER)) {
+                earthwork(x, z, y - 1, 3, surface);
+                setAtLevel(x, y - 2, z, Blocks.MUD_BRICKS.defaultBlockState());
+            } else {
+                earthwork(x, z, y, 2, surface);
+            }
+        }
+
         private void earthwork(int x, int z, int y, int clearance, BlockState paving) {
             int ground = groundAt(x, z);
             int depth = waterDepth(x, z);
@@ -13574,7 +13591,10 @@ final class TownMarketTownBuilder {
                 for (int z = z1; z < z1 + depth; z++) {
                     int ground = groundAt(x, z);
                     int clear = Math.min(top, ground + 1);
-                    if (!landscaped()) setter.clearAbove(floor.getX() + x, floor.getY() + clear, floor.getZ() + z);
+                    if (!landscaped() || terrain.finishedEarthworks() && waterDepth(x, z) == 0
+                            && !pavedGrounds.containsKey(ChunkPos.pack(x, z))) {
+                        setter.clearAbove(floor.getX() + x, floor.getY() + clear, floor.getZ() + z);
+                    }
                 }
             }
             if (landscaped()) {

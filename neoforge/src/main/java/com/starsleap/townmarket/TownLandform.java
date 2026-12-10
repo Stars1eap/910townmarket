@@ -11,6 +11,7 @@ final class TownLandform {
     static final int CROSS_MARKET_Z = 55;
     static final int CIVIC_COURT_REACH = 74;
     static final int CIVIC_COURT_EDGE = 90;
+    static final int CIVIC_CURVE_DEPTH = 5;
     static final int COURT_X = CIVIC_COURT_EDGE + 5;
     static final int COURT_NORTH = CROSS_MARKET_Z - CIVIC_COURT_REACH - 5;
     static final int COURT_SOUTH = CROSS_MARKET_Z + CIVIC_COURT_REACH + 5;
@@ -73,6 +74,24 @@ final class TownLandform {
         }
         Arrays.sort(samples);
         return samples[4];
+    }
+
+    static int civicTrackOffset(int x, int z, boolean curved) {
+        int dx = Math.abs(x), dz = Math.abs(z);
+        int edge = CIVIC_COURT_EDGE + (curved ? courtArc(dz, CIVIC_COURT_REACH) : 0);
+        int reach = civicForecourtReach(dx, curved);
+        return Math.min(Math.min(dx, dz), Math.min(Math.abs(dx - edge), Math.abs(dz - reach)));
+    }
+
+    static int civicForecourtReach(int x, boolean curved) {
+        return CIVIC_COURT_REACH + (curved ? courtArc(Math.abs(x), CIVIC_COURT_EDGE) : 0);
+    }
+
+    private static int courtArc(int distance, int end) {
+        // Hold a straight landing at each axis and corner, then use a smooth outward bow, away from the civic wings.
+        if (distance <= 14 || distance >= end - 8) return 0;
+        double t = (distance - 14.0) / (end - 22);
+        return (int) Math.round(CIVIC_CURVE_DEPTH * Math.pow(Math.sin(Math.PI * t), 2));
     }
 
     static double civicWeight(int x, int z) {
