@@ -493,6 +493,11 @@ final class TownMarketTownBuilder {
             buildCrestAndSkyline(city);
             buildStructuredLandscaping(city, random);
         }
+        if (city.terrain.neighborhoodInfill()) {
+            buildNeighborhoodCrossings(city);
+            buildNeighborhoodLoops(city);
+            fillStreetBlocks(city);
+        }
         if (city.landscaped()) {
             if (city.terrain.livedInTown()) lightCivicAvenues(city);
             if (city.terrain.civicCrossroads()) decorateRoadEdges(city);
@@ -1578,6 +1583,93 @@ final class TownMarketTownBuilder {
         }
     }
 
+    /** Look for short water crossings from existing streets before laying out the dry bank blocks. */
+    private static void buildNeighborhoodCrossings(Builder city) {
+        int radius = city.gate(false);
+        for (int side : new int[]{1, -1}) {
+            int serial = 0;
+            var bridgeheads = new ArrayList<TownFrontageRoutes.Cell>();
+            for (int row = -radius + 61; row < radius - 41; row += 71) {
+                int offset = pathHash(side, row, city.floor.getZ()) % 15 - 7;
+                for (int delta = 0; delta <= 29; delta++) {
+                    int z = row + offset + ((delta & 1) == 0 ? -delta / 2 : (delta + 1) / 2) * 3;
+                    if (bridgeheads.stream().anyMatch(head -> Math.abs(head.z() - z) < 57)) continue;
+                    var route = city.planNeighborhoodCrossing(side, z, radius - 23);
+                    if (route == null) continue;
+                    city.commitSettlementStreet(route, 2, true);
+                    city.setter.npcRoute("neighborhood_bridge:" + side + ":" + serial++, city.streetFootsteps(route));
+                    bridgeheads.add(route.steps().getLast().cell());
+                    break;
+                }
+            }
+            buildShoreSpine(city, side, bridgeheads);
+        }
+    }
+
+    /** Grow along the bank from each bridgehead, stopping at another public street where possible. */
+    private static void buildShoreSpine(Builder city, int side, List<TownFrontageRoutes.Cell> bridgeheads) {
+        int serial = 0, radius = city.gate(false);
+        for (var head : bridgeheads) for (int direction : new int[]{-1, 1}) {
+            var mouth = head;
+            for (int leg = 0; leg < 7; leg++) {
+                int z = mouth.z() + direction * (30 + pathHash(mouth.x(), mouth.z(), 1417) % 17);
+                if (z <= -radius + 35 || z >= radius - 35) break;
+                TownFrontageRoutes.Route road = null;
+                for (int advance : new int[]{0, 18, 41, -16, 61, -32, -49, 79}) {
+                    int x = mouth.x() + side * advance;
+                    var next = new TownFrontageRoutes.Cell(x, z);
+                    road = city.planShoreLeg(next, mouth, 2, 88);
+                    if (road != null) break;
+                }
+                if (road == null) break;
+                city.commitFrontage(road, 2, true);
+                city.setter.npcRoute("shore_spine:" + side + ":" + serial++, city.streetFootsteps(road));
+                var next = road.steps().getFirst().cell();
+                // Stagger the mouths and try different lengths; some rows meet ponds or an earlier plot.
+                for (int flank : new int[]{side, -side}) {
+                    TownFrontageRoutes.Route cross = null;
+                    for (int offset : new int[]{8 * flank, -7 * flank, 0, 14 * flank}) {
+                        for (int reach : new int[]{73, 54, 36, 23}) {
+                            var end = new TownFrontageRoutes.Cell(next.x() + flank * reach, next.z() + offset);
+                            cross = city.planShoreLeg(end, next, 1, reach + 40);
+                            if (cross != null) break;
+                        }
+                        if (cross != null) break;
+                    }
+                    if (cross == null) continue;
+                    city.commitFrontage(cross, 1, true);
+                    city.setter.npcRoute("shore_street:" + side + ":" + serial++, city.streetFootsteps(cross));
+                }
+                mouth = next;
+            }
+        }
+    }
+
+    /** Close the gaps in the existing street graph without moving earlier lots or gate villages. */
+    private static void buildNeighborhoodLoops(Builder city) {
+        int radius = city.gate(false);
+        for (int side : new int[]{1, -1}) {
+            int serial = 0;
+            for (int row = -radius + 65; row <= radius - 39; row += 43) {
+                int lanes = 0;
+                for (int reach : new int[]{65, 105, 151, 201, 248, 302}) {
+                    if (lanes >= 3) break;
+                    int hash = pathHash(side * reach, row, city.floor.getX());
+                    int x = side * (reach + hash % 13 - 6), z = row + hash / 13 % 19 - 9;
+                    var mid = new TownFrontageRoutes.Cell(x, z);
+                    if (!city.canPaveNetworkLane(mid) || city.isRoadNear(x, z, 9)) continue;
+                    var route = city.planNeighborhoodLoop(mid, false);
+                    if (route == null) route = city.planNeighborhoodLoop(mid, true);
+                    if (route == null) continue;
+                    city.commitTerraceLink(route);
+                    city.terraceLinks.add(route);
+                    city.setter.npcRoute("neighborhood_loop:" + side + ":" + serial++, city.streetFootsteps(route));
+                    lanes++;
+                }
+            }
+        }
+    }
+
     private record TerraceMouths(TownFrontageRoutes.Cell a, TownFrontageRoutes.Cell b, int score) {}
 
     private static void buildStreetNetwork(Builder city) {
@@ -2046,6 +2138,76 @@ final class TownMarketTownBuilder {
                     || placeOrientedCollectorLot(city, row, front, 6, "barrel_cabin", role)
                     || placeOrientedCollectorLot(city, row, front.getOpposite(), 7, "barrel_cabin", role)) houses[quadrant]++;
         }
+    }
+
+    private record StreetPlot(int x, int z, Direction front, int order) {}
+
+    /** Use the remaining road frontages, including streets that run alongside the water. */
+    private static void fillStreetBlocks(Builder city) {
+        var plots = new java.util.TreeMap<Long, List<StreetPlot>>();
+        int radius = Math.abs(city.gate(true));
+        // A denser survey is not a grid of houses: frontages and footprints still decide which sites survive.
+        for (int z = -radius + 20; z <= radius - 20; z += 5) {
+            for (int x = -radius + 20; x <= radius - 20; x += 5) {
+                int hash = pathHash(x + city.floor.getX(), z + city.floor.getZ(), 1409);
+                int px = x + hash % 5 - 2, pz = z + hash / 5 % 5 - 2;
+                if (insideCivicCourt(px, pz) || city.wallDistance(px, pz) > -20
+                        || !city.canReserve(px - 4, px + 4, pz - 4, pz + 4)
+                        || !dryPad(city, px, pz, 4, 4, city.groundAt(px, pz), 5)) continue;
+                Direction first = hash % 2 == 0 ? Direction.NORTH : Direction.SOUTH;
+                for (Direction front : new Direction[]{first, first.getOpposite()}) {
+                    if (!hasNearbyStreet(city, px, pz, front)) continue;
+                    long block = ChunkPos.pack(Math.floorDiv(px, 46), Math.floorDiv(pz, 42));
+                    plots.computeIfAbsent(block, unused -> new ArrayList<>()).add(new StreetPlot(px, pz, front, hash));
+                }
+            }
+        }
+        for (var entry : plots.entrySet()) {
+            var sites = entry.getValue();
+            sites.sort(Comparator.comparingInt(StreetPlot::order));
+            int houses = 0, attempts = 0;
+            boolean service = false;
+            for (var plot : sites) {
+                if (houses >= 7 || attempts++ >= 42) break;
+                String address = "street_infill:" + plot.x() + ":" + plot.z();
+                if (!service && Math.floorMod(entry.getKey().hashCode(), 3) == 0
+                        && tryStreetPlot(city, plot, plot.order() % 2 == 0 ? "medieval_bakery" : "tea_house", address)) {
+                    service = true;
+                    continue;
+                }
+                String home = switch (plot.order() % 4) {
+                    case 0 -> "cherry_farmhouse";
+                    case 1 -> "hearth_cottage";
+                    case 2 -> "sakura_cottage";
+                    default -> "farm_cottage_1";
+                };
+                if (tryStreetPlot(city, plot, home, address)
+                        || tryStreetPlot(city, plot, "barrel_cabin", address)) houses++;
+            }
+            if (houses > 0 || sites.isEmpty()) continue;
+            for (var plot : sites.stream().limit(6).toList()) {
+                var at = new TownFrontageRoutes.Cell(plot.x(), plot.z());
+                if (tryPocketGarden(city, new ParcelFront(at, plot.front()), townRing(city.terrain, plot.x(), plot.z()),
+                        "bank_courtyard:" + entry.getKey())) break;
+            }
+        }
+    }
+
+    private static boolean hasNearbyStreet(Builder city, int x, int z, Direction front) {
+        for (int dz = 5; dz <= 29; dz += 2) for (int dx = -12; dx <= 12; dx += 2) {
+            long key = ChunkPos.pack(x + dx, z + dz * front.getStepZ());
+            if (city.streetWidths.getOrDefault(key, 0) >= 3 && city.connectedPavement.contains(key)) return true;
+        }
+        return false;
+    }
+
+    private static boolean tryStreetPlot(Builder city, StreetPlot plot, String name, String address) {
+        var id = templateId("imported/" + name);
+        var size = city.templatePlacer.size(id);
+        if (size == null) return false;
+        var rotation = rotationBetween(roadDistrictFront(city, name), plot.front());
+        var lot = new DistrictLot(name, plot.x(), plot.z(), rotation, address);
+        return placeDistrictLotAt(city, lot, false, id, size, plot.x(), plot.z(), rotation);
     }
 
     private static int cityQuadrant(TownFrontageRoutes.Cell row) {
@@ -2632,6 +2794,14 @@ final class TownMarketTownBuilder {
         int z2 = z1 + depth - 1;
         boolean annex = "exchange_annex".equals(lot.role());
         boolean civicBuilding = lot.name().equals("town_hall") || lot.name().equals("civic_exchange") && !annex;
+        boolean streetInfill = lot.role() != null && lot.role().startsWith("street_infill:");
+        if (streetInfill) {
+            int natural = city.sampleGround(x1, x2, z1, z2);
+            for (int x = x1; x <= x2; x++) for (int z = z1; z <= z2; z++) {
+                if (insideCivicCourt(x, z) || city.wallDistance(x, z) > -13 || city.waterDepth(x, z) != 0
+                        || Math.abs(city.groundAt(x, z) - natural) > 5) return false;
+            }
+        }
         if (city.terrain.sixRings()) {
             int ring = farm ? 4 : civicBuilding || annex || isCoreRole(lot.role()) ? 1 : 2;
             if (!inRing(city, ring, x1, x2, z1, z2)) return false;
@@ -2716,9 +2886,10 @@ final class TownMarketTownBuilder {
             if (rotatedDoor == null || (authored == null ? !city.clearEntranceEdge(entry, front)
                     : city.waterDepth(entry.x(), entry.z()) > 0)) return false;
             connection = city.planFrontageAtLevel(new TownFrontageRoutes.Cell(entry.x(), entry.z()), entryLevel,
-                    front, collectorAccess ? (city.terrain.largeCity() ? 52 : 38)
+                    front, streetInfill ? 29 : collectorAccess ? (city.terrain.largeCity() ? 52 : 38)
                             : farm ? (city.terrain.openCity() ? 34 : 105) : city.terrain.sixRings() ? 68 : 140,
                     x1, x2, z1, z2, halfWidth, collectorAccess && !city.terrain.largeCity());
+            if (streetInfill) connection = city.fitDistrictGrade(connection, 5);
             if (connection == null) return false;
         }
         if (city.terrain.streetNetwork() && authored != null) {
@@ -12712,8 +12883,12 @@ final class TownMarketTownBuilder {
         }
 
         private boolean canPaveNetworkLane(TownFrontageRoutes.Cell cell) {
+            return canPaveNetworkLane(cell, 1);
+        }
+
+        private boolean canPaveNetworkLane(TownFrontageRoutes.Cell cell, int width) {
             if (!canDecorateGap(cell.x(), cell.z())) return false;
-            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+            for (int dx = -width; dx <= width; dx++) for (int dz = -width; dz <= width; dz++) {
                 var shoulder = new TownFrontageRoutes.Cell(cell.x() + dx, cell.z() + dz);
                 long key = ChunkPos.pack(shoulder.x(), shoulder.z());
                 if (!terraceArea(shoulder) || waterDepth(shoulder.x(), shoulder.z()) != 0
@@ -12795,6 +12970,98 @@ final class TownMarketTownBuilder {
             return null;
         }
 
+        private TownFrontageRoutes.Route planNeighborhoodCrossing(int side, int z, int reach) {
+            // Start at the outer edge of the existing pavement; don't regrade a built square.
+            for (int d = reach; d >= 12; d--) {
+                int x = side * d;
+                long key = ChunkPos.pack(x, z);
+                if (!connectedPavement.contains(key) || streetWidths.getOrDefault(key, 0) < 5
+                        || waterDepth(x, z) > 0 || !neighborhoodCrossingClear(x + side, z)) continue;
+                var cells = new ArrayList<TownFrontageRoutes.Cell>();
+                cells.add(new TownFrontageRoutes.Cell(x, z));
+                int lastWet = -1, wetTotal = 0;
+                for (int n = d + 1; n <= Math.min(reach, d + 154); n++) {
+                    var at = new TownFrontageRoutes.Cell(side * n, z);
+                    if (connectedPavement.contains(ChunkPos.pack(at.x(), z)) || !neighborhoodCrossingClear(at.x(), z)) break;
+                    cells.add(at);
+                    boolean wet = false;
+                    for (int dz = -2; dz <= 2; dz++) wet |= waterDepth(at.x(), z + dz) > 0;
+                    if (wet) {
+                        lastWet = n;
+                        if (++wetTotal > 64) break;
+                    }
+                    if (wetTotal < 3 || n - lastWet < 16 || (n - lastWet - 16) % 8 != 0) continue;
+                    var route = gradeSettlementStreet(cells, roadLevel(x, z), 2 * (groundAt(at.x(), z) + 1), 2, 64);
+                    if (route != null) return route;
+                }
+            }
+            return null;
+        }
+
+        private boolean neighborhoodCrossingClear(int x, int z) {
+            for (int dz = -2; dz <= 2; dz++) {
+                int zz = z + dz;
+                if (connectedPavement.contains(ChunkPos.pack(x, zz))) continue;
+                // The court's outer pavement ends at edge + 4. Allow the one-cell seam to be joined.
+                if (!canDecorateGap(x, zz) || wallDistance(x, zz) > -14
+                        || Math.abs(x) < CIVIC_COURT_EDGE + 5 && insideCivicCourt(x, zz)) return false;
+            }
+            return true;
+        }
+
+        private TownFrontageRoutes.Route planShoreLeg(TownFrontageRoutes.Cell start, TownFrontageRoutes.Cell mouth,
+                                                       int width, int reach) {
+            if (isRoadNear(start.x(), start.z(), 9)) return null;
+            int minX = Math.min(start.x(), mouth.x()) - 19, maxX = Math.max(start.x(), mouth.x()) + 19;
+            int minZ = Math.min(start.z(), mouth.z()) - 15, maxZ = Math.max(start.z(), mouth.z()) + 15;
+            var route = TownFrontageRoutes.followTerrain(start, 2 * (groundAt(start.x(), start.z()) + 1), reach,
+                    null, c -> {
+                        long key = ChunkPos.pack(c.x(), c.z());
+                        return c.x() >= minX && c.x() <= maxX && c.z() >= minZ && c.z() <= maxZ
+                                && terraceArea(c) && waterDepth(c.x(), c.z()) == 0 && districtPavement.contains(key)
+                                && streetWidths.getOrDefault(key, 0) >= 2 * width + 1 ? roadLevel(c.x(), c.z()) : null;
+                    }, c -> c.x() >= minX && c.x() <= maxX && c.z() >= minZ && c.z() <= maxZ
+                            && canPaveNetworkLane(c, width), c -> groundAt(c.x(), c.z()),
+                    c -> Math.abs((c.x() - start.x()) * (mouth.z() - start.z())
+                            - (c.z() - start.z()) * (mouth.x() - start.x())) / Math.max(1, reach));
+            return route != null && route.steps().size() >= 12 ? fitDistrictGrade(route, 5) : null;
+        }
+
+        private TownFrontageRoutes.Route planNeighborhoodLoop(TownFrontageRoutes.Cell mid, boolean eastWest) {
+            var a = neighborhoodHalf(mid, eastWest, -1);
+            if (a == null) return null;
+            var b = neighborhoodHalf(mid, eastWest, 1);
+            if (b == null) return null;
+            var joined = new ArrayList<>(a.steps().reversed());
+            joined.addAll(b.steps().subList(1, b.steps().size()));
+            // A loop must reach two distinct junctions across the gap, not double back.
+            var first = joined.getFirst().cell();
+            var last = joined.getLast().cell();
+            if (Math.abs(first.x() - last.x()) + Math.abs(first.z() - last.z()) < 24
+                    || joined.size() < 27 || joined.stream().map(TownFrontageRoutes.Step::cell).distinct().count() != joined.size()) return null;
+            return new TownFrontageRoutes.Route(List.copyOf(joined));
+        }
+
+        private TownFrontageRoutes.Route neighborhoodHalf(TownFrontageRoutes.Cell mid, boolean eastWest, int sign) {
+            var route = TownFrontageRoutes.followTerrain(mid, 2 * (groundAt(mid.x(), mid.z()) + 1), 76,
+                    eastWest ? (sign < 0 ? TownFrontageRoutes.Face.WEST : TownFrontageRoutes.Face.EAST)
+                            : (sign < 0 ? TownFrontageRoutes.Face.NORTH : TownFrontageRoutes.Face.SOUTH),
+                    cell -> {
+                        long key = ChunkPos.pack(cell.x(), cell.z());
+                        int along = eastWest ? cell.x() - mid.x() : cell.z() - mid.z();
+                        return along * sign >= 9 && terraceArea(cell) && waterDepth(cell.x(), cell.z()) == 0
+                                && connectedPavement.contains(key) && streetWidths.getOrDefault(key, 0) >= 5
+                                ? roadLevel(cell.x(), cell.z()) : null;
+                    }, cell -> {
+                        int dx = cell.x() - mid.x(), dz = cell.z() - mid.z();
+                        int along = (eastWest ? dx : dz) * sign, across = eastWest ? dz : dx;
+                        return (cell.equals(mid) || along > 0 && along <= 63 && Math.abs(across) <= 22)
+                                && canPaveNetworkLane(cell);
+                    }, cell -> groundAt(cell.x(), cell.z()),
+                    cell -> Math.abs(eastWest ? cell.z() - mid.z() : cell.x() - mid.x()) / 2);
+            return fitDistrictGrade(route, 5);
+        }
+
         private TownFrontageRoutes.Route planBankStreet(int side, int reach, int z) {
             List<TownFrontageRoutes.Cell> cells = new ArrayList<>();
             boolean crossed = false;
@@ -12827,6 +13094,11 @@ final class TownMarketTownBuilder {
         }
 
         private TownFrontageRoutes.Route gradeSettlementStreet(List<TownFrontageRoutes.Cell> cells, int start, int end, int width) {
+            return gradeSettlementStreet(cells, start, end, width, 44);
+        }
+
+        private TownFrontageRoutes.Route gradeSettlementStreet(List<TownFrontageRoutes.Cell> cells, int start, int end,
+                                                               int width, int maxWetRun) {
             if (Math.abs(start - end) >= cells.size()) return null;
             int[] natural = new int[cells.size()], water = new int[cells.size()];
             Arrays.fill(water, Integer.MIN_VALUE);
@@ -12838,7 +13110,7 @@ final class TownMarketTownBuilder {
                     water[i] = Math.max(water[i], 2 * (nativeGroundAt(at.x(), at.z() + dz) + 2));
                 }
                 wetRun = water[i] == Integer.MIN_VALUE ? 0 : wetRun + 1;
-                if (wetRun > 44) return null;
+                if (wetRun > maxWetRun) return null;
             }
             int[] levels = TownRoadGrades.raiseOverWater(TownRoadGrades.fitHalfStepsToLevels(start, end, natural), water);
             if (levels[0] != start || levels[levels.length - 1] != end) return null;

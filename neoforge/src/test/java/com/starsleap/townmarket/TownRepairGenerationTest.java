@@ -57,7 +57,7 @@ public final class TownRepairGenerationTest {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
         registerBlocks();
-        if (args.length > 1 || (args.length == 1 && !(List.of("civic_bowl", "reported_seed").contains(args[0]) || List.of("flat", "rolling", "bay", "two_rivers").contains(args[0].replaceFirst("^(city|settled)_", ""))))) {
+        if (args.length > 1 || (args.length == 1 && !(List.of("civic_bowl", "reported_seed").contains(args[0]) || List.of("flat", "rolling", "bay", "two_rivers").contains(args[0].replaceFirst("^(city|settled|streets)_", ""))))) {
             throw new IllegalArgumentException("Expected no argument (shared checks) or one terrain: flat, rolling, bay, two_rivers, civic_bowl");
         }
         Path directory = Files.createTempDirectory("910-repair-generation-");
@@ -78,8 +78,9 @@ public final class TownRepairGenerationTest {
             } else if (args[0].equals("civic_bowl")) {
                 checkCivicBowl(templates);
             } else {
-                checkTown(templates, args[0].replaceFirst("^(city|settled)_", ""),
-                        args[0].startsWith("city_") || args[0].startsWith("settled_"), args[0].startsWith("settled_"));
+                checkTown(templates, args[0].replaceFirst("^(city|settled|streets)_", ""),
+                        args[0].contains("_") && !args[0].equals("two_rivers"), args[0].startsWith("settled_"),
+                        args[0].startsWith("streets_"));
             }
         } finally {
             try (var paths = Files.walk(directory)) {
@@ -130,9 +131,9 @@ public final class TownRepairGenerationTest {
         MarketTownPlacement.writeAdaptiveLayout(a, flat);
         require(MarketTownPlacement.readLayout(b) == null, "layout", "a new world picked up another world's layout");
         MarketTownPlacement.writeAdaptiveLayout(b, coast);
-        require(MarketTownPlacement.readLayout(a).equals(new MarketTownPlacement.Layout("23", flat.origin(), flat.extent())),
+        require(MarketTownPlacement.readLayout(a).equals(new MarketTownPlacement.Layout("24", flat.origin(), flat.extent())),
                 "layout", "the reloaded flat world changed site or size");
-        require(MarketTownPlacement.readLayout(b).equals(new MarketTownPlacement.Layout("23", coast.origin(), coast.extent())),
+        require(MarketTownPlacement.readLayout(b).equals(new MarketTownPlacement.Layout("24", coast.origin(), coast.extent())),
                 "layout", "the coastal size did not survive independently");
         var previousR10 = root.resolve("layout-19");
         AtomicFiles.writeString(previousR10.resolve("data/townmarket910/compact-town-layout"), "19\n5171 72 -225\n992\n", false);
@@ -294,9 +295,53 @@ public final class TownRepairGenerationTest {
         var site = MarketOutpostStructure.selectLandscapeSite(generator, state, height, seed);
         require(site != null, "reported seed", "no candidate with land for both villages");
         System.out.println("Reported seed site: " + site);
-        var grid = MarketOutpostStructure.sampleOpenCity(generator, state, height, site.origin(), site.extent()).withSettledCity();
+        var grid = MarketOutpostStructure.sampleOpenCity(generator, state, height, site.origin(), site.extent()).withNeighborhoodInfill();
         var plan = TownGenerationPlan.get(templates, seed, grid);
+        var paths = plan.npcRoutes().entrySet().stream().filter(e -> e.getKey().startsWith("neighborhood_")
+                || e.getKey().startsWith("shore_")).sorted(Map.Entry.comparingByKey()).toList();
+        System.out.println("Reported seed additions: " + paths.stream().collect(java.util.stream.Collectors.groupingBy(
+                e -> e.getKey().split(":")[0] + ":" + e.getKey().split(":")[1], java.util.TreeMap::new,
+                java.util.stream.Collectors.counting())));
+        int[] counts = neighborhoodHomes(plan, grid);
+        System.out.println("Reported seed homes east bank/south interior: " + Arrays.toString(counts));
         checkVillageMix(plan, grid, "reported seed");
+        require(paths.stream().filter(e -> e.getKey().startsWith("neighborhood_bridge:1:")).count() >= 2,
+                "reported seed", "east bank needs two ways back to town");
+        require(paths.stream().anyMatch(e -> e.getKey().startsWith("neighborhood_loop:1:")
+                        && e.getValue().stream().anyMatch(p -> p.getZ() - grid.origin().getZ() >= 150)),
+                "reported seed", "southern east bank has no through lane");
+        var blocks = new TerrainSnapshot(plan, templates, grid);
+        for (var route : paths) {
+            var path = route.getValue();
+            var columns = new HashSet<BlockPos>();
+            int previousGrade = 0;
+            for (int i = 0; i < path.size(); i++) {
+                var foot = path.get(i);
+                var label = "reported seed / " + route.getKey();
+                require(columns.add(foot.atY(0)), label, "street overlaps itself: " + foot);
+                blocks.placeAround(foot, 1);
+                int grade = walkLevel(blocks, foot, label);
+                if (i > 0) require(foot.atY(0).distManhattan(path.get(i - 1).atY(0)) == 1
+                        && Math.abs(grade - previousGrade) <= 1, label, "broken street grade at " + foot);
+                previousGrade = grade;
+            }
+        }
+        require(counts[0] >= 24 && counts[1] >= 33, "reported seed", "river and south blocks remain sparse");
+    }
+
+    private static int[] neighborhoodHomes(TownGenerationPlan plan, MarketTownHeightGrid grid) {
+        int[] counts = new int[2];
+        for (var id : TownBlueprintCatalog.IDS) {
+            if (!TownBlueprintCatalog.residence(id)) continue;
+            for (var lot : plan.placementsOf(id)) {
+                int x = lot.origin().getX() - grid.origin().getX();
+                int z = lot.origin().getZ() - grid.origin().getZ();
+                if (TownMarketTownBuilder.townRing(grid, x, z) > 3) continue;
+                if (x >= 95 && x <= 280 && z >= -115 && z <= 165) counts[0]++;
+                if (Math.abs(x) <= 240 && z >= 105 && z <= 295) counts[1]++;
+            }
+        }
+        return counts;
     }
 
     private static void checkVillageMix(TownGenerationPlan plan, MarketTownHeightGrid grid, String label) {
@@ -363,7 +408,7 @@ public final class TownRepairGenerationTest {
         System.out.printf("%s: plaza Y=%d, surround Y=156; four paved arms and mirrored entrances checked%n", label, bench.floor());
     }
 
-    private static void checkTown(StructureTemplateManager templates, String terrain, boolean city, boolean settled) {
+    private static void checkTown(StructureTemplateManager templates, String terrain, boolean city, boolean settled, boolean streets) {
         var origin = new BlockPos(10000, 72, 10000);
         int extent = MarketOutpostStructure.adaptiveExtent(terrain.equals("flat") ? 100 : 82,
                 terrain.equals("flat") ? 0 : 27, terrain.equals("bay") ? 1248 : 0);
@@ -407,6 +452,7 @@ public final class TownRepairGenerationTest {
                 cityGrid = cityGrid.withSettledCity();
                 checkVillageMix(TownGenerationPlan.get(templates, 2934123L, cityGrid), cityGrid, "settled " + terrain);
             }
+            if (streets) cityGrid = cityGrid.withNeighborhoodInfill();
             checkCity(templates, cityGrid, terrain);
             return;
         }
@@ -1035,7 +1081,7 @@ public final class TownRepairGenerationTest {
         var surface = blocks.at(foot.below());
         require(blocks.open(foot) && !surface.isAir() && surface.getFluidState().isEmpty(), terrain,
                 "terrace street has a blocked or unsupported tread: " + foot);
-        return 2 * foot.getY() - (surface.is(Blocks.STONE_BRICK_SLAB) ? 1 : 0);
+        return 2 * foot.getY() - ((surface.is(Blocks.STONE_BRICK_SLAB) || surface.is(Blocks.SPRUCE_SLAB)) ? 1 : 0);
     }
 
     private static void checkFenceAndFooting(MarketTownHeightGrid grid, TownGenerationPlan plan,

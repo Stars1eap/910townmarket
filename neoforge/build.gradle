@@ -111,7 +111,8 @@ def repairTestCases = [Shared: [], Flat: ['flat'], Rolling: ['rolling'], Bay: ['
                        CityFlat: ['city_flat'], CityRolling: ['city_rolling'],
                        CityBay: ['city_bay'], CityTwoRivers: ['city_two_rivers'],
                        SettledFlat: ['settled_flat'], SettledRolling: ['settled_rolling'],
-                       SettledBay: ['settled_bay'], SettledTwoRivers: ['settled_two_rivers'], CivicBowl: ['civic_bowl'], ReportedSeed: ['reported_seed']]
+                       SettledBay: ['settled_bay'], SettledTwoRivers: ['settled_two_rivers'],
+                       StreetsFlat: ['streets_flat'], StreetsRolling: ['streets_rolling'], StreetsTwoRivers: ['streets_two_rivers'], CivicBowl: ['civic_bowl'], ReportedSeed: ['reported_seed']]
 def repairTestTasks = repairTestCases.collect { caseName, caseArgs ->
     tasks.register("townRepairGeneration${caseName}Test", JavaExec) {
         dependsOn tasks.named('testClasses')

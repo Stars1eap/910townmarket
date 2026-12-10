@@ -109,7 +109,8 @@ public final class MarketOutpostPiece extends StructurePiece {
                 tag.getBooleanOr(LARGE_CITY_KEY, false),
                 tag.getBooleanOr("OpenCity", false),
                 tag.getBooleanOr("StreetNetwork", false),
-                tag.getBooleanOr("SettledCity", false)
+                tag.getBooleanOr("SettledCity", false),
+                tag.getBooleanOr("NeighborhoodInfill", false)
         );
     }
 
@@ -177,6 +178,7 @@ public final class MarketOutpostPiece extends StructurePiece {
             if (heights.openCity()) tag.putBoolean("OpenCity", true);
             if (heights.streetNetwork()) tag.putBoolean("StreetNetwork", true);
             if (heights.settledCity()) tag.putBoolean("SettledCity", true);
+            if (heights.neighborhoodInfill()) tag.putBoolean("NeighborhoodInfill", true);
             if (heights.ruralSettlements()) tag.putBoolean(RURAL_SETTLEMENTS_KEY, true);
             if (heights.terraceStreets()) tag.putBoolean(TERRACE_STREETS_KEY, true);
             if (heights.civicCrossroads()) tag.putBoolean(CIVIC_CROSSROADS_KEY, true);
