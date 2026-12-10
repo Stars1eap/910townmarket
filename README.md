@@ -104,19 +104,16 @@
 
 > **从旧版升级？** 先备份存档。模组不会重铺旧城；想完整体验第二章，需要 v0.0.6 新布局生成的镇。旧世界的传统委托和「北门旧灯」仍保留。
 
-### 主模组与 Friend 附属模组依赖
+### 内置 Friend（0.0.7 开发候选）
 
-以下是 `0.0.6-r15` **测试候选**，不是页首链接的正式 Release。使用 Minecraft **26.3**、NeoForge **26.3.0.119**、Java **25**。
+**开启前先装好下面这套版本。** 多人服的客户端和服务端使用相同版本的模组；以下为 `0.0.7` 候选已做服务端启停验证的组合。
 
-| 想玩什么 | 装哪些 JAR |
+| 用途 | 需要安装 |
 | --- | --- |
-| 基础城镇与市场 | 主包 `townmarket910-neoforge-0.0.6-r15.jar` 可以单装。 |
-| Friend 剧情、委托、循环夜市 | 同一个 `r15` 主包，加 `townmarket910-friend-0.0.6-special-friend-r1.jar`。「910菜市场-附属mod friend」可选安装；r15 已用未重编的 Friend 原件验证服务端启停。 |
-| Friend + AE2 联动 | 上述组合再加 AE2 `26.3.2-alpha` 与 GuideME `26.3.7-alpha`（启动验证用组合）。 |
+| 必装：基础玩法及 Friend 剧情、委托、循环夜市 | Minecraft `26.3`、NeoForge `26.3.0.119`、Java `25`，以及 `townmarket910-neoforge-0.0.7.jar` 主包。无需另装 Friend。 |
+| 可选：使用 AE 仓储联动 | 在上述组合上，两端加装 Applied Energistics 2（AE2）`26.3.2-alpha` 和 GuideME `26.3.7-alpha`。不使用 AE 仓储就不装这两项。 |
 
-r15 城镇规划（布局 25）用于新存档：中央十字保持直线，外围绕开市政建筑并保留原门廊；城内补双向连通的短巷。换包不会自动替换已建成的旧城。旧整合版 `townmarket910-neoforge-0.0.6-special-friend` 的整城原地迁移尚未提供，请保留备份。对照请另建同种子测试世界。
-
-客户端与服务端用同一套。旧正式版 `v0.0.6`、原版 `r9` 不能直接加载独立 Friend。升级只保留一件主包，不要再叠加 `r9-friendapi1` 或旧整合版。详见[完整依赖与安装说明](docs/development/friend-addon.md)。
+从 `0.0.6` 升级时先备份，并从两端 `mods/` 移走旧主包、独立 Friend、`-friendapi1` 或旧整合包。装好后进存档一次，再退出或停服；把本存档 `data/townmarket910/config/special-friend.properties` 中的 `enabled` 改为 `true` 并重启。新存档默认关闭，已有显式开关保留。见[安装与启用说明](docs/development/friend-addon.md)。
 
 ## 文档与开发
 

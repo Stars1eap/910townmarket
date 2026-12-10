@@ -31,44 +31,45 @@ final class SpecialFriend {
     private static final String REWARD_KEY = "townmarket910_special_friend_rewards";
     private static MinecraftServer server;
     private static SpecialFriendStore store;
-    private static boolean enabled;
 
     static void load(MinecraftServer current) {
         reset();
-        var addon = com.starsleap.townmarket.api.FriendExtension.content();
-        if (addon == null) return;
-        server = current;
         Path world = current.getWorldPath(LevelResource.ROOT);
-        Path config = world.resolve("data/townmarket910/config/special-friend.properties");
         try {
-            if (Files.notExists(config)) {
-                try (var bundled = addon.defaults().get()) {
-                    if (bundled == null) throw new IOException("Missing bundled special-friend configuration");
-                    AtomicFiles.writeString(config, new String(bundled.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8), false);
-                }
-            }
-            var properties = new java.util.Properties();
-            try (var input = Files.newBufferedReader(config)) { properties.load(input); }
-            String flag = properties.getProperty("enabled", "true").trim();
-            if (!flag.equals("true") && !flag.equals("false")) throw new IOException("Invalid enabled flag in " + config);
-            enabled = flag.equals("true");
+            if (!readEnabled(world)) return;
             store = SpecialFriendStore.open(world);
+            server = current;
         } catch (IOException | RuntimeException error) {
             unavailable(error);
         }
     }
 
-    static void reset() { server = null; store = null; enabled = false; }
+    static boolean readEnabled(Path world) throws IOException {
+        Path config = world.resolve("data/townmarket910/config/special-friend.properties");
+        if (Files.notExists(config)) {
+            try (var bundled = SpecialFriend.class.getResourceAsStream("/townmarket910/special-friend.properties")) {
+                if (bundled == null) throw new IOException("Missing bundled Friend defaults");
+                AtomicFiles.writeString(config, new String(bundled.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8), false);
+            }
+        }
+        var properties = new java.util.Properties();
+        try (var input = Files.newBufferedReader(config)) { properties.load(input); }
+        String flag = properties.getProperty("enabled", "false").trim();
+        if (!flag.equals("true") && !flag.equals("false")) throw new IOException("Invalid enabled flag in " + config);
+        return flag.equals("true");
+    }
+
+    static void reset() { server = null; store = null; }
 
     private static void unavailable(Exception error) {
         store = null;
         TownMarketMod.LOGGER.error("Special Friend data unavailable; delivery disabled", error);
     }
 
-    static boolean enabledIn(MinecraftServer current) { return store != null && enabled && current == server; }
+    static boolean enabledIn(MinecraftServer current) { return store != null && current == server; }
 
     static boolean active(ServerPlayer player) {
-        return store != null && enabled && player.level().getServer() == server;
+        return enabledIn(player.level().getServer());
     }
 
     static boolean eligible(ServerPlayer player) {

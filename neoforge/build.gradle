@@ -173,7 +173,6 @@ def serverStoryTest = tasks.register('serverStoryTest', JavaExec) {
     dependsOn testClasses
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.starsleap.townmarket.ServerStoryTest'
-    args rootProject.file('friend/src/main/resources/townmarket910/server-story.json').absolutePath
 }
 tasks.named('check') { dependsOn serverStoryTest }
 

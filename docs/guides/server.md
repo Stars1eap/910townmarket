@@ -8,7 +8,11 @@
 2. 升级前停服并备份世界与 `mods/`。第一次加载目标世界会生成该世界自己的数据和默认配置。
 3. **不删已有世界、不用新版强制翻修旧城。** 想试新版布局，另开随机种子的结构生成测试世界。若需回滚整座城或剧情，恢复更新前的世界备份，不建议把新档直接交给旧 JAR。
 
-如果使用 `r10` 测试候选及 Friend，按[主包与附属包依赖表](../development/friend-addon.md#依赖与安装组合)安装，而不是下载两个主包。AE2 和 GuideME 仅在需要对应联动时安装。
+### 开启内置 Friend（`0.0.7` 候选）
+
+1. 先备份。客户端和服务端均使用已验证的 **Minecraft `26.3`、NeoForge `26.3.0.119`、Java `25`、`townmarket910-neoforge-0.0.7.jar`** 组合。两端都移走旧主包、独立 Friend、`-friendapi1` 或旧整合包。
+2. **仅使用 AE 仓储联动时**，客户端和服务端都加装 AE2 `26.3.2-alpha` + GuideME `26.3.7-alpha`。剧情、委托与夜市不需要这两项。
+3. 启动一次以生成默认配置，再停服编辑 `<存档>/data/townmarket910/config/special-friend.properties`，设 `enabled=true` 后重启。新档默认关闭，已有显式设置保留。详见[依赖与启用步骤](../development/friend-addon.md)。
 
 ## 世界数据与权限
 

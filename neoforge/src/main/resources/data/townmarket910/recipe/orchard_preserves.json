@@ -1,5 +1,5 @@
 {
-  "type": "minecraft:crafting_shapeless",
+  "type": "townmarket910:friend_shapeless",
   "category": "misc",
   "ingredients": [
     "#townmarket910:story_fruit",

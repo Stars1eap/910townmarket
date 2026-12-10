@@ -103,6 +103,7 @@ public final class TownMarketMod {
         ModItems.register(modBus);
         ModMenus.register(modBus);
         TerminalAssemblyRecipe.register(modBus);
+        FriendRecipe.register(modBus);
         ModNetwork.register(modBus);
         configDirectory = null;
         teamFile = null;

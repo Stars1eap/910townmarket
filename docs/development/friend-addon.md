@@ -1,26 +1,28 @@
-# 910菜市场：主包与附属 mod 安装说明
+# 910菜市场 · 内置 Friend 玩法
 
-`0.0.6-r15` 是包含 Friend API 1 的主线测试候选，「910菜市场-附属mod friend」是可选附属包，不是主包的必装依赖。本文沿用已发布 JAR 的原文件名与模组 ID。候选构建见 [GitHub Actions](https://github.com/Stars1eap/910townmarket/actions/workflows/build.yml)；旧正式版不会随源码更新而改变。
-
-本修订主包文件名是 `townmarket910-neoforge-0.0.6-r15.jar`；替换旧主包，不要同时保留两件。已交付的 r1 和更早的独立 Friend 原件均与 r15 完成本地服务端启动、保存和停服验证；GitHub Actions 会另跑回归。
+从 `0.0.7` 开始，所有玩家只安装一个 `townmarket910-neoforge-0.0.7.jar`。Friend 剧情、专属委托及循环夜市已内置，不需要额外 JAR，也不会默认开启。候选构建见 [GitHub Actions](https://github.com/Stars1eap/910townmarket/actions/workflows/build.yml)。
 
 ## 依赖与安装组合
 
-| 组件 | 模组 ID / 版本 | 前置与限制 |
+在打开存档开关之前，先安装所需组合。以下版本是本候选已做服务端启停验证的组合，不代表其他版本也已验证。多人服需在客户端与服务端使用同版模组。
+
+| 组件 | 指定版本 | 何时安装 |
 | --- | --- | --- |
-| 910 菜市场主包 | `townmarket910` / `0.0.6-r15` | 声明 Minecraft `[26.3,26.4)`、NeoForge `[26.3.0.119,)`；启动验证使用 Minecraft 26.3、NeoForge 26.3.0.119、Java 25。可以单装。 |
-| 910菜市场-附属mod friend（已交付） | `townmarket910_friend` / `0.0.6-special-friend-r1` | 必须安装同一个主包，要求 Friend API 1，加载器声明范围 `[0.0.6-r10,0.0.7)`。 |
-| Friend 旧独立 JAR | `townmarket910_friend` / `0.0.6-special-friend` | 原始 JAR 未重编，已在 `r10` 启停验证；它仍可搭配原配 `0.0.6-r9-friendapi1`。不与新 Friend 同装。 |
-| 可选 AE2 | `ae2` / `26.3.2-alpha` | 此 AE2 版本要求 GuideME `[26.3.7-alpha,)`；启动验证使用 `26.3.7-alpha`。两者都不是主包和 Friend 的必装前置。 |
+| Minecraft | `26.3` | 必装 |
+| NeoForge | `26.3.0.119` | 必装 |
+| Java | `25` | 必需运行环境 |
+| 910菜市场（内置 Friend） | `0.0.7`：`townmarket910-neoforge-0.0.7.jar` | 必装；同一版本的主包两端各装一份 |
+| Applied Energistics 2（AE2） | `26.3.2-alpha` | 可选：仅使用 AE 仓储联动时两端加装，与下列 GuideME 配套 |
+| GuideME | `26.3.7-alpha` | 仅随上述 AE2 联动组合安装，不是 Friend 的前置 |
 
-- 客户端和服务端安装相同组合。只玩基础玩法放一件主包；想玩 Friend，再加一件附属包。一个实例不能同时装两个相同 ID 的 JAR。
-- 原版 `0.0.6-r9`、正式版 `v0.0.6` 和旧整合版 Friend 不能代替 `r10` 主包。`r9-friendapi1` 是历史兼容包，升级到 `r10` 时移走，不要叠加安装。
-- 版本区间是加载器的检查条件，不等于区间内每个版本都验证过。维护要求见[兼容准则](core-friend-compatibility.md)；下一次主包修订仍需测试已交付的 Friend 二进制。
+只玩 Friend 剧情、专属委托、循环夜市时，不需要 AE2、GuideME 或其他额外模组。Crop & Kettle、Pantry for Blockheads 等只涉及条件配方，不是开启 Friend 的前置，此处不承诺其联动版本已验证。
 
-## 旧档升级与验收范围
+升级前备份并在副本验证。将旧主包、独立 `townmarket910_friend`、`-friendapi1` 或 `townmarket910-neoforge-0.0.6-special-friend` 旧整合包从两端 `mods/` 移走，别和新主包同时安装。
 
-先关服、备份存档与原 `mods/`，在副本验收。升级不自动重铺旧城。旧整合版 `townmarket910-neoforge-0.0.6-special-friend` 与新版主包使用相同模组 ID，不能并装；切换为主包加独立附属包也不等于完成旧城原地迁移。r15 没有整城迁移入口。对于旧 Friend 存档，特别是有未结算交货、库存变更或日额度时，先用旧版本对账；不要在原档试装或随意关闭附属包。
+## 在当前存档启用
 
-Friend 默认配置只会写进当前世界的 `data/townmarket910/config/special-friend.properties`，变更启用状态后重启。专属配方、剧情定义在附属包；老物品 ID、共享结算和剧情执行仍由主包提供，避免旧物品注册缺失。
+1. 用新版进入一次存档，让它生成配置，再退出或停服。单机的 `<存档>` 在 `saves/` 下，服务器的 `<存档>` 是 `level-name` 对应的世界目录。
+2. 打开 `<存档>/data/townmarket910/config/special-friend.properties`，把 `enabled=false` 改成 `enabled=true`。
+3. 重新进入存档或启动服务器。若要暂停 Friend，改回 `false` 再重启。不要手工删除账本。
 
-r15 本地启动验证覆盖主包单装、两份未重编的已发布 Friend、新构建 Friend，以及新构建 Friend 加 AE2/GuideME。r15 主包本地测试 JAR 的 SHA-256 为 `d11113018ceb54e987a58d9a264b2f1089a8460a81905cc815b63d54f605af68`。这些启动用例不等于客户端剧情、无线终端、真实库存交易或旧档整城迁移已验收。
+已有 `enabled=true` 的存档会继续使用原设置。开关不会重铺旧城，也不会迁移旧整合版城镇。升级旧正式服前先备份并在副本验证，尤其要核对未结订单、日额度和仓储。启停检查不等于实际多人玩法、AE 库存交割或旧城原地迁移已验收。

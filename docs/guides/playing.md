@@ -6,6 +6,13 @@
 
 v0.0.6 面向 **Minecraft 26.3、NeoForge 26.3.0.119、Java 25**。在 [正式版 Releases](https://github.com/Stars1eap/townmarket910/releases/latest) 的 Assets 选择 `townmarket910-neoforge-0.0.6.jar`，放入 `mods/`。多人服需要客户端和服务端使用同版 JAR。升级前先备份，移除旧的重复 JAR，不必删除正在玩的存档。
 
+### 开启内置 Friend（`0.0.7` 候选）
+
+- **必装（当前验证组合）：** Minecraft `26.3`、NeoForge `26.3.0.119`、Java `25` 与 `townmarket910-neoforge-0.0.7.jar`。Friend 已内置，不要再装旧附属包或旧整合包；多人服两端用同版主包。
+- **可选（仅 AE 仓储联动）：** 两端加装 AE2 `26.3.2-alpha` + GuideME `26.3.7-alpha`。只玩剧情、委托和夜市不用装。
+
+装好后按[启用步骤](../development/friend-addon.md#在当前存档启用)修改当前存档配置并重启；新存档默认关闭。
+
 ## 从地图上找到 910
 
 1. 建立**随机种子、启用结构生成**的主世界。至多有一座 910 菜市场，镇域最外缘距离初始世界出生点不少于 4,000 水平格。中心常在约 5,000–6,800 格远，常规范围内没有合适地形时才搜索更远；没有合格陆地就不造城，不退回出生区。普通玩家没有定位或传送捷径。

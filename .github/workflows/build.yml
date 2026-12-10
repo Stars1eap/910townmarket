@@ -36,12 +36,12 @@ jobs:
         run: chmod +x ./gradlew
 
       - name: Build
-        run: ./gradlew :neoforge:build :friend:build --stacktrace
+        run: ./gradlew :neoforge:build --stacktrace
 
-      - name: Verify JAR separation
+      - name: Verify bundled Friend resources
         run: python3 tools/verify_friend_jars.py
 
-      - name: Check Friend binary compatibility
+      - name: Test per-save Friend opt-in
         run: |
           mkdir -p "$RUNNER_TEMP/townmarket-neoforge"
           curl --fail --location --retry 3 https://maven.neoforged.net/releases/net/neoforged/neoforge/26.3.0.119/neoforge-26.3.0.119-installer.jar -o "$RUNNER_TEMP/neoforge-installer.jar"
@@ -53,7 +53,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: friend-smoke-logs
-          path: ${{ runner.temp }}/townmarket-friend-smoke/*/console.txt
+          path: ${{ runner.temp }}/townmarket-friend-smoke/*/*-console.txt
           if-no-files-found: ignore
 
       - name: Upload artifact
@@ -63,13 +63,4 @@ jobs:
           path: |
             neoforge/build/libs/*.jar
             !neoforge/build/libs/*-sources.jar
-          if-no-files-found: error
-
-      - name: Upload Friend candidate
-        uses: actions/upload-artifact@v7
-        with:
-          name: townmarket910-friend
-          path: |
-            friend/build/libs/*.jar
-            !friend/build/libs/*-sources.jar
           if-no-files-found: error

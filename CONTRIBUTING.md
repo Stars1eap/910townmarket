@@ -24,7 +24,7 @@ Windows 使用 `./gradlew.bat :neoforge:build`。构建产物在 `neoforge/build
 
 离线需要本地 Minecraft 26.3 客户端及依赖库；AE2 编译依赖置于 `libs/`，这不意味着玩家安装时有 AE2 强制前置。
 
-构建 `r10` 及后续主包和附属包时用 `./gradlew :neoforge:build :friend:build`。每次发新版都同步 [README 依赖速查](README.md#主模组与-friend-附属模组依赖)及[安装说明](docs/development/friend-addon.md#依赖与安装组合)，用 `tools/verify_friend_jars.py` 和 `tools/smoke_friend_compatibility.py` 检查可安装产物；历史 Friend 样本只能用原始二进制，不能重编替换。
+从 `0.0.7` 起使用 `./gradlew :neoforge:build`，只产出主包。同步 [Friend 启用说明](docs/development/friend-addon.md)；用 `tools/verify_friend_jars.py` 和 `tools/smoke_friend_compatibility.py` 校验单包、世界开关和重启。旧 Friend 二进制仅供历史版本使用。
 
 ## 验证改动
 

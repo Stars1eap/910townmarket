@@ -1,5 +1,5 @@
 {
-  "type": "minecraft:crafting_shapeless",
+  "type": "townmarket910:friend_shapeless",
   "category": "misc",
   "ingredients": ["minecraft:compass", "minecraft:copper_ingot", "minecraft:redstone"],
   "result": {"id": "townmarket910:ae_warehouse_link", "count": 1},

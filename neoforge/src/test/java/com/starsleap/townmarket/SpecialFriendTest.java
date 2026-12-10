@@ -7,6 +7,19 @@ public final class SpecialFriendTest {
     public static void main(String[] args) throws Exception {
         var root = Files.createTempDirectory("townmarket-special-test");
         var first = root.resolve("first");
+        var config = first.resolve("data/townmarket910/config/special-friend.properties");
+        check(!SpecialFriend.readEnabled(first), "new save defaults to disabled");
+        check(Files.readString(config).contains("enabled=false"), "new save gets an editable config");
+        String existing = "# Keep player settings\nenabled=true\n";
+        Files.writeString(config, existing);
+        check(SpecialFriend.readEnabled(first), "existing enabled world stays enabled");
+        check(Files.readString(config).equals(existing), "existing config is not rewritten");
+        check(!SpecialFriend.readEnabled(root.resolve("second")), "enabled state does not leak across worlds");
+        Files.writeString(config, "# No explicit opt-in\n");
+        check(!SpecialFriend.readEnabled(first), "missing opt-in defaults to disabled");
+        Files.writeString(config, "enabled=maybe\n");
+        try { SpecialFriend.readEnabled(first); throw new AssertionError("invalid flag accepted"); }
+        catch (java.io.IOException expected) { /* fail closed */ }
         var player = UUID.randomUUID();
         var teammate = UUID.randomUUID();
         var store = SpecialFriendStore.open(first);
