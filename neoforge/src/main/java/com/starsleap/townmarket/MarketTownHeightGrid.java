@@ -41,7 +41,8 @@ record MarketTownHeightGrid(
         boolean streetNetwork,
         boolean settledCity,
         boolean neighborhoodInfill,
-        boolean finishedEarthworks
+        boolean finishedEarthworks,
+        boolean workingNeighborhoods
 ) {
     MarketTownHeightGrid(BlockPos origin, int step, int grid, int[] values, int[] ground, int extent,
                          Harbor harbor, boolean farmApproaches, boolean gradedStreets, boolean finishedRoads,
@@ -50,57 +51,57 @@ record MarketTownHeightGrid(
                          boolean chapterTwoLayout, boolean contourStreets) {
         this(origin, step, grid, values, ground, extent, harbor, farmApproaches, gradedStreets, finishedRoads,
                 connectedFrontages, furnishedFrontages, civicLayout, townHallLayout, repairLayout, adaptiveLayout,
-                contouredLayout, chapterTwoLayout, contourStreets, false, false, false, false, false, false, false, false, false, false, false, false, false);
+                contouredLayout, chapterTwoLayout, contourStreets, false, false, false, false, false, false, false, false, false, false, false, false, false, false);
     }
 
     MarketTownHeightGrid withSixRings() {
         return new MarketTownHeightGrid(origin, step, grid, values, ground, extent, harbor, farmApproaches,
                 gradedStreets, finishedRoads, connectedFrontages, furnishedFrontages, civicLayout, townHallLayout,
-                repairLayout, adaptiveLayout, contouredLayout, chapterTwoLayout, contourStreets, true, true, false, false, false, false, false, false, false, false, false, false, false);
+                repairLayout, adaptiveLayout, contouredLayout, chapterTwoLayout, contourStreets, true, true, false, false, false, false, false, false, false, false, false, false, false, false);
     }
 
     MarketTownHeightGrid withGateTown() {
         return new MarketTownHeightGrid(origin, step, grid, values, ground, extent, harbor, farmApproaches,
                 gradedStreets, finishedRoads, connectedFrontages, furnishedFrontages, civicLayout, townHallLayout,
-                repairLayout, adaptiveLayout, contouredLayout, chapterTwoLayout, contourStreets, true, false, true, false, false, false, false, false, false, false, false, false, false);
+                repairLayout, adaptiveLayout, contouredLayout, chapterTwoLayout, contourStreets, true, false, true, false, false, false, false, false, false, false, false, false, false, false);
     }
 
     MarketTownHeightGrid withCivicCrossroads() {
         return new MarketTownHeightGrid(origin, step, grid, values, ground, extent, harbor, farmApproaches,
                 gradedStreets, finishedRoads, connectedFrontages, furnishedFrontages, civicLayout, townHallLayout,
-                repairLayout, adaptiveLayout, contouredLayout, chapterTwoLayout, contourStreets, true, false, true, true, false, false, false, false, false, false, false, false, false);
+                repairLayout, adaptiveLayout, contouredLayout, chapterTwoLayout, contourStreets, true, false, true, true, false, false, false, false, false, false, false, false, false, false);
     }
 
     MarketTownHeightGrid withLivedInTown() {
         return new MarketTownHeightGrid(origin, step, grid, values, ground, extent, harbor, farmApproaches,
                 gradedStreets, finishedRoads, connectedFrontages, furnishedFrontages, civicLayout, townHallLayout,
-                repairLayout, adaptiveLayout, contouredLayout, chapterTwoLayout, contourStreets, true, false, true, true, true, false, false, false, false, false, false, false, false);
+                repairLayout, adaptiveLayout, contouredLayout, chapterTwoLayout, contourStreets, true, false, true, true, true, false, false, false, false, false, false, false, false, false);
     }
 
     MarketTownHeightGrid withTerraceStreets() {
         return new MarketTownHeightGrid(origin, step, grid, values, ground, extent, harbor, farmApproaches,
                 gradedStreets, finishedRoads, connectedFrontages, furnishedFrontages, civicLayout, townHallLayout,
-                repairLayout, adaptiveLayout, contouredLayout, chapterTwoLayout, contourStreets, true, false, true, true, true, true, false, false, false, false, false, false, false);
+                repairLayout, adaptiveLayout, contouredLayout, chapterTwoLayout, contourStreets, true, false, true, true, true, true, false, false, false, false, false, false, false, false);
     }
 
     MarketTownHeightGrid withRuralSettlements() {
         return new MarketTownHeightGrid(origin, step, grid, values, ground, extent, harbor, farmApproaches,
                 gradedStreets, finishedRoads, connectedFrontages, furnishedFrontages, civicLayout, townHallLayout,
-                repairLayout, adaptiveLayout, contouredLayout, chapterTwoLayout, contourStreets, true, false, true, true, true, true, true, false, false, false, false, false, false);
+                repairLayout, adaptiveLayout, contouredLayout, chapterTwoLayout, contourStreets, true, false, true, true, true, true, true, false, false, false, false, false, false, false);
     }
 
     MarketTownHeightGrid withLargeCity() {
         return new MarketTownHeightGrid(origin, step, grid, values, ground, extent, harbor, farmApproaches,
                 gradedStreets, finishedRoads, connectedFrontages, furnishedFrontages, civicLayout, townHallLayout,
                 repairLayout, adaptiveLayout, contouredLayout, chapterTwoLayout, contourStreets,
-                true, false, true, true, true, true, true, true, false, false, false, false, false);
+                true, false, true, true, true, true, true, true, false, false, false, false, false, false);
     }
 
     MarketTownHeightGrid withOpenCity(Harbor port) {
         return new MarketTownHeightGrid(origin, step, grid, values, ground, extent, port, farmApproaches,
                 gradedStreets, finishedRoads, connectedFrontages, furnishedFrontages, civicLayout, townHallLayout,
                 repairLayout, adaptiveLayout, contouredLayout, chapterTwoLayout, contourStreets,
-                true, false, true, true, true, true, true, true, true, false, false, false, false);
+                true, false, true, true, true, true, true, true, true, false, false, false, false, false);
     }
 
     MarketTownHeightGrid withStreetNetwork() {
@@ -108,7 +109,7 @@ record MarketTownHeightGrid(
                 gradedStreets, finishedRoads, connectedFrontages, furnishedFrontages, civicLayout, townHallLayout,
                 repairLayout, adaptiveLayout, contouredLayout, chapterTwoLayout, contourStreets,
                 civicTerrain, sixRings, gateTown, civicCrossroads, livedInTown, terraceStreets, ruralSettlements,
-                largeCity, openCity, true, false, false, false);
+                largeCity, openCity, true, false, false, false, false);
     }
 
     MarketTownHeightGrid withSettledCity() {
@@ -116,7 +117,7 @@ record MarketTownHeightGrid(
                 gradedStreets, finishedRoads, connectedFrontages, furnishedFrontages, civicLayout, townHallLayout,
                 repairLayout, adaptiveLayout, contouredLayout, chapterTwoLayout, contourStreets,
                 civicTerrain, sixRings, gateTown, civicCrossroads, livedInTown, terraceStreets, ruralSettlements,
-                largeCity, openCity, true, true, false, false);
+                largeCity, openCity, true, true, false, false, false);
     }
 
     MarketTownHeightGrid withNeighborhoodInfill() {
@@ -124,21 +125,21 @@ record MarketTownHeightGrid(
                 gradedStreets, finishedRoads, connectedFrontages, furnishedFrontages, civicLayout, townHallLayout,
                 repairLayout, adaptiveLayout, contouredLayout, chapterTwoLayout, contourStreets,
                 civicTerrain, sixRings, gateTown, civicCrossroads, livedInTown, terraceStreets, ruralSettlements,
-                largeCity, openCity, true, true, true, false);
+                largeCity, openCity, true, true, true, false, false);
     }
 
-    MarketTownHeightGrid withFinishedEarthworks() {
+    MarketTownHeightGrid withFinishedEarthworks(boolean workingNeighborhoods) {
         return new MarketTownHeightGrid(origin, step, grid, values, ground, extent, harbor, farmApproaches,
                 gradedStreets, finishedRoads, connectedFrontages, furnishedFrontages, civicLayout, townHallLayout,
                 repairLayout, adaptiveLayout, contouredLayout, chapterTwoLayout, contourStreets,
                 civicTerrain, sixRings, gateTown, civicCrossroads, livedInTown, terraceStreets, ruralSettlements,
-                largeCity, openCity, true, true, true, true);
+                largeCity, openCity, true, true, true, true, workingNeighborhoods);
     }
 
     MarketTownHeightGrid withCivicTerrain() {
         return new MarketTownHeightGrid(origin, step, grid, values, ground, extent, harbor, farmApproaches,
                 gradedStreets, finishedRoads, connectedFrontages, furnishedFrontages, civicLayout, townHallLayout,
-                repairLayout, adaptiveLayout, contouredLayout, chapterTwoLayout, contourStreets, true, false, false, false, false, false, false, false, false, false, false, false, false);
+                repairLayout, adaptiveLayout, contouredLayout, chapterTwoLayout, contourStreets, true, false, false, false, false, false, false, false, false, false, false, false, false, false);
     }
 
     MarketTownHeightGrid(BlockPos origin, int step, int grid, int[] values, int[] ground, int extent,

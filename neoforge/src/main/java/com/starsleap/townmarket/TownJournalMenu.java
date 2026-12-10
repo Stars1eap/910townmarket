@@ -37,10 +37,15 @@ final class TownJournalMenu extends TownMarketMenu {
                 Component.literal("townmarket910:town_journal")));
     }
 
+    static void openFriend(ServerPlayer player) {
+        if (SpecialFriend.active(player)) open(player, 16);
+    }
+
     private static final int CIVIC_WORK_PAGE = 19;
     private static final String CIVIC_WORK_TITLE = "镇民委托";
 
     private void showPage(int page) {
+        if (page >= 16 && page <= 18 && !SpecialFriend.active(player)) page = 14;
         currentPage = page;
         display.clearContent();
         if (page >= 16 && page <= 18) {
@@ -48,10 +53,10 @@ final class TownJournalMenu extends TownMarketMenu {
             return;
         }
         switch (page) {
-            case 11 -> entry(4, Items.WRITABLE_BOOK, "委托 · 城内", TownErrands.journalLine(player, "innkeeper"),
-                    TownErrands.journalLine(player, "blacksmith"), TownErrands.journalLine(player, "quartermaster"));
-            case 12 -> entry(4, Items.WRITABLE_BOOK, "委托 · 市场与北门", TownErrands.journalLine(player, "baker"),
-                    TownErrands.journalLine(player, "gardener"), TownErrands.journalLine(player, "gatekeeper"));
+            case 11 -> errands("委托 · 城内", "innkeeper", "blacksmith", "quartermaster", "priest", "steward",
+                    "guildmaster", "airship", "clerk");
+            case 12 -> errands("委托 · 市场与城门", "baker", "gardener", "gatekeeper", "town_patrol",
+                    "captain", "fisher", "bridgekeeper", "lamplighter");
             case 13 -> {
                 var posts = TownNpcLoader.visitorPosts(player);
                 String[] directions = java.util.stream.Stream.of("vendor", "innkeeper", "blacksmith", "quartermaster",
@@ -60,7 +65,11 @@ final class TownJournalMenu extends TownMarketMenu {
                 entry(4, Items.COMPASS, "镇内去处", directions.length == 0
                         ? new String[]{"到访 910 菜市场后，这里会列出实际岗位。"} : directions);
             }
-            case CIVIC_WORK_PAGE -> entry(4, Items.PAPER, CIVIC_WORK_TITLE, TownWorkOrders.journal(player).toArray(String[]::new));
+            case CIVIC_WORK_PAGE -> {
+                var lines = new java.util.ArrayList<>(TownWorkOrders.journal(player));
+                if (SpecialFriend.active(player)) lines.add("想接着供货？打开 Friend 页查夜市条件、订单和收据。");
+                entry(4, Items.PAPER, CIVIC_WORK_TITLE, lines.toArray(String[]::new));
+            }
             case 14 -> entry(4, Items.BOOK, "初识 910", TownChapter.introduction(player).toArray(String[]::new));
             case 15 -> entry(4, Items.WRITABLE_BOOK, TownChapterDialogue.TITLE, TownChapter.journal(player).toArray(String[]::new));
             default -> {
@@ -71,14 +80,22 @@ final class TownJournalMenu extends TownMarketMenu {
         }
         entry(10, Items.LANTERN, "北门旧灯");
         entry(11, Items.WRITABLE_BOOK, "委托 · 城内");
-        entry(12, Items.BREAD, "委托 · 市场与北门");
+        entry(12, Items.BREAD, "委托 · 市场与城门");
         entry(13, Items.COMPASS, "镇内去处");
         entry(14, Items.BOOK, "初识 910");
         entry(15, Items.WRITABLE_BOOK, TownChapterDialogue.TITLE);
-        entry(16, Items.BOOK, localized("entry"), List.of());
+        if (SpecialFriend.active(player)) entry(16, Items.BOOK, localized("entry"), List.of());
         entry(18, Items.PAPER, CIVIC_WORK_TITLE);
         display.setChanged();
         broadcastChanges();
+    }
+
+    private void errands(String title, String... roles) {
+        var posts = TownNpcLoader.currentPosts(player.level().getServer().overworld());
+        var lines = Arrays.stream(roles).filter(posts::containsKey)
+                .map(role -> TownErrands.journalLine(player, role)).toArray(String[]::new);
+        entry(4, Items.WRITABLE_BOOK, title, lines.length == 0
+                ? new String[]{"到访城镇后，这里会显示实际可接取的职业委托。"} : lines);
     }
 
     private void showSpecial(int page) {
@@ -153,7 +170,7 @@ final class TownJournalMenu extends TownMarketMenu {
             showPage(14);
             return true;
         }
-        if (id == 16 && !inSpecial) {
+        if (id == 16 && !inSpecial && SpecialFriend.active(player)) {
             showPage(SpecialFriend.lastPage(player));
             return true;
         }

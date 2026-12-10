@@ -37,6 +37,7 @@ final class MarketTownPlacement implements StructurePlacement {
     private static final String SETTLED_CITY_LAYOUT = "23";
     private static final String NEIGHBORHOOD_INFILL_LAYOUT = "24";
     static final String FINISHED_EARTHWORKS_LAYOUT = "25";
+    static final String WORKING_NEIGHBORHOODS_LAYOUT = "26";
     private static final String TERRACE_STREETS_LAYOUT = "18";
     private static final String REPAIR_LAYOUT = "8";
     private static final String TOWN_HALL_LAYOUT = "7";
@@ -80,7 +81,7 @@ final class MarketTownPlacement implements StructurePlacement {
     }
 
     static void writeAdaptiveLayout(Path world, MarketOutpostStructure.LandscapeSite survey) throws IOException {
-        String contents = FINISHED_EARTHWORKS_LAYOUT + "\n";
+        String contents = WORKING_NEIGHBORHOODS_LAYOUT + "\n";
         if (survey != null) {
             BlockPos pos = survey.origin();
             contents += pos.getX() + " " + pos.getY() + " " + pos.getZ() + "\n" + survey.extent() + "\n";
@@ -239,12 +240,21 @@ final class MarketTownPlacement implements StructurePlacement {
     }
 
     private static boolean hasStreetNetwork(String version) {
-        return STREET_NETWORK_LAYOUT.equals(version) || SETTLED_CITY_LAYOUT.equals(version) || NEIGHBORHOOD_INFILL_LAYOUT.equals(version) || FINISHED_EARTHWORKS_LAYOUT.equals(version);
+        return STREET_NETWORK_LAYOUT.equals(version) || SETTLED_CITY_LAYOUT.equals(version) || NEIGHBORHOOD_INFILL_LAYOUT.equals(version) || isEarthworks(version);
     }
 
     static boolean usesFinishedEarthworks(RandomState state) {
         Layout layout = TILED_WORLDS.get(state);
-        return layout != null && FINISHED_EARTHWORKS_LAYOUT.equals(layout.version());
+        return layout != null && isEarthworks(layout.version());
+    }
+
+    private static boolean isEarthworks(String version) {
+        return FINISHED_EARTHWORKS_LAYOUT.equals(version) || WORKING_NEIGHBORHOODS_LAYOUT.equals(version);
+    }
+
+    static boolean usesWorkingNeighborhoods(RandomState state) {
+        Layout layout = TILED_WORLDS.get(state);
+        return layout != null && WORKING_NEIGHBORHOODS_LAYOUT.equals(layout.version());
     }
 
     static boolean usesNeighborhoodInfill(RandomState state) {

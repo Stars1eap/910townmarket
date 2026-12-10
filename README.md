@@ -100,17 +100,17 @@
 
 1. 按页首版本安装 **Minecraft 26.3、NeoForge 26.3.0.119 和 Java 25**。多人游玩时，客户端和服务端都装同版模组。
 2. 到 [Releases](https://github.com/Stars1eap/townmarket910/releases) 的 **Assets** 下载 [`townmarket910-neoforge-0.0.6.jar`](https://github.com/Stars1eap/townmarket910/releases/download/v0.0.6/townmarket910-neoforge-0.0.6.jar)，不是 `Source code`。把它放进 `mods/`，不要同时留多个版本。
-3. 新建**随机种子、开启结构生成**的主世界。`0.0.7-r2` 找到城后先在门卫处登记身份、填写团队名，再去找阿玖。未登记闯入，城内 NPC 会拒绝服务，卫兵会追击。详见[玩家手册](docs/guides/playing.md#从地图上找到-910)。
+3. 新建**随机种子、开启结构生成**的主世界。`0.0.7-r3` 找到城后先在门卫处登记身份、填写团队名，再去找阿玖。未登记闯入，城内 NPC 会拒绝服务，卫兵会追击。详见[玩家手册](docs/guides/playing.md#从地图上找到-910)。
 
 > **从旧版升级？** 先备份存档。模组不会重铺旧城；想完整体验第二章，需要 v0.0.6 新布局生成的镇。旧世界的传统委托和「北门旧灯」仍保留。
 
-### 内置 Friend（0.0.7-r2 测试版）
+### 内置 Friend（0.0.7-r3 测试版）
 
-**开启前先装好下面这套版本。** 多人服的客户端和服务端使用相同版本的模组；以下为 `0.0.7-r2` 候选已做服务端启停验证的组合。
+**开启前先装好下面这套版本。** 多人服的客户端和服务端使用相同版本的模组；以下为 `0.0.7-r3` 候选的目标组合。
 
 | 用途 | 需要安装 |
 | --- | --- |
-| 必装：基础玩法及 Friend 剧情、委托、循环夜市 | Minecraft `26.3`、NeoForge `26.3.0.119`、Java `25`，以及 `townmarket910-neoforge-0.0.7-r2.jar` 主包。无需另装 Friend。 |
+| 必装：基础玩法及 Friend 剧情、委托、循环夜市 | Minecraft `26.3`、NeoForge `26.3.0.119`、Java `25`，以及 `townmarket910-neoforge-0.0.7-r3.jar` 主包。无需另装 Friend。 |
 | 可选：使用 AE 仓储联动 | 在上述组合上，两端加装 Applied Energistics 2（AE2）`26.3.2-alpha` 和 GuideME `26.3.7-alpha`。不使用 AE 仓储就不装这两项。 |
 
 从 `0.0.6` 升级时先备份，并从两端 `mods/` 移走旧主包、独立 Friend、`-friendapi1` 或旧整合包。装好后进存档一次，再退出或停服；把本存档 `data/townmarket910/config/special-friend.properties` 中的 `enabled` 改为 `true` 并重启。新存档默认关闭，已有显式开关保留。见[安装与启用说明](docs/development/friend-addon.md)。

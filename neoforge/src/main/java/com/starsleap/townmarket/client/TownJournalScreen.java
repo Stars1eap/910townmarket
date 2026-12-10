@@ -88,7 +88,8 @@ final class TownJournalScreen extends AbstractContainerScreen<TownMarketMenu> {
         graphics.pose().scale(layout.scale(), layout.scale());
         TownUi.frame(graphics, 0, 0, WIDTH, HEIGHT, HEADER_HEIGHT, true, openedAt);
         TownUi.seal(graphics, 13, 6, 27);
-        graphics.text(font, "910 镇务手册", 48, 15, TownUi.TEXT, false);
+        graphics.text(font, title.getString().equals("townmarket910:terminal_home") ? "910 菜市场 · 终端" : "910 镇务手册",
+                48, 15, TownUi.TEXT, false);
         boolean closeHover = layout.inside(mouseX, mouseY, CLOSE_X, CLOSE_Y, CLOSE_WIDTH, CLOSE_HEIGHT);
         TownUi.button(graphics, font, "关闭", CLOSE_X, CLOSE_Y, CLOSE_WIDTH, CLOSE_HEIGHT,
                 closeHover, false, closedAt == 0);

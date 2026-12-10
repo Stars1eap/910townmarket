@@ -2205,7 +2205,7 @@ public final class TownMarketMod {
                         ))));
     }
 
-    private static void collectOrders(ServerPlayer player) {
+    static void collectOrders(ServerPlayer player) {
         if (!requireTradeAccess(player)) {
             return;
         }
@@ -2845,7 +2845,7 @@ public final class TownMarketMod {
                 player.sendSystemMessage(Component.literal("采购前瞻 · 本世界的商品目录为空。")
                         .withStyle(ChatFormatting.GOLD));
             }
-            MarketMenu.open(player, "all", 1, false);
+            TerminalHomeMenu.open(player);
             return;
         }
         if (!hasMarketBook(player)) {
@@ -2863,7 +2863,7 @@ public final class TownMarketMod {
             TeamSetupMenu.open(player);
             return;
         }
-        MarketMenu.open(player, "all", 1, false);
+        TerminalHomeMenu.open(player);
     }
 
     private static void sendCraftingHelp(ServerPlayer player) {
@@ -3520,7 +3520,7 @@ public final class TownMarketMod {
                 || path.contains("storage_bus");
     }
 
-    private static String stackName(String itemId) {
+    static String stackName(String itemId) {
         Identifier id = Identifier.tryParse(itemId);
         if (id == null) {
             return itemId;

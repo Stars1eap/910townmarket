@@ -81,5 +81,7 @@
   "townmarket910.special.journal.intro.orders": "Check what to bring and where to go. Gather the supplies yourself or share the work with your team. A receipt records where the goods went.",
   "townmarket910.special.journal.intro.people": "Find the people who know the local trades. Some are waiting on a delivery, and some are waiting to finish your last conversation.",
   "item.townmarket910.orchard_preserves": "Orchard Preserves",
-  "item.townmarket910.night_market_pastry": "Night Market Pastry"
+  "item.townmarket910.night_market_pastry": "Night Market Pastry",
+  "item.townmarket910.sealed_book_case": "Sealed Alley Book Case",
+  "message.townmarket910.sealed_book_case.open": "You opened the case and found an enchanted book."
 }

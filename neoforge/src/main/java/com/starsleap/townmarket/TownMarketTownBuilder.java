@@ -508,6 +508,10 @@ final class TownMarketTownBuilder {
             planGroundGuards(city);
             if (city.terrain.gateTown()) planCivicPatrols(city);
             if (city.terrain.terraceStreets()) planMarketWatch(city);
+            if (city.terrain.workingNeighborhoods()) {
+                planGatePatrols(city);
+                planAlleyStalls(city);
+            }
         }
         if (city.terrain.largeCity()) {
             var missing = TownBlueprintCatalog.IDS.stream().filter(id -> !city.templatePlacer.hasPlaced(id)).toList();
@@ -541,6 +545,64 @@ final class TownMarketTownBuilder {
                 city.setter.npcRoute("city_patrol:civic_" + side, List.copyOf(route));
             }
         }
+    }
+
+    private static void planAlleyStalls(Builder city) {
+        int count = 0;
+        var used = new ArrayList<BlockPos>();
+        for (var lane : city.terraceLinks) {
+            if (count >= 4) break;
+            var steps = lane.steps();
+            if (steps.size() < 8) continue;
+            var midpoint = steps.get(steps.size() / 2).cell();
+            int x = midpoint.x(), z = midpoint.z();
+            if (Math.abs(x) < 75 || Math.abs(z) > city.gate(false) - 24) continue;
+            // Prefer the lane's verge, not the middle of its walking lane.
+            var previous = steps.get(steps.size() / 2 - 1).cell();
+            int dx = Integer.signum(x - previous.x()), dz = Integer.signum(z - previous.z());
+            for (int side : new int[]{1, -1}) {
+                int px = x - dz * side, pz = z + dx * side;
+                Integer y = city.pavedGrounds.get(ChunkPos.pack(px, pz));
+                if (y == null) continue;
+                BlockPos post = city.floor.offset(px, y + 1, pz);
+                if (used.stream().anyMatch(other -> other.distSqr(post) < 32 * 32)) continue;
+                city.setter.npcPost("alley_stall:" + count++, post);
+                used.add(post);
+                break;
+            }
+        }
+    }
+
+    private static void planGatePatrols(Builder city) {
+        for (boolean north : new boolean[]{true, false}) {
+            String side = north ? "north" : "south";
+            int gate = landscapeGate(city.terrain, north), outward = north ? -1 : 1;
+            for (int squad = 0; squad < 4; squad++) {
+                var path = new ArrayList<BlockPos>();
+                for (int d = 24 + squad * 23; d <= 57 + squad * 23; d += 3) {
+                    int z = gate + outward * d;
+                    int x = city.approachCenter(gate, z) + (squad % 2 == 0 ? -2 : 2);
+                    var point = city.pavedPost(x, z, 3);
+                    if (point != null) path.add(point);
+                }
+                addPatrolCircuit(city, "gate_" + side + ":" + squad, path);
+            }
+            for (int squad = 0; squad < 2; squad++) {
+                var path = new ArrayList<BlockPos>();
+                for (int z = gate - outward * (12 + squad * 13); north ? z <= CROSS_MARKET_Z - 28 : z >= CROSS_MARKET_Z + 28;
+                     z -= outward * 7) {
+                    var point = city.pavedPost(squad == 0 ? -2 : 2, z, 4);
+                    if (point != null) path.add(point);
+                }
+                addPatrolCircuit(city, "avenue_" + side + ":" + squad, path);
+            }
+        }
+    }
+
+    private static void addPatrolCircuit(Builder city, String key, List<BlockPos> path) {
+        if (path.size() < 3) return;
+        for (int i = path.size() - 2; i > 0; i--) path.add(path.get(i));
+        city.setter.npcRoute("service_patrol:" + key, List.copyOf(path));
     }
 
     private static void planMarketWatch(Builder city) {
@@ -2630,6 +2692,9 @@ final class TownMarketTownBuilder {
                 int z = cz + (i % 3 - 1) * 3;
                 city.setter.npcPost("pasture:" + (industry * 6 + i), city.floor.offset(x, y + 1, z));
             }
+            if (city.terrain.workingNeighborhoods()) {
+                city.setter.npcPost("herder:" + industry, city.floor.offset(cx - 3, y + 1, cz - rz - 1));
+            }
             city.setAtLevel(cx - 5, y + 1, cz + rz - 2, Blocks.HAY_BLOCK.defaultBlockState());
             city.setAtLevel(cx + 5, y + 1, cz + rz - 2, Blocks.CAULDRON.defaultBlockState());
         } else {
@@ -2637,6 +2702,9 @@ final class TownMarketTownBuilder {
                 city.setAtLevel(cx + dx, y + 1, cz + dz, Blocks.BEEHIVE.defaultBlockState());
                 city.setter.npcPost("apiary:" + (industry * 4 + (dx < 0 ? 0 : 2) + (dz < 0 ? 0 : 1)),
                         city.floor.offset(cx + dx, y + 2, cz + dz + 1));
+            }
+            if (city.terrain.workingNeighborhoods()) {
+                city.setter.npcPost("beekeeper:" + industry, city.floor.offset(cx - 4, y + 1, cz - 3));
             }
             buildSmallTree(city, cx - 5, cz, y, true);
             buildSmallTree(city, cx + 5, cz, y, true);
@@ -3053,6 +3121,10 @@ final class TownMarketTownBuilder {
         if (city.landscaped() && lot.name().equals("bandel_tavern")) {
             furnishTavern(city, anchor, size, rotation);
         }
+        if (city.terrain.workingNeighborhoods() && lot.role() != null && TownHouseholdPlan.isAddress(lot.role())) {
+            city.templatePlacer.householdBeds(id, anchor, size, rotation, mirror, city.setter, lot.role(),
+                    city.floor.offset(entryX, entryGround + 1, entryZ));
+        }
         if (lot.role() != null) {
             BlockPos station = city.landscaped() ? districtNpcStation(lot.name()) : null;
             if (station != null && city.terrain.chapterTwoLayout() && lot.name().equals("warehouse_forge")) {
@@ -3075,6 +3147,20 @@ final class TownMarketTownBuilder {
                     BlockPos spot = post.relative(across, lateral).relative(front, forward);
                     city.setter.npcPost(lot.role() + ":" + member, spot);
                 }
+            }
+        }
+        if (city.terrain.workingNeighborhoods()) {
+            boolean airship = lot.name().equals("airship_station_tower");
+            if (airship) city.setter.npcPost("airship", city.floor.offset(entryX, entryGround + 1, entryZ));
+            String role = airship ? "airship" : lot.role();
+            if (connection != null && (airship || isCoreRole(role) || "guildmaster".equals(role))) {
+                var path = new ArrayList<BlockPos>();
+                for (var step : connection.steps()) {
+                    var cell = step.cell();
+                    var paved = city.pavedPost(cell.x(), cell.z(), 0);
+                    if (paved != null && !path.contains(paved)) path.add(paved);
+                }
+                addPatrolCircuit(city, "building_" + role, path);
             }
         }
         return true;
@@ -10691,7 +10777,7 @@ final class TownMarketTownBuilder {
             }
         }
         for (int index = 0; index < SPECIAL_NAMES.size(); index++) {
-            if ((!friendResidents || compact) && terrain.repairLayout() && specialRoles[index].equals("clerk")) continue;
+            if ((!friendResidents || compact) && terrain.repairLayout() && specialRoles[index].equals("clerk") && !terrain.workingNeighborhoods()) continue;
             if ((!friendResidents || compact) && terrain.adaptiveLayout() && specialRoles[index].equals("gatekeeper")) continue;
             if (landscaped && index != 8 && !posts.containsKey(specialRoles[index])) continue;
             tasks.add(new PopulationTask(
@@ -10711,6 +10797,9 @@ final class TownMarketTownBuilder {
             }
             addPostedResident(tasks, posts, "guildmaster", "公会会长 · 唐砚", 9, 11);
             addPostedResident(tasks, posts, "fisher", "渔夫 · 沈潮", 1, 12);
+            if (compact && terrain.workingNeighborhoods()) {
+                addPostedResident(tasks, posts, "airship", "空港值守 · 洛风", 12, 33);
+            }
             String[] tavernNames = {"酒客 · 陆秋", "酒客 · 柳青", "醉倒的酒客 · 赵满"};
             for (int index = 0; index < tavernNames.length; index++) {
                 BlockPos post = posts.get("tavern_guest:" + index);
@@ -10803,8 +10892,27 @@ final class TownMarketTownBuilder {
                         "", "townmarket910_population_" + role.replace(':', '_')));
             });
         }
+        if (terrain != null && terrain.workingNeighborhoods()) {
+            tasks.removeIf(task -> task.kind() == PopulationKind.FAMILY
+                    && !task.tag().startsWith("townmarket910_population_market_visitor_")
+                    || task.kind() == PopulationKind.FARMER || task.role().startsWith("tavern_"));
+            for (int i = 0; i < 4; i++) {
+                var post = posts.get("alley_stall:" + i);
+                if (post != null) tasks.add(new PopulationTask(PopulationKind.STALL, post, "暗巷摊主 · 旧书匣", i,
+                        "alley_stall", "townmarket910_population_stall_alley_" + i));
+            }
+            tasks.addAll(TownHouseholdPlan.plan(floor, posts));
+            routes.entrySet().stream().filter(e -> e.getKey().startsWith("service_patrol:"))
+                    .sorted(Map.Entry.comparingByKey()).forEach(e -> {
+                        String tag = "townmarket910_population_" + e.getKey().replace(':', '_');
+                        String[] squadRoles = {MarketGuard.CAPTAIN_SUFFIX, "近卫", MarketGuard.BOW_SUFFIX};
+                        for (int j = 0; j < squadRoles.length; j++) tasks.add(new PopulationTask(PopulationKind.GUARD,
+                                e.getValue().get(j), "", j, "镇务巡逻" + squadRoles[j],
+                                j == 0 ? tag : tag + "_member_" + j, e.getValue()));
+                    });
+        }
         if (terrain != null && terrain.livedInTown()) {
-            tasks.removeIf(task -> task.kind() != PopulationKind.GUARD && task.kind() != PopulationKind.VENDOR
+            if (!terrain.workingNeighborhoods()) tasks.removeIf(task -> task.kind() != PopulationKind.GUARD && task.kind() != PopulationKind.VENDOR
                     && !(friendResidents && task.kind() == PopulationKind.SPECIAL
                     && !task.role().startsWith("tavern_")));
             if (terrain.terraceStreets()) routes.entrySet().stream()
@@ -11042,7 +11150,7 @@ final class TownMarketTownBuilder {
         if (hasUnoccupiedSpawnRoom(level, post)) {
             return post;
         }
-        if (task.kind() == PopulationKind.LIVESTOCK || task.kind() == PopulationKind.FARMER
+        if (TownHouseholdPlan.isHousehold(task) || task.kind() == PopulationKind.LIVESTOCK || task.kind() == PopulationKind.FARMER
                 || task.kind() == PopulationKind.EXCHANGE_WORKER || task.role().equals("哨塔") || task.role().equals(WALL_PATROL)
                 || task.role().startsWith("tavern_")) {
             return null;
@@ -11187,6 +11295,9 @@ final class TownMarketTownBuilder {
                     yield null;
                 }
                 resident.addTag(task.tag());
+                if (TownHouseholdPlan.isHousehold(task)) {
+                    ResidentSchedule.assign(resident, task.role(), task.route());
+                }
                 yield resident;
             }
             case SPECIAL -> {
@@ -11487,6 +11598,9 @@ final class TownMarketTownBuilder {
                                                    BlockPos door, Direction front) {
             return new AuthoredEntrance(0, 2 * door.getY(), Set.of());
         }
+
+        default void householdBeds(Identifier id, BlockPos anchor, Vec3i size, Rotation rotation, Mirror mirror,
+                                   Setter setter, String address, BlockPos porch) {}
 
         default List<BlockPos> occupiedColumns(Identifier id) {
             return List.of();

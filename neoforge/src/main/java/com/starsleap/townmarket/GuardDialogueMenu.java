@@ -98,7 +98,14 @@ public final class GuardDialogueMenu extends TownMarketMenu {
         if (captain || patrol) option(14, Items.COMPASS, "问问巡逻和进城路线", "查看城门、市政厅和守备岗位。");
         workOffer = patrol ? TownWorkOrders.offer(player, PATROL_ID) : null;
         if (workOffer != null) option(16, Items.WRITABLE_BOOK, workOffer.title + " · " + workOffer.action, "南北门与主街巡逻队共用验收进度。");
+        String role = errandRole();
+        String errand = TownErrands.option(player, role);
+        if (errand != null) option(17, Items.PAPER, errand, "个人委托 · 各巡逻队共用同一档案。");
         flush();
+    }
+
+    private String errandRole() {
+        return guard.isRegistrar() ? "gatekeeper" : patrol ? PATROL_ID : captain ? "captain" : "";
     }
 
     private void respond(int option) {
@@ -177,6 +184,15 @@ public final class GuardDialogueMenu extends TownMarketMenu {
             clear();
             container.setItem(4, named(Items.WRITABLE_BOOK, PATROL_NAME, TownWorkOrders.act(player, PATROL_ID, PATROL_ID, workOffer).toArray(String[]::new)));
             option(10, Items.ARROW, "继续交谈", "回到巡逻队页面。");
+            flush();
+        } else if (slotId == 17 && !errandRole().isEmpty()) {
+            String role = errandRole();
+            var lines = TownErrands.act(player, role);
+            if (lines.isEmpty()) return;
+            responded = true;
+            clear();
+            container.setItem(4, named(Items.WRITABLE_BOOK, TownErrands.title(role), lines.toArray(String[]::new)));
+            option(10, Items.ARROW, "继续交谈", "回到守备页面。");
             flush();
         } else if (slotId == 14 && (captain || patrol)) {
             player.sendSystemMessage(Component.literal(TownNpcServices.use(player, "captain")));

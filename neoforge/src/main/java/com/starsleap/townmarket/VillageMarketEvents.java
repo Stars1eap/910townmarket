@@ -22,6 +22,11 @@ public final class VillageMarketEvents {
             event.setCancellationResult(InteractionResult.SUCCESS_SERVER);
             return;
         }
+        if (event.getEntity() instanceof ServerPlayer player
+                && target instanceof net.minecraft.world.entity.npc.villager.Villager villager
+                && event.getHand() == net.minecraft.world.InteractionHand.MAIN_HAND && !player.isShiftKeyDown()) {
+            TownStalls.prepare(player.level(), villager);
+        }
         if (target.entityTags().contains(ResidentDialogueMenu.RESIDENT_TAG)
                 || event.getEntity().isShiftKeyDown() && TownCharacters.isWorkingVillager(target)) {
             if (event.getLevel().isClientSide()) {

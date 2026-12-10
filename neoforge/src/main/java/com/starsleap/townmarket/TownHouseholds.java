@@ -56,6 +56,14 @@ final class TownHouseholds {
         return surname + given + " · " + identity.relation();
     }
 
+    static String homeName(BlockPos town, int house, int slot, int variant) {
+        int seed = town.getX() * 17 + town.getZ() * 31;
+        List<String> names = TownResident.isFemaleVariant(variant) ? WOMEN : MEN;
+        String surname = SURNAMES.get(Math.floorMod(seed + house, SURNAMES.size()));
+        String given = names.get(Math.floorMod(seed + house / SURNAMES.size() + slot * 7, names.size()));
+        return surname + given;
+    }
+
     static String tag(int household, int member) {
         return "townmarket910_family_" + (household + 1) + "_" + (member + 1);
     }

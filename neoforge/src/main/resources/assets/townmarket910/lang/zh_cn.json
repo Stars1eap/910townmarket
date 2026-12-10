@@ -81,5 +81,7 @@
   "townmarket910.special.journal.intro.orders": "这张单会告诉你谁在等货、需要几份，以及送到哪里。可以先备齐再来，也可以跟队友分工。送过的货会留一张收据，方便知道东西最后去了哪。",
   "townmarket910.special.journal.intro.people": "镇上的每个人都知道一点来往的门道。想问做饭、种地、运货还是外地的见闻，从这页找人。有人正在收货，也有人等你回来把上一段话说完。",
   "item.townmarket910.orchard_preserves": "果园保藏酱",
-  "item.townmarket910.night_market_pastry": "夜市果点"
+  "item.townmarket910.night_market_pastry": "夜市果点",
+  "item.townmarket910.sealed_book_case": "暗巷密封书匣",
+  "message.townmarket910.sealed_book_case.open": "书匣已打开，获得一本附魔书。"
 }

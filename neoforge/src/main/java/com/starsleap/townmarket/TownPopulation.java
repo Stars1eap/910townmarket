@@ -96,7 +96,8 @@ final class TownPopulation extends SavedData {
             return null;
         }
         for (String tag : entity.entityTags()) {
-            if (tag.startsWith("townmarket910_population_") || tag.startsWith("townmarket910_family_")) {
+            if (tag.startsWith("townmarket910_population_") || tag.startsWith("townmarket910_family_")
+                    || tag.startsWith("townmarket910_household_")) {
                 return tag;
             }
         }

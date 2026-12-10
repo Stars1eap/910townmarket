@@ -51,6 +51,14 @@ final class TownWorkOrdersTest {
         check(!state.containsKey(player + "|errand:innkeeper"), "legacy errands remain untouched");
         var a = Files.createTempDirectory("tm910-civic-save-a").resolve("data/townmarket910/teams.json");
         var b = Files.createTempDirectory("tm910-civic-save-b").resolve("data/townmarket910/teams.json");
+        check(!TownErrandProgress.advance(state, player, "fisher", false, () -> false), "failed acceptance");
+        check(!TownErrandProgress.advance(state, player, "fisher", true, () -> true), "cannot finish an unaccepted task");
+        check(TownErrandProgress.advance(state, player, "fisher", false, () -> true), "accept independent career task");
+        check(!TownErrandProgress.advance(state, player, "fisher", true, () -> false), "failed settlement can be retried");
+        check(!TownErrandProgress.advance(state, other, "fisher", true, () -> true), "another player cannot claim it");
+        check(TownErrandProgress.advance(state, player, "fisher", true, () -> true), "settle once");
+        check(!TownErrandProgress.advance(state, player, "fisher", true, () -> true), "no duplicate settlement");
+        check("delivered".equals(TownErrandProgress.current(state, player, "fisher")), "payment leaves a story follow-up");
         var firstSave = new TeamStore();
         firstSave.dialogueNodes.putAll(state);
         firstSave.dialogueNodes.put(player + "|errand:innkeeper", "done");
@@ -58,6 +66,11 @@ final class TownWorkOrdersTest {
         check(new TeamStore().save(b), "persist an independent world");
         var reloaded = TeamStore.load(a).dialogueNodes;
         check(TownWorkPlan.step(reloaded, player, "vendor", 6) == null, "actual save keeps the completed route");
+        check(!TownErrandProgress.advance(reloaded, player, "fisher", true, () -> true), "completed career task survives reload");
+        check(!TownErrandProgress.close(reloaded, player, "fisher", () -> false), "failed closure can be retried");
+        check(TownErrandProgress.close(reloaded, player, "fisher", () -> true), "follow up after restart");
+        check(!TownErrandProgress.close(reloaded, player, "fisher", () -> true), "no repeated closure");
+        check(!TownErrandProgress.close(reloaded, player, "innkeeper", () -> true), "legacy paid work stays complete");
         check("done".equals(reloaded.get(player + "|errand:innkeeper")), "legacy key survives round trip");
         check(TownWorkPlan.step(TeamStore.load(b).dialogueNodes, player, "vendor", 6) == TownWorkPlan.INTRO,
                 "actual second save has no civic progress");

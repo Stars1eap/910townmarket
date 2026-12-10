@@ -78,6 +78,8 @@ public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> 
             new MenuControl(50, 71, BUTTON_Y, 61, BUTTON_HEIGHT, "出售", true, true),
             new MenuControl(51, 137, BUTTON_Y, 61, BUTTON_HEIGHT, "手册", true, false),
             new MenuControl(30, 203, BUTTON_Y, 61, BUTTON_HEIGHT, "管理", true, false),
+            new MenuControl(43, 269, BUTTON_Y, 62, BUTTON_HEIGHT, "重置货架", false, false),
+            new MenuControl(29, 337, BUTTON_Y, 64, BUTTON_HEIGHT, "终端", false, false),
             new MenuControl(45, 410, BUTTON_Y, 65, BUTTON_HEIGHT, "‹ 上页", false, false),
             new MenuControl(47, 481, BUTTON_Y, 67, BUTTON_HEIGHT, "下页 ›", false, false),
             CLOSE_CONTROL
@@ -597,7 +599,8 @@ public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> 
         }
         if (!sellMode && searchBox.isFocused()) {
             if (searchDirty) {
-                submitSearch();
+                var home = BUY_CONTROLS.stream().filter(control -> control.slot() == 43).findFirst().orElseThrow();
+                if (!home.contains(x, y)) submitSearch();
             }
             clearFocus();
         }
@@ -669,8 +672,15 @@ public final class MarketScreen extends AbstractContainerScreen<TownMarketMenu> 
             case 52 -> minecraft.getConnection().sendCommand("910 townmarket toggle-filter");
             case 34 -> minecraft.getConnection().sendCommand("910 townmarket cycle-trade-filter");
             case 33 -> minecraft.getConnection().sendCommand("910 townmarket team-manage");
-            case 32 -> minecraft.getConnection().sendCommand("910 townmarket view-orders");
+            case 32 -> {
+                if (menu.getSlot(29).getItem().isEmpty()) minecraft.getConnection().sendCommand("910 townmarket view-orders");
+                else clickButton(32);
+            }
             case 31 -> minecraft.getConnection().sendCommand("910 townmarket collect-ui");
+            case 43 -> {
+                clearSearch();
+                clickButton(43);
+            }
             case 46 -> focusSearch();
             default -> clickButton(slot);
         }

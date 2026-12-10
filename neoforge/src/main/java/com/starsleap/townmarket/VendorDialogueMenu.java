@@ -109,6 +109,7 @@ public final class VendorDialogueMenu extends TownMarketMenu {
             option(17, Items.BOOK, "翻开城镇手册", "初识 910 · 街巷有回声 · 镇内去处");
             workOffer = TownWorkOrders.offer(player, "vendor");
             if (workOffer != null) workOption(18, workOffer);
+            friendOption();
         }
         container.setItem(53, named(Items.BARRIER, "结束对话", "离开柜台。"));
         container.setChanged();
@@ -122,6 +123,10 @@ public final class VendorDialogueMenu extends TownMarketMenu {
         }
         if (slotId == 53 || slotId == 13) {
             player.closeContainer();
+            return;
+        }
+        if (slotId == 25 && VendorService.isTownPrincipal(player) && !container.getItem(25).isEmpty()) {
+            TownJournalMenu.openFriend(player);
             return;
         }
         if (storyReply) {
@@ -194,8 +199,14 @@ public final class VendorDialogueMenu extends TownMarketMenu {
         if (acted == TownWorkPlan.FIRST_REWARD && workOffer == null) {
             option(17, Items.BOOK, "查看后续委托", "打开镇务手册。");
         }
+        if (acted == TownWorkPlan.CLOSE) friendOption();
         container.setChanged();
         broadcastChanges();
+    }
+
+    private void friendOption() {
+        if (SpecialFriend.active(player)) option(25, Items.WRITABLE_BOOK, "看看 Friend 的夜市账簿",
+                "查看开放条件、供货委托与交货收据；已有记录不会重开。");
     }
 
     private void showStory(net.minecraft.world.item.Item icon, String title, String... lines) {

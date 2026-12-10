@@ -46,6 +46,8 @@ public final class ModItems {
     public static final DeferredItem<Item> NIGHT_MARKET_PASTRY = ITEMS.registerItem(
             "night_market_pastry", Item::new, properties -> properties.stacksTo(16)
                     .food(new net.minecraft.world.food.FoodProperties.Builder().nutrition(6).saturationModifier(0.65F).build()));
+    public static final DeferredItem<Item> SEALED_BOOK_CASE = ITEMS.registerItem(
+            "sealed_book_case", SealedBookCaseItem::new, properties -> properties.stacksTo(1).rarity(Rarity.RARE));
     public static final DeferredItem<Item> TOWN_TOKEN = ITEMS.registerItem(
             "town_token", Item::new, properties -> properties.stacksTo(1).rarity(Rarity.UNCOMMON)
     );

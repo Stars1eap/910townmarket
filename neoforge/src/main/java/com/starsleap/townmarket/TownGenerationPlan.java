@@ -408,7 +408,7 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
         Key key = new Key(seed, heights.origin(), heights.extent(), heights.farmApproaches(),
                 heights.gradedStreets(), heights.finishedRoads(), heights.connectedFrontages(), heights.furnishedFrontages(),
                 heights.civicLayout(), heights.townHallLayout(), heights.repairLayout(), heights.adaptiveLayout(),
-                heights.contouredLayout(), heights.chapterTwoLayout(), heights.contourStreets(), heights.civicTerrain(), heights.sixRings(), heights.gateTown(), heights.civicCrossroads(), heights.livedInTown(), heights.terraceStreets(), heights.ruralSettlements(), heights.largeCity(), heights.openCity(), heights.streetNetwork(), heights.settledCity(), heights.neighborhoodInfill(), heights.finishedEarthworks());
+                heights.contouredLayout(), heights.chapterTwoLayout(), heights.contourStreets(), heights.civicTerrain(), heights.sixRings(), heights.gateTown(), heights.civicCrossroads(), heights.livedInTown(), heights.terraceStreets(), heights.ruralSettlements(), heights.largeCity(), heights.openCity(), heights.streetNetwork(), heights.settledCity(), heights.neighborhoodInfill(), heights.finishedEarthworks(), heights.workingNeighborhoods());
         return worldPlans.computeIfAbsent(key, ignored -> new TownGenerationPlan(templates, key.seed(), heights));
     }
 
@@ -680,6 +680,85 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
     }
 
     @Override
+    public void householdBeds(Identifier id, BlockPos anchor, Vec3i size, Rotation rotation, Mirror mirror,
+                              TownMarketTownBuilder.Setter setter, String address, BlockPos porch) {
+        var blocks = new HashMap<>(entranceBlocks.getOrDefault(id, Map.of()));
+        if (blocks.isEmpty()) return;
+        var head = net.minecraft.world.level.block.BedBlock.PART;
+        var localPorch = inverseDistrictLocal(porch.subtract(anchor), size, rotation, mirror);
+        var beds = blocks.entrySet().stream().filter(entry -> entry.getValue().getBlock() instanceof net.minecraft.world.level.block.BedBlock
+                        && entry.getValue().getValue(head) == net.minecraft.world.level.block.state.properties.BedPart.HEAD)
+                .map(Map.Entry::getKey).sorted(java.util.Comparator.comparingDouble((BlockPos pos) -> pos.distSqr(localPorch))
+                        .thenComparingLong(BlockPos::asLong)).toList();
+        var slots = new HashSet<BlockPos>();
+        for (var bed : beds) {
+            for (var side : List.of(Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST)) {
+                BlockPos stand = bed.relative(side);
+                var floor = blocks.get(stand.below());
+                if (floor == null || !floor.isCollisionShapeFullBlock(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, stand.below())
+                        || blocks.containsKey(stand) || blocks.containsKey(stand.above()) || !slots.add(stand)) continue;
+                String key = "household_bed:" + address + ":" + (slots.size() - 1);
+                setter.npcPost(key, anchor.offset(TownMarketTownBuilder.districtLocal(bed, size, rotation, mirror)));
+                setter.npcPost(key + ":stand", anchor.offset(TownMarketTownBuilder.districtLocal(stand, size, rotation, mirror)));
+                setter.npcPost("household_porch:" + address, porch);
+                break;
+            }
+            if (slots.size() >= 4) break;
+        }
+        if (slots.size() >= 3) return;
+        // Some of the imported houses have only one bed or none at all. Use enclosed,
+        // clear interior floor space only; never replace an authored block or a landing.
+        List<BlockPos> candidates = blocks.keySet().stream().map(BlockPos::above)
+                .filter(pos -> pos.getY() >= 1 && pos.getY() <= 10 && pos.distSqr(localPorch) >= 16)
+                .sorted(java.util.Comparator.comparingDouble((BlockPos pos) -> pos.distSqr(localPorch))
+                        .thenComparingLong(BlockPos::asLong)).toList();
+        for (BlockPos bed : candidates) {
+            if (!bedFloor(blocks, bed) || slots.contains(bed)) continue;
+            for (Direction facing : List.of(Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST)) {
+                BlockPos foot = bed.relative(facing.getOpposite());
+                BlockPos stand = foot.relative(facing.getClockWise());
+                if (slots.contains(foot) || slots.contains(stand) || !bedFloor(blocks, foot) || !bedFloor(blocks, stand)
+                        || !sheltered(blocks, bed) || !sheltered(blocks, foot) || !sheltered(blocks, stand)) continue;
+                // Leave a full second walking cell beside the bed so it cannot dam a narrow hallway.
+                if (!bedFloor(blocks, stand.relative(facing))) continue;
+                String key = "household_bed:" + address + ":" + slots.size();
+                setter.npcPost(key, anchor.offset(TownMarketTownBuilder.districtLocal(bed, size, rotation, mirror)));
+                setter.npcPost(key + ":stand", anchor.offset(TownMarketTownBuilder.districtLocal(stand, size, rotation, mirror)));
+                setter.npcPost("household_porch:" + address, porch);
+                slots.add(stand);
+                var state = Blocks.BED.red().defaultBlockState().setValue(net.minecraft.world.level.block.BedBlock.FACING, facing);
+                for (BlockPos part : List.of(bed, foot)) {
+                    var block = state.setValue(head, part.equals(bed) ? net.minecraft.world.level.block.state.properties.BedPart.HEAD
+                            : net.minecraft.world.level.block.state.properties.BedPart.FOOT);
+                    blocks.put(part, block);
+                    setter.set(anchor.offset(TownMarketTownBuilder.districtLocal(part, size, rotation, mirror)), block.mirror(mirror).rotate(rotation));
+                }
+                break;
+            }
+            if (slots.size() >= 3) break;
+        }
+    }
+
+    private static boolean bedFloor(Map<BlockPos, BlockState> blocks, BlockPos pos) {
+        var floor = blocks.get(pos.below());
+        return floor != null && floor.isCollisionShapeFullBlock(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, pos.below())
+                && !blocks.containsKey(pos) && !blocks.containsKey(pos.above());
+    }
+
+    private static boolean sheltered(Map<BlockPos, BlockState> blocks, BlockPos pos) {
+        boolean roof = false;
+        for (int y = 2; y <= 5; y++) if (blocks.containsKey(pos.above(y))) { roof = true; break; }
+        if (!roof) return false;
+        int walls = 0;
+        for (var side : Direction.Plane.HORIZONTAL) {
+            for (int step = 1; step <= 5; step++) {
+                if (blocks.containsKey(pos.relative(side, step).above())) { walls++; break; }
+            }
+        }
+        return walls >= 3;
+    }
+
+    @Override
     public TownMarketTownBuilder.AuthoredEntrance authoredEntrance(Identifier id, Vec3i size, Rotation rotation,
                                                                   Mirror mirror, BlockPos door, Direction front) {
         var walkway = new HashMap<BlockPos, BlockState>();
@@ -809,7 +888,7 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
     private record Key(long seed, BlockPos origin, int extent, boolean farmApproaches, boolean gradedStreets,
                        boolean finishedRoads, boolean connectedFrontages, boolean furnishedFrontages,
                        boolean civicLayout, boolean townHallLayout, boolean repairLayout, boolean adaptiveLayout,
-                       boolean contouredLayout, boolean chapterTwoLayout, boolean contourStreets, boolean civicTerrain, boolean sixRings, boolean gateTown, boolean civicCrossroads, boolean livedInTown, boolean terraceStreets, boolean ruralSettlements, boolean largeCity, boolean openCity, boolean streetNetwork, boolean settledCity, boolean neighborhoodInfill, boolean finishedEarthworks) {
+                       boolean contouredLayout, boolean chapterTwoLayout, boolean contourStreets, boolean civicTerrain, boolean sixRings, boolean gateTown, boolean civicCrossroads, boolean livedInTown, boolean terraceStreets, boolean ruralSettlements, boolean largeCity, boolean openCity, boolean streetNetwork, boolean settledCity, boolean neighborhoodInfill, boolean finishedEarthworks, boolean workingNeighborhoods) {
     }
 
     private interface Placement {

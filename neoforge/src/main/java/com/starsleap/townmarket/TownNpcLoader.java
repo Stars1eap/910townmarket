@@ -264,6 +264,10 @@ final class TownNpcLoader {
                     posts.putIfAbsent("vendor", task.pos());
                 }
                 if (task.kind() == TownMarketTownBuilder.PopulationKind.SPECIAL) posts.putIfAbsent(task.role(), task.pos());
+                if (task.kind() == TownMarketTownBuilder.PopulationKind.GUARD) {
+                    if (task.role().contains("巡逻")) posts.putIfAbsent("town_patrol", task.pos());
+                    if (task.tag().startsWith("townmarket910_population_gate_registrar_")) posts.putIfAbsent("gatekeeper", task.pos());
+                }
             }
             if (plan != null && terrain.chapterTwoLayout()) {
                 plan.npcPosts().forEach((key, post) -> {

@@ -313,6 +313,8 @@ public final class MarketMenu extends TownMarketMenu {
     private void rebuildControls() {
         MarketState state = TownMarketMod.marketState(player);
         String pageText = "当前 " + page + " / " + pageView.pages();
+        container.setItem(43, named(Items.COMPASS, "回货架首页", "清除搜索、分类和筛选，回到第一页。"));
+        if (counter == null) container.setItem(29, named(Items.RECOVERY_COMPASS, "返回终端", "查看账目、订单和镇务。"));
         container.setItem(44, named(Items.PAPER, "第 " + page + " / " + pageView.pages() + " 页",
                 "共 " + pageView.total() + (category.equals("mods") ? " 个模组" : " 项商品")));
         container.setItem(45, named(
@@ -642,6 +644,21 @@ public final class MarketMenu extends TownMarketMenu {
         }
 
         switch (slotId) {
+            case 29 -> {
+                if (counter == null) TerminalHomeMenu.open(serverPlayer);
+            }
+            case 43 -> {
+                if (counter == null ? !TownMarketMod.requireMarketBook(serverPlayer) : !counter.canUse(serverPlayer)) return;
+                var home = MarketBrowseHome.forCounter(counter != null);
+                category = home.category();
+                page = home.page();
+                query = home.query();
+                hideLocked = home.hideLocked();
+                tradeFilter = TradeFilter.BOTH;
+                cachedItems = MarketCatalog.itemsForGroup(serverPlayer, category);
+                rememberCurrentView();
+                rebuild();
+            }
             case 45 -> {
                 if (page > 1) {
                     page--;
@@ -695,6 +712,9 @@ public final class MarketMenu extends TownMarketMenu {
                         serverPlayer,
                         () -> openInternal(serverPlayer, category, 1, true, "", false, counter)
                 );
+            }
+            case 32 -> {
+                if (counter == null) TerminalHomeMenu.openOrders(serverPlayer);
             }
             case 51 -> {
                 rememberCurrentView();
@@ -848,7 +868,7 @@ public final class MarketMenu extends TownMarketMenu {
         return Component.literal(text).withStyle(color);
     }
 
-    private static String money(double value) {
+    static String money(double value) {
         return TownMarketMod.formatMoney(value);
     }
 

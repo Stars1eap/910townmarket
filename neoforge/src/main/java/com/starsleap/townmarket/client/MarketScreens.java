@@ -106,7 +106,7 @@ public final class MarketScreens {
         if (value.equals("townmarket910:people_journal")) {
             return new TownPeopleScreen(menu, inventory, title);
         }
-        if (value.equals("townmarket910:town_journal")) {
+        if (value.equals("townmarket910:town_journal") || value.equals("townmarket910:terminal_home")) {
             return new TownJournalScreen(menu, inventory, title);
         }
         if (value.equals("townmarket910:procurement")

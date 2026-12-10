@@ -118,6 +118,10 @@ public final class TownResident extends PathfinderMob {
                 return NpcAiThrottle.shouldThink(TownResident.this) && super.canUse();
             }
         });
+        goalSelector.addGoal(2, new net.minecraft.world.entity.ai.goal.OpenDoorGoal(this, true) {
+            @Override
+            public boolean canUse() { return ResidentSchedule.hasHome(TownResident.this) && super.canUse(); }
+        });
         goalSelector.addGoal(4, new ResidentWanderGoal(this));
         goalSelector.addGoal(7, new LookAtPlayerGoal(this, Player.class, 10.0F) {
             @Override
@@ -157,6 +161,7 @@ public final class TownResident extends PathfinderMob {
             }
             return;
         }
+        if (ResidentSchedule.tick(this, level)) return;
         double homeDistance = distanceToSqr(
                 home.getX() + 0.5,
                 home.getY(),

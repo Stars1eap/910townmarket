@@ -55,6 +55,7 @@ final class TownRoutines {
             }
         }
         Activity activity = activity(role, phase, hour);
+        if (activity == Activity.REST) activity = Activity.DESK;
         BlockPos to = switch (activity) {
             case DESK -> home;
             case WORK -> plot == null ? work : plot.workSpot();

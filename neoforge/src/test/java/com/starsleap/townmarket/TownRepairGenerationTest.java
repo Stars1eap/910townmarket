@@ -168,12 +168,19 @@ public final class TownRepairGenerationTest {
         var old = root.resolve("layout-r2");
         var flat = new MarketOutpostStructure.LandscapeSite(new BlockPos(5171, 72, -225), 992);
         var coast = new MarketOutpostStructure.LandscapeSite(new BlockPos(-5217, 71, 4734), 1248);
+        var oldEarthworks = root.resolve("layout-25");
+        var oldMarker = oldEarthworks.resolve("data/townmarket910/compact-town-layout");
+        Files.createDirectories(oldMarker.getParent());
+        Files.writeString(oldMarker, "25\n" + flat.origin().getX() + " " + flat.origin().getY() + " "
+                + flat.origin().getZ() + "\n" + flat.extent() + "\n");
+        require(MarketTownPlacement.readLayout(oldEarthworks).equals(new MarketTownPlacement.Layout("25", flat.origin(), flat.extent())),
+                "layout", "an existing earthworks town must keep layout 25");
         MarketTownPlacement.writeAdaptiveLayout(a, flat);
         require(MarketTownPlacement.readLayout(b) == null, "layout", "a new world picked up another world's layout");
         MarketTownPlacement.writeAdaptiveLayout(b, coast);
-        require(MarketTownPlacement.readLayout(a).equals(new MarketTownPlacement.Layout("25", flat.origin(), flat.extent())),
+        require(MarketTownPlacement.readLayout(a).equals(new MarketTownPlacement.Layout("26", flat.origin(), flat.extent())),
                 "layout", "the reloaded flat world changed site or size");
-        require(MarketTownPlacement.readLayout(b).equals(new MarketTownPlacement.Layout("25", coast.origin(), coast.extent())),
+        require(MarketTownPlacement.readLayout(b).equals(new MarketTownPlacement.Layout("26", coast.origin(), coast.extent())),
                 "layout", "the coastal size did not survive independently");
         var previousR10 = root.resolve("layout-19");
         AtomicFiles.writeString(previousR10.resolve("data/townmarket910/compact-town-layout"), "19\n5171 72 -225\n992\n", false);
@@ -494,7 +501,7 @@ public final class TownRepairGenerationTest {
             }
             if (streets) cityGrid = cityGrid.withNeighborhoodInfill();
             if (earthworks) {
-                cityGrid = cityGrid.withFinishedEarthworks();
+                cityGrid = cityGrid.withFinishedEarthworks(true);
                 var plan = TownGenerationPlan.get(templates, 2934123L, cityGrid);
                 for (String name : List.of("town_hall", "civic_exchange")) {
                     require(plan.placementsOf(importedId(name)).size() == 4, terrain,
@@ -505,6 +512,7 @@ public final class TownRepairGenerationTest {
                 checkCrossMarket(cityGrid, blocks, terrain);
                 checkCurvedMarketPerimeter(cityGrid, blocks, terrain);
                 checkInfillLoops(plan, blocks, cityGrid, terrain);
+                checkWorkingHouseholds(plan, blocks, cityGrid, terrain);
             } else {
                 checkCity(templates, cityGrid, terrain);
             }
@@ -1017,6 +1025,54 @@ public final class TownRepairGenerationTest {
                     new BlockPos(13, 15, 20), new net.minecraft.core.Vec3i(14, 16, 21), placement.rotation(), placement.mirror()));
             blocks.placeAround(stray, 0);
             require(!BuiltInRegistries.BLOCK.getKey(blocks.at(stray).getBlock()).getPath().equals("lime_stained_glass"), terrain, "stray blueprint glass still floating: " + stray);
+        }
+    }
+
+    private static void checkWorkingHouseholds(TownGenerationPlan plan, TerrainSnapshot blocks,
+                                                MarketTownHeightGrid grid, String terrain) {
+        var posts = plan.npcPosts();
+        var tasks = TownMarketTownBuilder.populationTasks(grid.origin(), grid, posts, plan.npcRoutes());
+        for (String gate : List.of("north", "south")) {
+            for (String sector : List.of("gate", "avenue")) {
+                String key = "service_patrol:" + sector + "_" + gate + ":";
+                long count = plan.npcRoutes().keySet().stream().filter(route -> route.startsWith(key)).count();
+                require(count == (sector.equals("gate") ? 4 : 2), terrain, key + " missing patrol circuits: " + count);
+            }
+        }
+        var alley = tasks.stream().filter(t -> t.role().equals("alley_stall")).toList();
+        require(alley.size() >= 2 && alley.size() <= 4, terrain, "missing or excessive alley stalls: " + alley.size());
+        for (var seller : alley) {
+            blocks.placeAround(seller.pos(), 1);
+            require(blocks.open(seller.pos()) && !blocks.at(seller.pos().below()).isAir(), terrain,
+                    "unsafe alley stall " + seller.pos());
+        }
+        require(tasks.stream().anyMatch(t -> t.tag().startsWith("townmarket910_population_market_visitor_")),
+                terrain, "the market must retain visiting customers");
+        var households = tasks.stream().filter(t -> t.tag().startsWith("townmarket910_household_")).toList();
+        require(households.size() >= 20, terrain, "not enough residents assigned to actual houses: " + households.size());
+        require(households.stream().anyMatch(t -> TownResident.isChildVariant(t.variant()))
+                && households.stream().anyMatch(t -> TownResident.isElderVariant(t.variant()))
+                && households.stream().anyMatch(t -> TownResident.isFemaleVariant(t.variant()))
+                && households.stream().anyMatch(t -> !TownResident.isFemaleVariant(t.variant())), terrain, "missing age or appearance variety");
+        require(tasks.stream().map(TownMarketTownBuilder.PopulationTask::tag).distinct().count() == tasks.size(),
+                terrain, "population has duplicate identities");
+        require(households.stream().anyMatch(t -> t.tag().contains("rural_home")), terrain, "no rural households");
+        require(households.stream().anyMatch(t -> t.role().equals("crop_worker")), terrain, "no crop workers with homes");
+        require(households.stream().anyMatch(t -> t.role().equals("herder") || t.role().equals("beekeeper")),
+                terrain, "no livestock or apiary workers with homes");
+        require(tasks.stream().anyMatch(t -> t.role().equals("innkeeper")), terrain, "missing staffed tavern");
+        var beds = new java.util.HashSet<BlockPos>();
+        for (var task : households) {
+            var bed = task.route().getFirst();
+            blocks.placeAround(bed, 1);
+            var state = blocks.at(bed);
+            require(beds.add(bed) && state.getBlock() instanceof net.minecraft.world.level.block.BedBlock
+                    && state.getValue(net.minecraft.world.level.block.BedBlock.PART)
+                            == net.minecraft.world.level.block.state.properties.BedPart.HEAD,
+                    terrain, "duplicate or invalid bed assigned to " + task.tag() + " at " + bed);
+            blocks.placeAround(task.pos(), 1);
+            require(blocks.open(task.pos()) && !blocks.at(task.pos().below()).isAir(), terrain,
+                    "unsafe resident post " + task.tag() + " at " + task.pos());
         }
     }
 

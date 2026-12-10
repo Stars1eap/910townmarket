@@ -64,7 +64,7 @@ public final class MarketOutpostStructure extends Structure {
             return Optional.empty();
         }
         MarketTownHeightGrid heights = MarketTownPlacement.usesFinishedEarthworks(context.randomState())
-                ? site.get().heights().withFinishedEarthworks() : MarketTownPlacement.usesNeighborhoodInfill(context.randomState())
+                ? site.get().heights().withFinishedEarthworks(MarketTownPlacement.usesWorkingNeighborhoods(context.randomState())) : MarketTownPlacement.usesNeighborhoodInfill(context.randomState())
                 ? site.get().heights().withNeighborhoodInfill() : MarketTownPlacement.usesSettledCity(context.randomState())
                 ? site.get().heights().withSettledCity() : MarketTownPlacement.usesStreetNetwork(context.randomState())
                 ? site.get().heights().withStreetNetwork() : MarketTownPlacement.usesOpenCity(context.randomState())
