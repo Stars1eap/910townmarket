@@ -406,7 +406,7 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
         Key key = new Key(seed, heights.origin(), heights.extent(), heights.farmApproaches(),
                 heights.gradedStreets(), heights.finishedRoads(), heights.connectedFrontages(), heights.furnishedFrontages(),
                 heights.civicLayout(), heights.townHallLayout(), heights.repairLayout(), heights.adaptiveLayout(),
-                heights.contouredLayout(), heights.chapterTwoLayout(), heights.contourStreets(), heights.civicTerrain(), heights.sixRings(), heights.gateTown(), heights.civicCrossroads(), heights.livedInTown(), heights.terraceStreets(), heights.ruralSettlements(), heights.largeCity(), heights.openCity(), heights.streetNetwork());
+                heights.contouredLayout(), heights.chapterTwoLayout(), heights.contourStreets(), heights.civicTerrain(), heights.sixRings(), heights.gateTown(), heights.civicCrossroads(), heights.livedInTown(), heights.terraceStreets(), heights.ruralSettlements(), heights.largeCity(), heights.openCity(), heights.streetNetwork(), heights.settledCity());
         return worldPlans.computeIfAbsent(key, ignored -> new TownGenerationPlan(templates, key.seed(), heights));
     }
 
@@ -794,7 +794,7 @@ final class TownGenerationPlan implements TownMarketTownBuilder.Setter, TownMark
     private record Key(long seed, BlockPos origin, int extent, boolean farmApproaches, boolean gradedStreets,
                        boolean finishedRoads, boolean connectedFrontages, boolean furnishedFrontages,
                        boolean civicLayout, boolean townHallLayout, boolean repairLayout, boolean adaptiveLayout,
-                       boolean contouredLayout, boolean chapterTwoLayout, boolean contourStreets, boolean civicTerrain, boolean sixRings, boolean gateTown, boolean civicCrossroads, boolean livedInTown, boolean terraceStreets, boolean ruralSettlements, boolean largeCity, boolean openCity, boolean streetNetwork) {
+                       boolean contouredLayout, boolean chapterTwoLayout, boolean contourStreets, boolean civicTerrain, boolean sixRings, boolean gateTown, boolean civicCrossroads, boolean livedInTown, boolean terraceStreets, boolean ruralSettlements, boolean largeCity, boolean openCity, boolean streetNetwork, boolean settledCity) {
     }
 
     private interface Placement {

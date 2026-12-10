@@ -106,13 +106,15 @@
 
 ### 主模组与 Friend 附属模组依赖
 
-以下是 `0.0.6-r12` **测试候选**，不是页首链接的正式 Release。使用 Minecraft **26.3**、NeoForge **26.3.0.119**、Java **25**。
+以下是 `0.0.6-r13` **测试候选**，不是页首链接的正式 Release。使用 Minecraft **26.3**、NeoForge **26.3.0.119**、Java **25**。
 
 | 想玩什么 | 装哪些 JAR |
 | --- | --- |
-| 基础城镇与市场 | 主包 `townmarket910-neoforge-0.0.6-r12.jar` 可以单装。 |
-| Friend 剧情、委托、循环夜市 | 同一个 `r12` 主包，加 `townmarket910-friend-0.0.6-special-friend-r1.jar`。不重编已发布 Friend；本修订组合以对应 Actions 验证为准。 |
+| 基础城镇与市场 | 主包 `townmarket910-neoforge-0.0.6-r13.jar` 可以单装。 |
+| Friend 剧情、委托、循环夜市 | 同一个 `r13` 主包，加 `townmarket910-friend-0.0.6-special-friend-r1.jar`。不重编已发布 Friend；本修订组合以对应 Actions 验证为准。 |
 | Friend + AE2 联动 | 上述组合再加 AE2 `26.3.2-alpha` 与 GuideME `26.3.7-alpha`（启动验证用组合）。 |
+
+r13 城镇规划只用于新存档；旧档不会覆盖原有城镇。测试同一种子时请新建世界。
 
 客户端与服务端用同一套。旧正式版 `v0.0.6`、原版 `r9` 不能直接加载独立 Friend。升级只保留一件主包，不要再叠加 `r9-friendapi1` 或旧整合版。详见[完整依赖与安装说明](docs/development/friend-addon.md)。
 

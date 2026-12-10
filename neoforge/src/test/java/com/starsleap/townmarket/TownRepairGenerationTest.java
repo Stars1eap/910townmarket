@@ -57,7 +57,7 @@ public final class TownRepairGenerationTest {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
         registerBlocks();
-        if (args.length > 1 || (args.length == 1 && !(args[0].equals("civic_bowl") || List.of("flat", "rolling", "bay", "two_rivers").contains(args[0].replaceFirst("^city_", ""))))) {
+        if (args.length > 1 || (args.length == 1 && !(List.of("civic_bowl", "reported_seed").contains(args[0]) || List.of("flat", "rolling", "bay", "two_rivers").contains(args[0].replaceFirst("^(city|settled)_", ""))))) {
             throw new IllegalArgumentException("Expected no argument (shared checks) or one terrain: flat, rolling, bay, two_rivers, civic_bowl");
         }
         Path directory = Files.createTempDirectory("910-repair-generation-");
@@ -73,10 +73,13 @@ public final class TownRepairGenerationTest {
                 checkCivicMaintenance(directory);
                 checkAdaptiveTiling();
                 checkBlueprintAudit(templates);
+            } else if (args[0].equals("reported_seed")) {
+                checkReportedSeed(templates);
             } else if (args[0].equals("civic_bowl")) {
                 checkCivicBowl(templates);
             } else {
-                checkTown(templates, args[0].replaceFirst("^city_", ""), args[0].startsWith("city_"));
+                checkTown(templates, args[0].replaceFirst("^(city|settled)_", ""),
+                        args[0].startsWith("city_") || args[0].startsWith("settled_"), args[0].startsWith("settled_"));
             }
         } finally {
             try (var paths = Files.walk(directory)) {
@@ -127,9 +130,9 @@ public final class TownRepairGenerationTest {
         MarketTownPlacement.writeAdaptiveLayout(a, flat);
         require(MarketTownPlacement.readLayout(b) == null, "layout", "a new world picked up another world's layout");
         MarketTownPlacement.writeAdaptiveLayout(b, coast);
-        require(MarketTownPlacement.readLayout(a).equals(new MarketTownPlacement.Layout("22", flat.origin(), flat.extent())),
+        require(MarketTownPlacement.readLayout(a).equals(new MarketTownPlacement.Layout("23", flat.origin(), flat.extent())),
                 "layout", "the reloaded flat world changed site or size");
-        require(MarketTownPlacement.readLayout(b).equals(new MarketTownPlacement.Layout("22", coast.origin(), coast.extent())),
+        require(MarketTownPlacement.readLayout(b).equals(new MarketTownPlacement.Layout("23", coast.origin(), coast.extent())),
                 "layout", "the coastal size did not survive independently");
         var previousR10 = root.resolve("layout-19");
         AtomicFiles.writeString(previousR10.resolve("data/townmarket910/compact-town-layout"), "19\n5171 72 -225\n992\n", false);
@@ -278,6 +281,63 @@ public final class TownRepairGenerationTest {
         System.out.println("Civic surface, conflict rejection, rollback journal and world isolation checked");
     }
 
+    private static void checkReportedSeed(StructureTemplateManager templates) throws ReflectiveOperationException {
+        long seed = 8755151075136685978L;
+        var lookup = net.minecraft.data.registries.VanillaRegistries.createWorldLookup();
+        TownLandscapeSiteTest.bindBiomeTags(lookup);
+        var overworld = net.minecraft.world.level.levelgen.presets.WorldPresets.getNormalOverworld(lookup);
+        var generator = (net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator) overworld.generator();
+        var state = net.minecraft.world.level.levelgen.RandomState.create(lookup.lookupOrThrow(Registries.NOISE), seed,
+                generator.generatorSettings().value());
+        var type = overworld.type().value();
+        var height = LevelHeightAccessor.create(type.minY(), type.height());
+        var site = MarketOutpostStructure.selectLandscapeSite(generator, state, height, seed);
+        require(site != null, "reported seed", "no candidate with land for both villages");
+        System.out.println("Reported seed site: " + site);
+        var grid = MarketOutpostStructure.sampleOpenCity(generator, state, height, site.origin(), site.extent()).withSettledCity();
+        var plan = TownGenerationPlan.get(templates, seed, grid);
+        checkVillageMix(plan, grid, "reported seed");
+    }
+
+    private static void checkVillageMix(TownGenerationPlan plan, MarketTownHeightGrid grid, String label) {
+        var counts = new int[2][3];
+        for (var id : TownBlueprintCatalog.IDS) {
+            String name = TownBlueprintCatalog.name(id);
+            int category = TownBlueprintCatalog.residence(id) ? 0
+                    : List.of("bandel_tavern", "tea_house", "inn", "medieval_bakery").contains(name) ? 1
+                    : name.equals("jungle_pavilion") ? 2 : -1;
+            if (category < 0) continue;
+            for (var lot : plan.placementsOf(id)) {
+                int z = lot.origin().getZ() - grid.origin().getZ();
+                int x = lot.origin().getX() - grid.origin().getX();
+                int gate = TownMarketTownBuilder.landscapeGate(grid, z < 0);
+                if (TownMarketTownBuilder.inRuralBelt(grid, x, x, z, z)) counts[gate < 0 ? 0 : 1][category]++;
+            }
+        }
+        var routes = plan.npcRoutes();
+        if (routes.containsKey("village_rest:north")) counts[0][2]++;
+        if (routes.containsKey("village_rest:south")) counts[1][2]++;
+        System.out.printf("%s village homes/services/decor north=%s south=%s%n", label,
+                Arrays.toString(counts[0]), Arrays.toString(counts[1]));
+        for (int side = 0; side < 2; side++) {
+            String section = side == 0 ? "north" : "south";
+            require(counts[side][0] >= 12 && counts[side][1] >= 1 && counts[side][2] >= 1,
+                    label, "missing connected village content on " + section);
+            var lanes = routes.entrySet().stream().filter(entry -> entry.getKey().startsWith("village_street:" + section + ":")).toList();
+            require(lanes.size() >= 2, label, "not enough side streets on " + section);
+            for (var lane : lanes) {
+                var steps = lane.getValue();
+                for (int i = 1; i < steps.size(); i++) {
+                    var previous = steps.get(i - 1);
+                    var next = steps.get(i);
+                    require(Math.abs(previous.getX() - next.getX()) + Math.abs(previous.getZ() - next.getZ()) == 1
+                                    && Math.abs(previous.getY() - next.getY()) <= 1,
+                            label, "non-walkable segment in " + lane.getKey());
+                }
+            }
+        }
+    }
+
     private static void checkCivicBowl(StructureTemplateManager templates) {
         String label = "civic bowl at high elevation";
         int extent = MarketOutpostStructure.adaptiveExtent(100, 0, 0);
@@ -303,7 +363,7 @@ public final class TownRepairGenerationTest {
         System.out.printf("%s: plaza Y=%d, surround Y=156; four paved arms and mirrored entrances checked%n", label, bench.floor());
     }
 
-    private static void checkTown(StructureTemplateManager templates, String terrain, boolean city) {
+    private static void checkTown(StructureTemplateManager templates, String terrain, boolean city, boolean settled) {
         var origin = new BlockPos(10000, 72, 10000);
         int extent = MarketOutpostStructure.adaptiveExtent(terrain.equals("flat") ? 100 : 82,
                 terrain.equals("flat") ? 0 : 27, terrain.equals("bay") ? 1248 : 0);
@@ -343,6 +403,10 @@ public final class TownRepairGenerationTest {
             var oldGrid = fixture.withLargeCity();
             require(TownMarketTownBuilder.landscapeGate(cityGrid, false)
                     >= TownMarketTownBuilder.landscapeGate(oldGrid, false) + 50, terrain, "walls did not move out");
+            if (settled) {
+                cityGrid = cityGrid.withSettledCity();
+                checkVillageMix(TownGenerationPlan.get(templates, 2934123L, cityGrid), cityGrid, "settled " + terrain);
+            }
             checkCity(templates, cityGrid, terrain);
             return;
         }

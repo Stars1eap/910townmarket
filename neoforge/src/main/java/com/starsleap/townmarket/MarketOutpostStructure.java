@@ -63,7 +63,8 @@ public final class MarketOutpostStructure extends Structure {
         if (site.isEmpty()) {
             return Optional.empty();
         }
-        MarketTownHeightGrid heights = MarketTownPlacement.usesStreetNetwork(context.randomState())
+        MarketTownHeightGrid heights = MarketTownPlacement.usesSettledCity(context.randomState())
+                ? site.get().heights().withSettledCity() : MarketTownPlacement.usesStreetNetwork(context.randomState())
                 ? site.get().heights().withStreetNetwork() : MarketTownPlacement.usesOpenCity(context.randomState())
                 ? site.get().heights() : MarketTownPlacement.usesLargeCity(context.randomState())
                 ? site.get().heights().withLargeCity() : MarketTownPlacement.usesRuralSettlements(context.randomState())
@@ -90,6 +91,12 @@ public final class MarketOutpostStructure extends Structure {
                 sample,
                 builder -> builder.addPiece(new MarketOutpostPiece(origin, heights, bounds))
         ));
+    }
+
+    static MarketTownHeightGrid sampleOpenCity(ChunkGenerator generator, RandomState state, LevelHeightAccessor height,
+                                               BlockPos origin, int extent) {
+        return sampleHeightGrid(new TerrainSource(generator, state, height), origin, extent,
+                true, true, true, true, true, true, true, true, true);
     }
 
     private static MarketTownHeightGrid sampleHeightGrid(

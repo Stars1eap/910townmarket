@@ -437,6 +437,7 @@ final class TownMarketTownBuilder {
             if (city.terrain.largeCity()) buildShoreNeighborhoodStreets(city);
             if (city.terrain.streetNetwork()) buildStreetNetwork(city);
             else if (city.terrain.terraceStreets()) buildTerraceLinks(city);
+            if (city.terrain.settledCity()) buildBankStreets(city);
             if (city.terrain.largeCity()) buildCompleteBlueprintDistricts(city, random.fork());
             if (city.terrain.sixRings()) buildSixRingDistricts(city, random.fork());
             else if (city.terrain.largeCity()) buildLargeCityNeighborhoods(city, random);
@@ -1556,6 +1557,27 @@ final class TownMarketTownBuilder {
         }
     }
 
+    /** Add a second access to dry outer neighborhoods that the dry-only collectors cannot reach. */
+    private static void buildBankStreets(Builder city) {
+        int extent = Math.abs(city.gate(true));
+        for (int side : new int[]{-1, 1}) for (int band = -2; band <= 2; band++) {
+            int preferred = band * extent / 3 + (pathHash(side, band, city.floor.getX()) % 23 - 11);
+            for (int delta : new int[]{0, -12, 12, -24, 24, -36, 36}) {
+                int z = preferred + delta;
+                int reach = extent - 19;
+                while (reach > 95 && city.wallDistance(side * reach, z) > -18) reach -= 5;
+                if (reach <= 95 || city.waterDepth(side * reach, z) > 0) continue;
+                var route = city.planBankStreet(side, reach, z);
+                if (route == null) continue;
+                int id = city.collectors.size();
+                city.commitSettlementStreet(route, 2, true);
+                city.collectors.add(route);
+                city.setter.npcRoute("bank_street:" + id, city.streetFootsteps(route));
+                break;
+            }
+        }
+    }
+
     private record TerraceMouths(TownFrontageRoutes.Cell a, TownFrontageRoutes.Cell b, int score) {}
 
     private static void buildStreetNetwork(Builder city) {
@@ -1718,6 +1740,20 @@ final class TownMarketTownBuilder {
                             || (city.wallDistance(site.row().x(), site.row().z()) > 0) != outside) continue;
                     if (TownBlueprintCatalog.residence(id) && site.front().getAxis() != Direction.Axis.Z) continue;
                     if (tryCatalogueLot(city, id, site, outside)) break;
+                }
+            }
+            if (city.terrain.settledCity() && !city.templatePlacer.hasPlaced(id) && TownBlueprintCatalog.residence(id)) {
+                // A house still faces north/south on a north/south street, but its access can turn
+                // around the side of the front garden. Try both sides of the existing frontage.
+                for (var site : sites) {
+                    if (site.front().getAxis() != Direction.Axis.X || insideCivicCourt(site.row().x(), site.row().z())
+                            || city.wallDistance(site.row().x(), site.row().z()) >= -17) continue;
+                    for (int shift : new int[]{14, 26, 38}) {
+                        var row = new TownFrontageRoutes.Cell(site.row().x() - site.front().getStepX() * shift, site.row().z());
+                        if (tryCatalogueLot(city, id, new ParcelFront(row, Direction.NORTH), false)
+                                || tryCatalogueLot(city, id, new ParcelFront(row, Direction.SOUTH), false)) break;
+                    }
+                    if (city.templatePlacer.hasPlaced(id)) break;
                 }
             }
         }
@@ -1995,10 +2031,10 @@ final class TownMarketTownBuilder {
                 parks[quadrant]++;
                 continue;
             }
-            if (houses[quadrant] >= (city.terrain.openCity() ? 56 : 42)) continue;
+            if (houses[quadrant] >= (city.terrain.settledCity() ? 90 : city.terrain.openCity() ? 56 : 42)) continue;
             int block = pathHash(city.floor.getX() + Math.floorDiv(row.x(), 52),
                     city.floor.getZ() + Math.floorDiv(row.z(), 43), 722);
-            if (city.terrain.openCity() && block < 27
+            if (!city.terrain.settledCity() && city.terrain.openCity() && block < 27
                     && (city.terrain.streetNetwork() ? random.nextInt(4) == 0 : random.nextInt(4) != 0)) continue;
             Direction front = site.front().getAxis() == Direction.Axis.Z ? site.front()
                     : random.nextBoolean() ? Direction.NORTH : Direction.SOUTH;
@@ -2615,7 +2651,10 @@ final class TownMarketTownBuilder {
                                         z1 + column.getZ(), z1 + column.getZ())))
                 || city.terrain.farmApproaches() && !farm && !city.insideWallFootprint(x1, x2, z1, z2)
                 || farm && city.terrain.openCity() && !inRuralBelt(city.terrain, x1, x2, z1, z2)
-                || farm && !city.farmSite(x1, x2, z1, z2, top, 7)
+                || farm && !city.farmSite(x1, x2, z1, z2,
+                        city.terrain.settledCity() ? top + buriedTerrainLayers(lot.name()) : top,
+                        city.terrain.settledCity() && lot.role() != null && lot.role().startsWith("rural_service:") ? 10
+                                : city.terrain.settledCity() && lot.name().equals("barrel_cabin") ? 9 : 7)
                 || !farm && !civicBuilding && !isExchangeHall(lot.name()) && !lot.name().equals("medieval_bridge")
                 && !city.buildableDistrictLot(lot, x1, x2, z1, z2, top)) {
             return false;
@@ -4048,8 +4087,16 @@ final class TownMarketTownBuilder {
 
     static int landscapeGate(MarketTownHeightGrid terrain, boolean north) {
         if (!terrain.wide()) return townGateZ(true, north);
-        int offset = terrain.sixRings() ? pathHash(terrain.origin().getX(), terrain.origin().getZ(), north ? 233 : 419) % 19 - 9 : 0;
-        return (north ? -1 : 1) * ((int) Math.round(WIDE_GATE_DISTANCE * terrain.cityScale()) + offset);
+        return landscapeGate(terrain.origin().getX(), terrain.origin().getZ(), terrain.cityScale(), terrain.sixRings(), north);
+    }
+
+    static int surveyedGate(int x, int z, int extent, boolean north) {
+        return landscapeGate(x, z, MarketTownHeightGrid.adaptiveCityScale(extent) * 1.24, true, north);
+    }
+
+    private static int landscapeGate(int x, int z, double scale, boolean sixRings, boolean north) {
+        int offset = sixRings ? pathHash(x, z, north ? 233 : 419) % 19 - 9 : 0;
+        return (north ? -1 : 1) * ((int) Math.round(WIDE_GATE_DISTANCE * scale) + offset);
     }
 
     static int fieldReach(MarketTownHeightGrid terrain) {
@@ -7982,6 +8029,8 @@ final class TownMarketTownBuilder {
         String[] label = switch (lot.name()) {
             case "bandel_tavern" -> new String[]{"旅人酒馆", village};
             case "tea_house" -> new String[]{"乡里饭馆", village};
+            case "inn" -> new String[]{"乡间旅店", village};
+            case "medieval_bakery" -> new String[]{"乡间烘焙坊", village};
             case "jungle_pavilion" -> new String[]{"田边凉亭", village};
             default -> new String[]{village, "民居 " + lot.role().substring(lot.role().lastIndexOf(':') + 1) + " 号"};
         };
@@ -8048,6 +8097,177 @@ final class TownMarketTownBuilder {
                 lanes[3] + 5 + random.nextInt(19), towardRoad, "rural_shelter:" + group);
     }
 
+    private static void buildGateVillage(Builder city, RandomSource random, int gate) {
+        String section = gateSection(gate);
+        int outward = Integer.signum(gate);
+        var frontage = new ArrayList<ParcelFront>();
+        var villageLanes = new ArrayList<TownFrontageRoutes.Route>();
+        for (int band = 0; band < 8; band++) {
+            int preferred = 38 + band * 30 + random.nextInt(9) - 4;
+            for (int side : new int[]{-1, 1}) {
+                for (int delta : new int[]{0, -6, 6, -11, 11}) {
+                    int z = gate + outward * (preferred + delta);
+                    int x = city.approachCenter(gate, z);
+                    var route = city.planVillageStreet(x, z, side);
+                    if (route == null) continue;
+                    city.commitSettlementStreet(route, 2, false);
+                    villageLanes.add(route);
+                    city.setter.npcRoute("village_street:" + section + ":" + band + ":" + side, city.streetFootsteps(route));
+                    for (int k = 9 + random.nextInt(4); k < route.steps().size(); k += 12 + random.nextInt(5)) {
+                        var at = route.steps().get(k).cell();
+                        if (city.waterDepth(at.x(), at.z()) != 0) continue;
+                        frontage.add(new ParcelFront(at, Direction.NORTH));
+                        frontage.add(new ParcelFront(at, Direction.SOUTH));
+                    }
+                    break;
+                }
+            }
+        }
+        // Also serve the existing main street, especially where the first lateral lane cannot leave a ridge.
+        for (int d = 29; d <= fieldReach(city.terrain) - 12; d += 11) {
+            int z = gate + outward * d, x = city.approachCenter(gate, z);
+            if (!city.connectedPavement.contains(ChunkPos.pack(x, z))) continue;
+            var at = new TownFrontageRoutes.Cell(x, z);
+            frontage.add(new ParcelFront(at, Direction.WEST));
+            frontage.add(new ParcelFront(at, Direction.EAST));
+        }
+        for (int i = frontage.size() - 1; i > 0; i--) java.util.Collections.swap(frontage, i, random.nextInt(i + 1));
+        int services = 0, shelters = 0, houses = 0;
+        // Reserve the largest public lot first. Small shelters and additional businesses
+        // can use the remaining frontage after the housing pass.
+        for (var site : frontage) {
+            if (placeVillageService(city, site, section, 1)) {
+                services++;
+                break;
+            }
+        }
+        for (var site : frontage) {
+            if (houses >= 64) break;
+            String address = "rural_home:" + section + ":" + (houses + 1);
+            String home = LARGE_CITY_HOUSES.get(random.nextInt(LARGE_CITY_HOUSES.size()));
+            if (placeVillageHouse(city, site, home, address, random, false)) houses++;
+        }
+        var infill = new ArrayList<>(frontage);
+        if (houses < 16) for (var lane : villageLanes) {
+            for (int i = 5; i < lane.steps().size(); i += 5) {
+                var at = lane.steps().get(i).cell();
+                if (city.waterDepth(at.x(), at.z()) > 0) continue;
+                infill.add(new ParcelFront(at, Direction.NORTH));
+                infill.add(new ParcelFront(at, Direction.SOUTH));
+            }
+        }
+        if (houses < 16) for (int d = 32; d <= fieldReach(city.terrain) - 12; d += 4) {
+            int z = gate + outward * d, x = city.approachCenter(gate, z);
+            if (!city.connectedPavement.contains(ChunkPos.pack(x, z))) continue;
+            var at = new TownFrontageRoutes.Cell(x, z);
+            infill.add(new ParcelFront(at, Direction.WEST));
+            infill.add(new ParcelFront(at, Direction.EAST));
+        }
+        if (houses < 16) for (var site : infill) {
+            if (houses >= 16) break;
+            String address = "rural_home:" + section + ":" + (houses + 1);
+            if (placeVillageHouse(city, site, "barrel_cabin", address, random, true)) houses++;
+        }
+        for (var site : frontage) {
+            if (placeVillageFrontage(city, site, "jungle_pavilion", "rural_shelter:" + section + ":1", 7)) {
+                shelters++;
+                break;
+            }
+        }
+        for (var site : frontage) {
+            if (services < 3 && (houses >= 16 || services == 0) && placeVillageService(city, site, section, services + 1)) services++;
+            if (shelters < 4 && placeVillageFrontage(city, site, "jungle_pavilion", "rural_shelter:" + section + ":" + (shelters + 1), 7)) shelters++;
+            if ((services >= 3 || houses < 16 && services > 0) && shelters >= 4) break;
+        }
+        if (shelters == 0) {
+            for (var site : infill) {
+                if (placeVillageRestShelter(city, site, section)) {
+                    shelters++;
+                    break;
+                }
+            }
+        }
+        if (houses < 8 || services == 0 || shelters == 0) TownMarketMod.LOGGER.warn(
+                "910 village {} at {} fell short: {} homes, {} services, {} decorations", section, city.floor, houses, services, shelters);
+    }
+
+    /** A small roadside shelter when an imported pavilion cannot fit the remaining frontage. */
+    private static boolean placeVillageRestShelter(Builder city, ParcelFront site, String section) {
+        Direction face = site.front();
+        for (int setback : new int[]{8, 12, 16}) {
+            int x = site.row().x() - face.getStepX() * setback;
+            int z = site.row().z() - face.getStepZ() * setback;
+            int y = city.groundAt(x, z);
+            if (!inRuralBelt(city.terrain, x - 2, x + 2, z - 2, z + 2)
+                    || !city.farmSite(x - 2, x + 2, z - 2, z + 2, y, 4)) continue;
+            var mouth = new TownFrontageRoutes.Cell(x + face.getStepX() * 3, z + face.getStepZ() * 3);
+            var access = city.planFrontageAtLevel(mouth, 2 * (y + 1), face, 24, x - 2, x + 2, z - 2, z + 2, 1);
+            if (access == null) continue;
+            city.reserve(x - 2, x + 2, z - 2, z + 2);
+            city.commitFrontage(access);
+            for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
+                city.earthwork(x + dx, z + dz, y, 4, Blocks.MOSSY_STONE_BRICKS.defaultBlockState());
+                if (Math.abs(dx) == 2 && Math.abs(dz) == 2) {
+                    city.fillAtLevel(x + dx, y + 1, z + dz, x + dx, y + 3, z + dz, Blocks.STRIPPED_SPRUCE_LOG.defaultBlockState());
+                }
+                city.setAtLevel(x + dx, y + 4, z + dz, Blocks.SPRUCE_SLAB.defaultBlockState());
+            }
+            city.setAtLevel(x, y + 3, z, Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
+            city.setter.npcRoute("village_rest:" + section, city.streetFootsteps(access));
+            return true;
+        }
+        return false;
+    }
+
+    private static boolean placeVillageService(Builder city, ParcelFront site, String section, int number) {
+        String address = "rural_service:" + section + ":" + number;
+        String first = number % 2 == 1 ? "bandel_tavern" : "tea_house";
+        String second = number % 2 == 1 ? "tea_house" : "bandel_tavern";
+        return placeVillageFrontage(city, site, first, address, 7)
+                || placeVillageFrontage(city, site, second, address, 5)
+                || placeVillageFrontage(city, site, "inn", address, 5)
+                || placeVillageFrontage(city, site, "medieval_bakery", address, 5);
+    }
+
+    private static boolean placeVillageHouse(Builder city, ParcelFront site, String home, String address,
+                                             RandomSource random, boolean infill) {
+        if (site.front().getAxis() == Direction.Axis.Z) {
+            if (infill) return placeVillageFrontage(city, site, home, address, 4)
+                    || placeVillageFrontage(city, site, home, address, 8)
+                    || placeVillageFrontage(city, site, home, address, 12)
+                    || placeVillageFrontage(city, site, home, address, 17);
+            return placeVillageFrontage(city, site, home, address, 6 + random.nextInt(5))
+                    || placeVillageFrontage(city, site, "barrel_cabin", address, 5);
+        }
+        // Offset houses from the main road before turning their fronts north or south.
+        Direction face = random.nextBoolean() ? Direction.NORTH : Direction.SOUTH;
+        int side = -site.front().getStepX();
+        for (int across : infill ? new int[]{13, 17, 21, 25, 29, 33, 37, 41} : new int[]{17, 25, 33}) {
+            var at = new TownFrontageRoutes.Cell(site.row().x() + side * across, site.row().z());
+            if (placeVillageFrontage(city, new ParcelFront(at, face), "barrel_cabin", address, 4)
+                    || infill && placeVillageFrontage(city, new ParcelFront(at, face.getOpposite()), "barrel_cabin", address, 4)) return true;
+        }
+        return false;
+    }
+
+    private static boolean placeVillageFrontage(Builder city, ParcelFront site, String name, String role, int setback) {
+        Identifier id = templateId((name.equals("inn") ? "civic/" : "imported/") + name);
+        Vec3i size = city.templatePlacer.size(id);
+        if (size == null) return false;
+        Direction front = site.front();
+        Rotation rotation = rotationBetween(roadDistrictFront(city, name), front);
+        boolean quarter = rotation == Rotation.CLOCKWISE_90 || rotation == Rotation.COUNTERCLOCKWISE_90;
+        int width = quarter ? size.getZ() : size.getX(), depth = quarter ? size.getX() : size.getZ();
+        Direction along = front.getClockWise();
+        int distance = (front.getAxis() == Direction.Axis.X ? width : depth) / 2 + setback;
+        for (int shift : new int[]{0, -5, 5, -9, 9}) {
+            int x = site.row().x() - front.getStepX() * distance + along.getStepX() * shift;
+            int z = site.row().z() - front.getStepZ() * distance + along.getStepZ() * shift;
+            if (placeDistrictLotAt(city, new DistrictLot(name, x, z, rotation, role), true, id, size, x, z, rotation)) return true;
+        }
+        return false;
+    }
+
     private static void buildWheatBelt(Builder city, RandomSource random) {
         int firstMill = random.nextInt(WINDMILLS.size());
         for (int direction : new int[]{-1, 1}) {
@@ -8055,6 +8275,7 @@ final class TownMarketTownBuilder {
             int end = city.landscaped() ? fieldReach(city.terrain) : city.terrain.extent() - Math.abs(gate) - 2;
             if (city.landscaped() && !city.terrain.civicLayout()) buildBorderCheckpoint(city, gate, direction);
             buildApproachRoad(city, gate, direction);
+            if (city.terrain.settledCity()) buildGateVillage(city, RandomSource.create(city.floor.asLong() ^ gate ^ 0x91013L), gate);
             for (int side : new int[]{-1, 1}) {
                 int group = (direction < 0 ? 0 : 2) + (side < 0 ? 0 : 1);
                 // The first two lanes frame a deeper, non-mirrored village block. A
@@ -8066,7 +8287,7 @@ final class TownMarketTownBuilder {
                     int wiggle = city.terrain.openCity() ? 10 : city.terrain.ruralSettlements() ? 2 : 6;
                     for (int i = 0; i < lanes.length; i++) lanes[i] += random.nextInt(2 * wiggle + 1) - wiggle;
                 }
-                for (int distance : lanes) buildFieldLane(city, gate, direction, side, distance);
+                if (!city.terrain.settledCity()) for (int distance : lanes) buildFieldLane(city, gate, direction, side, distance);
                 Direction towardRoad = side < 0 ? Direction.EAST : Direction.WEST;
                 String mill = WINDMILLS.get((firstMill + group) % WINDMILLS.size());
                 int millDistance = city.landscaped() ? lanes[1 + random.nextInt(3)] + random.nextInt(9) - 4 : 46;
@@ -8076,7 +8297,7 @@ final class TownMarketTownBuilder {
                     placeFarmBuilding(city, "farm_windmill_3", gate, direction, side, 63, end - 7, towardRoad);
                 }
                 if (city.terrain.ruralSettlements()) {
-                    buildRuralVillageFlank(city, random, gate, side, group, lanes);
+                    if (!city.terrain.settledCity()) buildRuralVillageFlank(city, random, gate, side, group, lanes);
                 } else if (direction == side || city.landscaped()) {
                     String cottage = (city.landscaped() ? random.nextBoolean() : direction == side)
                             ? "farm_cottage_1" : "farm_cottage_2";
@@ -11253,7 +11474,17 @@ final class TownMarketTownBuilder {
         private int gateGround(boolean north) {
             int gate = gate(north);
             int market = marketSquareFloor(terrain) - floor.getY();
-            return Math.clamp(sampleGround(-7, 7, gate - 10, gate + 10) + 2, market - 28, market + 28);
+            int grade = Math.clamp(sampleGround(-7, 7, gate - 10, gate + 10) + 2, market - 28, market + 28);
+            if (!terrain.settledCity()) return grade;
+            // Both approaches preserve the fixed gate deck when fitting half-steps over water.
+            for (int dz = -GATE_HALF_DEPTH - 32; dz <= GATE_HALF_DEPTH + 32; dz++) {
+                int freeRun = Math.max(0, Math.abs(dz) - GATE_HALF_DEPTH);
+                for (int x = -mainStreetHalfWidth(this) - 3; x <= mainStreetHalfWidth(this) + 3; x++) {
+                    if (waterDepth(x, gate + dz) > 0)
+                        grade = Math.max(grade, nativeGroundAt(x, gate + dz) + 1 - freeRun / 2);
+                }
+            }
+            return grade;
         }
 
         private int gate(boolean north) {
@@ -11701,15 +11932,21 @@ final class TownMarketTownBuilder {
         }
 
         private void paveBridgeDeck(int x, int z, int level, boolean pier) {
+            paveBridgeDeck(x, z, level, pier, Direction.Axis.Z);
+        }
+
+        private void paveBridgeDeck(int x, int z, int level, boolean pier, Direction.Axis along) {
+            int row = along == Direction.Axis.Z ? z : x;
             int y = TownRoadGrades.pavementY(level);
             int bed = nativeGroundAt(x, z) - waterDepth(x, z);
             // Preserve water under the deck. Only piers and the row beam touch the channel.
-            if (pier && Math.floorMod(z, 8) < 2) {
+            if (pier && Math.floorMod(row, 8) < 2) {
                 fillAtLevel(x, Math.min(bed - 1, y - 1), z, x, y - 1, z, Blocks.STONE_BRICKS.defaultBlockState());
             } else if (waterDepth(x, z) == 0) {
                 fillAtLevel(x, Math.min(bed - 1, y - 1), z, x, y - 1, z, Blocks.STONE_BRICKS.defaultBlockState());
-            } else if (Math.floorMod(z, 4) == 0 || (level & 1) != 0) {
-                setAtLevel(x, y - 1, z, Blocks.STRIPPED_SPRUCE_LOG.defaultBlockState().setValue(RotatedPillarBlock.AXIS, Direction.Axis.X));
+            } else if (Math.floorMod(row, 4) == 0 || (level & 1) != 0) {
+                var cross = along == Direction.Axis.Z ? Direction.Axis.X : Direction.Axis.Z;
+                setAtLevel(x, y - 1, z, Blocks.STRIPPED_SPRUCE_LOG.defaultBlockState().setValue(RotatedPillarBlock.AXIS, cross));
             }
             setter.clearAbove(floor.getX() + x, floor.getY() + y + 1, floor.getZ() + z);
             setAtLevel(x, y, z, ((level & 1) != 0 ? Blocks.SPRUCE_SLAB : Blocks.SPRUCE_PLANKS).defaultBlockState());
@@ -12522,6 +12759,118 @@ final class TownMarketTownBuilder {
                         districtPavement.add(key);
                         streetWidths.put(key, 3);
                     }
+            }
+        }
+
+        private List<BlockPos> streetFootsteps(TownFrontageRoutes.Route route) {
+            return route.steps().stream().map(step -> floor.offset(step.cell().x(),
+                    TownRoadGrades.pavementY(step.level()) + 1, step.cell().z())).toList();
+        }
+
+        private TownFrontageRoutes.Route planVillageStreet(int x, int z, int side) {
+            var start = new TownFrontageRoutes.Cell(x, z);
+            if (!connectedPavement.contains(ChunkPos.pack(x, z))) return null;
+            List<TownFrontageRoutes.Cell> cells = new ArrayList<>();
+            cells.add(start);
+            for (int d = 1; d <= 209; d++) {
+                int at = x + side * d;
+                long key = ChunkPos.pack(at, z);
+                if (connectedPavement.contains(key)) {
+                    if (cells.size() != 1) break;
+                    cells.set(0, new TownFrontageRoutes.Cell(at, z));
+                    continue;
+                }
+                var cell = new TownFrontageRoutes.Cell(at, z);
+                if (!settlementStreetClear(cell, 2, false)) break;
+                cells.add(cell);
+            }
+            while (cells.size() >= 19) {
+                var end = cells.getLast();
+                if (waterDepth(end.x(), end.z()) == 0) {
+                    var route = gradeSettlementStreet(cells, roadLevel(cells.getFirst().x(), z), 2 * (groundAt(end.x(), z) + 1), 2);
+                    if (route != null) return route;
+                }
+                cells.subList(Math.max(1, cells.size() - 8), cells.size()).clear();
+            }
+            return null;
+        }
+
+        private TownFrontageRoutes.Route planBankStreet(int side, int reach, int z) {
+            List<TownFrontageRoutes.Cell> cells = new ArrayList<>();
+            boolean crossed = false;
+            for (int d = reach; d > 0; d--) {
+                int x = side * d;
+                long key = ChunkPos.pack(x, z);
+                var cell = new TownFrontageRoutes.Cell(x, z);
+                if (connectedPavement.contains(key)) {
+                    if (cells.size() < 31 || !crossed && cells.size() < 48) return null;
+                    cells.add(cell);
+                    var start = cells.getFirst();
+                    return gradeSettlementStreet(cells, 2 * (groundAt(start.x(), z) + 1), roadLevel(x, z), 2);
+                }
+                if (!settlementStreetClear(cell, 2, true)) return null;
+                crossed |= waterDepth(x, z) > 0;
+                cells.add(cell);
+            }
+            return null;
+        }
+
+        private boolean settlementStreetClear(TownFrontageRoutes.Cell cell, int width, boolean inner) {
+            for (int dz = -width; dz <= width; dz++) {
+                int x = cell.x(), z = cell.z() + dz;
+                long key = ChunkPos.pack(x, z);
+                if (connectedPavement.contains(key)) continue;
+                if (!canDecorateGap(x, z) || (inner ? wallDistance(x, z) > -10 || insideCivicCourt(x, z)
+                        : wallDistance(x, z) < 9 || !inRuralBelt(terrain, x, x, z, z))) return false;
+            }
+            return true;
+        }
+
+        private TownFrontageRoutes.Route gradeSettlementStreet(List<TownFrontageRoutes.Cell> cells, int start, int end, int width) {
+            if (Math.abs(start - end) >= cells.size()) return null;
+            int[] natural = new int[cells.size()], water = new int[cells.size()];
+            Arrays.fill(water, Integer.MIN_VALUE);
+            int wetRun = 0;
+            for (int i = 0; i < cells.size(); i++) {
+                var at = cells.get(i);
+                natural[i] = groundAt(at.x(), at.z());
+                for (int dz = -width; dz <= width; dz++) if (waterDepth(at.x(), at.z() + dz) > 0) {
+                    water[i] = Math.max(water[i], 2 * (nativeGroundAt(at.x(), at.z() + dz) + 2));
+                }
+                wetRun = water[i] == Integer.MIN_VALUE ? 0 : wetRun + 1;
+                if (wetRun > 44) return null;
+            }
+            int[] levels = TownRoadGrades.raiseOverWater(TownRoadGrades.fitHalfStepsToLevels(start, end, natural), water);
+            if (levels[0] != start || levels[levels.length - 1] != end) return null;
+            var steps = new ArrayList<TownFrontageRoutes.Step>();
+            for (int i = 0; i < levels.length; i++) {
+                var at = cells.get(i);
+                int y = TownRoadGrades.pavementY(levels[i]);
+                for (int dz = -width; dz <= width; dz++) {
+                    long key = ChunkPos.pack(at.x(), at.z() + dz);
+                    if (connectedPavement.contains(key) && Math.abs(roadLevel(at.x(), at.z() + dz) - levels[i]) > 1) return null;
+                    if (Math.abs(groundAt(at.x(), at.z() + dz) - y) > (water[i] == Integer.MIN_VALUE ? 10 : 12)) return null;
+                }
+                steps.add(new TownFrontageRoutes.Step(at, levels[i]));
+            }
+            return new TownFrontageRoutes.Route(List.copyOf(steps));
+        }
+
+        private void commitSettlementStreet(TownFrontageRoutes.Route route, int width, boolean inner) {
+            for (var step : route.steps()) {
+                var at = step.cell();
+                boolean bridge = false;
+                for (int dz = -width; dz <= width; dz++) bridge |= waterDepth(at.x(), at.z() + dz) > 0;
+                for (int dz = -width; dz <= width; dz++) {
+                    int x = at.x(), z = at.z() + dz;
+                    long key = ChunkPos.pack(x, z);
+                    if (!canDecorateGap(x, z)) continue;
+                    if (bridge) paveBridgeDeck(x, z, step.level(), dz == 0, Direction.Axis.X);
+                    else paveHalfStep(x, z, step.level(), Blocks.STONE_BRICKS.defaultBlockState());
+                    connectedPavement.add(key);
+                    if (inner) districtPavement.add(key);
+                    streetWidths.put(key, 2 * width + 1);
+                }
             }
         }
 

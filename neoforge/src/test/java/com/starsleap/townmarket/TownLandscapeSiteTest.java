@@ -29,15 +29,7 @@ public final class TownLandscapeSiteTest {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
         var lookup = VanillaRegistries.createWorldLookup();
-        // The data-generation lookup does not bind vanilla datapack tags.
-        var bind = Holder.Reference.class.getDeclaredMethod("bindTags", Collection.class);
-        bind.setAccessible(true);
-        var ocean = Set.of("frozen_ocean", "ocean", "cold_ocean", "lukewarm_ocean", "warm_ocean",
-                "deep_frozen_ocean", "deep_cold_ocean", "deep_ocean", "deep_lukewarm_ocean");
-        for (var biome : lookup.lookupOrThrow(Registries.BIOME).listElements().toList()) {
-            bind.invoke(biome, ocean.contains(biome.key().identifier().getPath())
-                    ? List.of(BiomeTags.IS_OCEAN) : List.of());
-        }
+        bindBiomeTags(lookup);
         var overworld = WorldPresets.getNormalOverworld(lookup);
         var generator = (NoiseBasedChunkGenerator) overworld.generator();
         var type = overworld.type().value();
@@ -66,6 +58,18 @@ public final class TownLandscapeSiteTest {
         }
         if (!failed.isEmpty()) throw new AssertionError("No buildable town for normal-overworld seeds " + List.copyOf(failed));
         System.out.println("Vanilla new-save landscape survey: " + seeds.length + " / " + seeds.length);
+    }
+
+    static void bindBiomeTags(net.minecraft.core.HolderLookup.Provider lookup) throws ReflectiveOperationException {
+        // The data-generation lookup does not bind vanilla datapack tags.
+        var bind = Holder.Reference.class.getDeclaredMethod("bindTags", Collection.class);
+        bind.setAccessible(true);
+        var ocean = Set.of("frozen_ocean", "ocean", "cold_ocean", "lukewarm_ocean", "warm_ocean",
+                "deep_frozen_ocean", "deep_cold_ocean", "deep_ocean", "deep_lukewarm_ocean");
+        for (var biome : lookup.lookupOrThrow(Registries.BIOME).listElements().toList()) {
+            bind.invoke(biome, ocean.contains(biome.key().identifier().getPath())
+                    ? List.of(BiomeTags.IS_OCEAN) : List.of());
+        }
     }
 
     private static void civicBenchFollowsTheApproaches() {

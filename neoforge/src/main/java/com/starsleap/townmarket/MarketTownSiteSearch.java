@@ -47,12 +47,14 @@ final class MarketTownSiteSearch {
         var random = RandomSource.create(seed ^ 0x91070A1L);
         int phaseX = random.nextInt(STEP), phaseZ = random.nextInt(STEP);
         var inner = survey(phaseX, phaseZ, 0, NORMAL_RADIUS);
-        MarketOutpostStructure.LandscapeSite site = refine(inner, NORMAL_RADIUS, 85);
-        if (site != null) return site;
+        var nearby = refine(inner, NORMAL_RADIUS, 85);
+        if (nearby != null && nearby.land() >= 15) return nearby.site();
         var outer = survey(phaseX, phaseZ, NORMAL_RADIUS, FALLBACK_RADIUS);
         outer.addAll(inner.subList(Math.min(85, inner.size()), inner.size()));
         outer.sort(Comparator.comparingDouble(Lead::score).reversed());
-        return refine(outer, FALLBACK_RADIUS, 180);
+        var distant = refine(outer, FALLBACK_RADIUS, 180);
+        if (distant == null || nearby != null && nearby.score() >= distant.score()) return nearby == null ? null : nearby.site();
+        return distant.site();
     }
 
     private ArrayList<Lead> survey(int phaseX, int phaseZ, int from, int radius) {
@@ -78,9 +80,9 @@ final class MarketTownSiteSearch {
         return leads;
     }
 
-    private MarketOutpostStructure.LandscapeSite refine(List<Lead> leads, int radius, int budget) {
+    private SurveyedSite refine(List<Lead> leads, int radius, int budget) {
         MarketOutpostStructure.LandscapeSite best = null;
-        double bestScore = Double.NEGATIVE_INFINITY;
+        double bestScore = Double.NEGATIVE_INFINITY, bestLand = 0;
         int surveyed = 0, firstSuccess = Integer.MAX_VALUE;
         for (Lead lead : leads) {
             if (++surveyed > budget || surveyed > (long) firstSuccess + 7) break;
@@ -96,22 +98,29 @@ final class MarketTownSiteSearch {
                     double score = grade.usablePercent() * 0.7 - grade.relief() * 0.8 - grade.earthwork()
                             + (plains.at(x, z) ? 4 : 0) - distance * 0.005;
                     // Prefer a possible shore only among good dry sites; berth approval is a later, stricter survey.
-                    if (score + 16 <= bestScore) continue;
+                    if (score + 88 <= bestScore) continue;
                     score += coastPreference(x, z);
-                    if (score <= bestScore) continue;
                     var site = new BlockPos(x, grade.y(), z);
                     int normal = MarketOutpostStructure.adaptiveExtent(grade.usablePercent(), grade.relief(), 0);
                     if (!suitableApproaches(x, z, grade.y(), normal)) continue;
                     int extent = MarketOutpostStructure.surveyAdaptiveExtent(this::height, site, sea,
                             grade.usablePercent(), grade.relief());
-                    if (extent != normal && !suitableApproaches(x, z, grade.y(), extent)) extent = normal;
+                    double land = settlementLand(x, z, normal);
+                    if (extent != normal) {
+                        double expandedLand = settlementLand(x, z, extent);
+                        if (expandedLand + 2 < land || !suitableApproaches(x, z, grade.y(), extent)) extent = normal;
+                        else land = expandedLand;
+                    }
+                    score += 3 * land;
+                    if (score <= bestScore) continue;
                     bestScore = score;
                     best = new MarketOutpostStructure.LandscapeSite(site, extent);
-                    firstSuccess = Math.min(firstSuccess, surveyed);
+                    bestLand = land;
+                    if (land >= 15) firstSuccess = Math.min(firstSuccess, surveyed);
                 }
             }
         }
-        return best;
+        return best == null ? null : new SurveyedSite(best, bestScore, bestLand);
     }
 
     private Grade gradeAt(int x, int z) {
@@ -143,8 +152,8 @@ final class MarketTownSiteSearch {
     }
 
     private boolean suitableApproaches(int x, int z, int centerY, int extent) {
-        int gateDistance = TownMarketTownBuilder.adaptiveGateDistance(extent);
         for (int sign : new int[]{-1, 1}) {
+            int gateDistance = Math.abs(TownMarketTownBuilder.surveyedGate(x, z, extent, sign < 0));
             for (int offset : new int[]{-8, 0, 8}) {
                 int gate = height(x + offset, z + sign * gateDistance);
                 if (gate < sea || gate > ceiling + 16 || Math.abs(gate - centerY) > 54) return false;
@@ -167,6 +176,43 @@ final class MarketTownSiteSearch {
             }
         }
         return true;
+    }
+
+    private double settlementLand(int x, int z, int extent) {
+        double worst = 20;
+        for (int sign : new int[]{-1, 1}) {
+            int gate = Math.abs(TownMarketTownBuilder.surveyedGate(x, z, extent, sign < 0));
+            int villagePlots = 0, goodRows = 0;
+            for (int forward = 30; forward <= 260; forward += 32) {
+                int row = z + sign * (gate + forward);
+                int road = height(x, row), plots = 0;
+                if (road < sea) continue;
+                for (int dx = -144; dx <= 144; dx += 24) {
+                    if (Math.abs(dx) < 22) continue;
+                    int y = height(x + dx, row);
+                    if (y < sea || y > ceiling || Math.abs(road - y) > 13) continue;
+                    boolean dry = true;
+                    for (int cross : new int[]{-9, 9}) for (int along : new int[]{-9, 9}) {
+                        int corner = height(x + dx + cross, row + along);
+                        if (corner < sea || Math.abs(corner - y) > 7) dry = false;
+                    }
+                    if (dry) plots++;
+                }
+                villagePlots += plots;
+                if (plots >= 3) goodRows++;
+            }
+            // Reward the weaker village, not the average: a large southern village must not hide an empty north.
+            worst = Math.min(worst, Math.min(12, villagePlots * 0.4) + Math.min(8, goodRows * 2));
+        }
+        double innerLand = 0;
+        for (int east : new int[]{-1, 1}) for (int south : new int[]{-1, 1}) {
+            int dry = 0;
+            for (int dx : new int[]{100, 160, 220}) for (int dz : new int[]{80, 150, 220}) {
+                if (height(x + east * dx, z + south * dz) >= sea) dry++;
+            }
+            innerLand += Math.min(4, dry) * 0.25;
+        }
+        return worst + innerLand;
     }
 
     private int coastPreference(int x, int z) {
@@ -195,6 +241,7 @@ final class MarketTownSiteSearch {
         return heights.computeIfAbsent(ChunkPos.pack(x, z), key -> surface.applyAsInt(x, z));
     }
 
+    private record SurveyedSite(MarketOutpostStructure.LandscapeSite site, double score, double land) {}
     private record Lead(int x, int z, double score) {}
     private record Grade(int y, int usablePercent, int relief, double earthwork) {}
 }
